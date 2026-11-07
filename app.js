@@ -1420,11 +1420,18 @@ async function loadIceServers() {
     if (res.ok) {
       const data = await res.json();
       if (data && Array.isArray(data.iceServers) && data.iceServers.length) {
-        RTC_CONFIG = { iceServers: data.iceServers, iceCandidatePoolSize: 4 };
+        const hasTurn = data.iceServers.some(s => {
+          if (typeof s.urls === 'string') return s.urls.startsWith('turn:');
+          if (Array.isArray(s.urls)) return s.urls.some(u => u.startsWith('turn:'));
+          return false;
+        });
+        if (hasTurn) {
+          RTC_CONFIG = { iceServers: data.iceServers, iceCandidatePoolSize: 4 };
+        }
       }
     }
   } catch (e) {
-    console.warn('ICE sunucuları alınamadı, varsayılanlar kullanılacak:', e);
+    console.warn('ICE sunucuları alınamadı:', e);
   }
 }
 
@@ -1447,16 +1454,34 @@ function startStatsMonitor() {
     if (!peerConnection) return;
     try {
       const stats = await peerConnection.getStats();
-      let inAudio = 0, outAudio = 0, relay = false;
+      let inAudio = 0, outAudio = 0, inVideo = 0, outVideo = 0, relay = false;
       stats.forEach(r => {
-        if (r.type === 'inbound-rtp' && r.kind === 'audio') inAudio = r.bytesReceived || 0;
-        if (r.type === 'outbound-rtp' && r.kind === 'audio') outAudio = r.bytesSent || 0;
-        if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') {
+        if (r.type === 'inbound-rtp') {
+          if (r.kind === 'audio' || r.mediaType === 'audio') inAudio = r.bytesReceived || 0;
+          if (r.kind === 'video' || r.mediaType === 'video') inVideo = r.bytesReceived || 0;
+        }
+        if (r.type === 'outbound-rtp') {
+          if (r.kind === 'audio' || r.mediaType === 'audio') outAudio = r.bytesSent || 0;
+          if (r.kind === 'video' || r.mediaType === 'video') outVideo = r.bytesSent || 0;
+        }
+        if (r.type === 'candidate-pair' && (r.nominated || r.state === 'succeeded')) {
           const lc = stats.get(r.localCandidateId);
           if (lc && lc.candidateType === 'relay') relay = true;
         }
       });
-      setCallDebug(`Bağlantı: ${peerConnection.iceConnectionState}${relay ? ' (TURN)' : ''} | Sinyal: ${peerConnection.signalingState} | Adaylar: ${iceCandidatesReceivedCount} | Giden ses: ${Math.round(outAudio / 1024)} KB | Gelen ses: ${Math.round(inAudio / 1024)} KB`);
+
+      const ice = peerConnection.iceConnectionState;
+      const conn = peerConnection.connectionState;
+      let statusText = ice;
+      if (ice === 'connected' || conn === 'connected') {
+        statusText = 'Bağlandı 🟢' + (relay ? ' [TURN]' : ' [P2P]');
+      } else if (ice === 'checking' || conn === 'connecting') {
+        statusText = 'Bağlanıyor... 🟡';
+      } else if (ice === 'failed' || conn === 'failed') {
+        statusText = 'Engellendi (NAT/4G) 🔴';
+      }
+
+      setCallDebug(`Durum: ${statusText} | Sinyal: ${peerConnection.signalingState} | Giden: ${Math.round((outAudio + outVideo) / 1024)} KB | Gelen: ${Math.round((inAudio + inVideo) / 1024)} KB`);
     } catch (e) {}
   }, 1000);
 }
@@ -1480,24 +1505,28 @@ async function initPeerConnection(isAnswerer) {
   }
 
   peerConnection.ontrack = (event) => {
-    console.log('WebRTC ontrack received:', event.track.kind);
+    console.log('WebRTC ontrack received:', event.track.kind, event.streams);
     const remoteVideo = document.getElementById('remote-video');
     const remoteAudio = document.getElementById('remote-audio');
 
     if (event.track.kind === 'video') {
       if (remoteVideo) {
-        let vStream = remoteVideo.srcObject;
-        if (!vStream || !(vStream instanceof MediaStream)) {
-          vStream = new MediaStream();
-          remoteVideo.srcObject = vStream;
+        if (event.streams && event.streams[0]) {
+          remoteVideo.srcObject = event.streams[0];
+        } else {
+          let vStream = remoteVideo.srcObject;
+          if (!vStream || !(vStream instanceof MediaStream)) {
+            vStream = new MediaStream();
+            remoteVideo.srcObject = vStream;
+          }
+          vStream.addTrack(event.track);
         }
-        vStream.addTrack(event.track);
         remoteVideo.muted = true;
         remoteVideo.play().catch(e => console.warn('remoteVideo play:', e));
       }
     } else if (event.track.kind === 'audio') {
       event.track.enabled = true;
-      const aStream = new MediaStream([event.track]);
+      const aStream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
 
       if (remoteAudio) {
         remoteAudio.srcObject = aStream;
