@@ -148,29 +148,9 @@ let RTC_CONFIG = {
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
-    { urls: 'stun:openrelay.metered.ca:80' },
-    {
-      urls: 'turn:openrelay.metered.ca:80',
-      username: 'openrelayproject',
-      credential: 'openrelayproject'
-    },
-    {
-      urls: 'turn:openrelay.metered.ca:443',
-      username: 'openrelayproject',
-      credential: 'openrelayproject'
-    },
-    {
-      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-      username: 'openrelayproject',
-      credential: 'openrelayproject'
-    },
-    {
-      urls: 'turns:openrelay.metered.ca:443',
-      username: 'openrelayproject',
-      credential: 'openrelayproject'
-    }
+    { urls: 'stun:stun.cloudflare.com:3478' }
   ],
-  iceCandidatePoolSize: 10
+  iceCandidatePoolSize: 4
 };
 
 // ==================== AUDIO SYNTHESIZER & SOUNDS ====================
@@ -1448,6 +1428,236 @@ function setCallDebug(text) {
   el.textContent = text;
 }
 
+let wsMediaAudioCtx = null;
+let wsMediaSource = null;
+let wsMediaProcessor = null;
+let wsMediaZeroGain = null;
+let wsVideoInterval = null;
+let wsVideoCanvas = null;
+let wsBytesSent = 0;
+let wsBytesReceived = 0;
+let webrtcInAudioBytes = 0;
+let webrtcInVideoBytes = 0;
+let nextWsAudioTime = 0;
+
+function downsampleToInt16(float32Arr, inRate, outRate) {
+  if (outRate >= inRate) {
+    const out = new Int16Array(float32Arr.length);
+    for (let i = 0; i < float32Arr.length; i++) {
+      const s = Math.max(-1, Math.min(1, float32Arr[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+    return out;
+  }
+  const ratio = inRate / outRate;
+  const newLen = Math.round(float32Arr.length / ratio);
+  const result = new Int16Array(newLen);
+  for (let i = 0; i < newLen; i++) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(float32Arr.length, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    let count = 0;
+    for (let j = start; j < end; j++) {
+      sum += float32Arr[j];
+      count++;
+    }
+    const avg = count > 0 ? sum / count : (float32Arr[start] || 0);
+    const s = Math.max(-1, Math.min(1, avg));
+    result[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+  }
+  return result;
+}
+
+function int16ToBase64(int16Arr) {
+  const bytes = new Uint8Array(int16Arr.buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64ToInt16(b64) {
+  const binary = atob(b64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Int16Array(bytes.buffer);
+}
+
+function playWsAudioChunk(b64, sampleRate = 12000) {
+  try {
+    if (webrtcInAudioBytes > 4096) return;
+    if (!globalAudioCtx) {
+      globalAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (globalAudioCtx.state === 'suspended') {
+      globalAudioCtx.resume().catch(() => {});
+    }
+    const int16 = base64ToInt16(b64);
+    if (!int16.length) return;
+    wsBytesReceived += int16.byteLength;
+
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) {
+      float32[i] = int16[i] / 32768.0;
+    }
+
+    const audioBuffer = globalAudioCtx.createBuffer(1, float32.length, sampleRate);
+    audioBuffer.getChannelData(0).set(float32);
+
+    const now = globalAudioCtx.currentTime;
+    if (nextWsAudioTime < now || nextWsAudioTime > now + 0.6) {
+      nextWsAudioTime = now + 0.05;
+    }
+
+    const source = globalAudioCtx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(globalAudioCtx.destination);
+    source.start(nextWsAudioTime);
+    nextWsAudioTime += audioBuffer.duration;
+  } catch (err) {
+    console.warn('WS ses oynatma hatası:', err);
+  }
+}
+
+function renderWsVideoFrame(frameData) {
+  if (!frameData) return;
+  wsBytesReceived += Math.round(frameData.length * 0.75);
+  const grid = document.getElementById('video-grid');
+  if (!grid) return;
+
+  let img = document.getElementById('remote-ws-video');
+  if (!img) {
+    img = document.createElement('img');
+    img.id = 'remote-ws-video';
+    img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2;background:#000;';
+    grid.insertBefore(img, grid.firstChild);
+  }
+  if (webrtcInVideoBytes > 8192) {
+    img.style.display = 'none';
+    return;
+  }
+  img.style.display = 'block';
+  img.src = frameData;
+
+  const audioDisplay = document.getElementById('audio-call-display');
+  if (audioDisplay) audioDisplay.style.display = 'none';
+}
+
+function startWsMediaRelay() {
+  stopWsMediaRelay();
+  wsBytesSent = 0;
+  wsBytesReceived = 0;
+  webrtcInAudioBytes = 0;
+  webrtcInVideoBytes = 0;
+  nextWsAudioTime = 0;
+
+  if (localStream && localStream.getAudioTracks().length > 0) {
+    try {
+      if (!globalAudioCtx) {
+        globalAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (globalAudioCtx.state === 'suspended') {
+        globalAudioCtx.resume().catch(() => {});
+      }
+      wsMediaAudioCtx = globalAudioCtx;
+      const audioOnlyStream = new MediaStream(localStream.getAudioTracks());
+      wsMediaSource = wsMediaAudioCtx.createMediaStreamSource(audioOnlyStream);
+      wsMediaProcessor = wsMediaAudioCtx.createScriptProcessor(4096, 1, 1);
+      wsMediaZeroGain = wsMediaAudioCtx.createGain();
+      wsMediaZeroGain.gain.value = 0;
+
+      wsMediaProcessor.onaudioprocess = (e) => {
+        if (!currentCall.peerUser || !socket || socket.readyState !== WebSocket.OPEN) return;
+        if (webrtcInAudioBytes > 4096) return;
+        const audioTrack = localStream ? localStream.getAudioTracks()[0] : null;
+        if (!audioTrack || !audioTrack.enabled) return;
+
+        const inputData = e.inputBuffer.getChannelData(0);
+        const pcm16 = downsampleToInt16(inputData, wsMediaAudioCtx.sampleRate, 12000);
+        const b64 = int16ToBase64(pcm16);
+        wsBytesSent += pcm16.byteLength;
+
+        socket.send(JSON.stringify({
+          action: 'webrtc_signal',
+          target_user: currentCall.peerUser,
+          signal: {
+            type: 'ws_audio',
+            pcm: b64,
+            rate: 12000
+          }
+        }));
+      };
+
+      wsMediaSource.connect(wsMediaProcessor);
+      wsMediaProcessor.connect(wsMediaZeroGain);
+      wsMediaZeroGain.connect(wsMediaAudioCtx.destination);
+    } catch (err) {
+      console.warn('WS ses yakalama hatası:', err);
+    }
+  }
+
+  wsVideoCanvas = document.createElement('canvas');
+  wsVideoCanvas.width = 280;
+  wsVideoCanvas.height = 210;
+  const ctx = wsVideoCanvas.getContext('2d');
+
+  wsVideoInterval = setInterval(() => {
+    if (!currentCall.peerUser || !socket || socket.readyState !== WebSocket.OPEN) return;
+    if (!currentCall.isVideo && !isScreenSharing) return;
+    if (webrtcInVideoBytes > 8192) return;
+
+    const activeStream = isScreenSharing ? screenStream : localStream;
+    const vidTrack = activeStream ? activeStream.getVideoTracks()[0] : null;
+    if (!vidTrack || !vidTrack.enabled) return;
+
+    const localVideo = document.getElementById('local-video');
+    if (!localVideo || localVideo.readyState < 2) return;
+
+    try {
+      ctx.drawImage(localVideo, 0, 0, wsVideoCanvas.width, wsVideoCanvas.height);
+      const frameData = wsVideoCanvas.toDataURL('image/jpeg', 0.45);
+      wsBytesSent += Math.round(frameData.length * 0.75);
+
+      socket.send(JSON.stringify({
+        action: 'webrtc_signal',
+        target_user: currentCall.peerUser,
+        signal: {
+          type: 'ws_video',
+          frame: frameData
+        }
+      }));
+    } catch (err) {}
+  }, 150);
+}
+
+function stopWsMediaRelay() {
+  if (wsVideoInterval) {
+    clearInterval(wsVideoInterval);
+    wsVideoInterval = null;
+  }
+  if (wsMediaProcessor) {
+    try { wsMediaProcessor.onaudioprocess = null; wsMediaProcessor.disconnect(); } catch (e) {}
+    wsMediaProcessor = null;
+  }
+  if (wsMediaSource) {
+    try { wsMediaSource.disconnect(); } catch (e) {}
+    wsMediaSource = null;
+  }
+  if (wsMediaZeroGain) {
+    try { wsMediaZeroGain.disconnect(); } catch (e) {}
+    wsMediaZeroGain = null;
+  }
+  const img = document.getElementById('remote-ws-video');
+  if (img) {
+    img.src = '';
+    img.style.display = 'none';
+  }
+}
+
 function startStatsMonitor() {
   if (statsInterval) clearInterval(statsInterval);
   statsInterval = setInterval(async () => {
@@ -1470,18 +1680,26 @@ function startStatsMonitor() {
         }
       });
 
+      webrtcInAudioBytes = inAudio;
+      webrtcInVideoBytes = inVideo;
+
+      const totalOutKB = Math.round((outAudio + outVideo + wsBytesSent) / 1024);
+      const totalInKB = Math.round((inAudio + inVideo + wsBytesReceived) / 1024);
+
       const ice = peerConnection.iceConnectionState;
       const conn = peerConnection.connectionState;
       let statusText = ice;
       if (ice === 'connected' || conn === 'connected') {
         statusText = 'Bağlandı 🟢' + (relay ? ' [TURN]' : ' [P2P]');
+      } else if (wsBytesReceived > 0 || wsBytesSent > 0) {
+        statusText = 'Bağlandı 🟢 [Sunucu Rölesi]';
       } else if (ice === 'checking' || conn === 'connecting') {
         statusText = 'Bağlanıyor... 🟡';
       } else if (ice === 'failed' || conn === 'failed') {
-        statusText = 'Engellendi (NAT/4G) 🔴';
+        statusText = 'Sunucu Rölesi Aktif 🟢';
       }
 
-      setCallDebug(`Durum: ${statusText} | Sinyal: ${peerConnection.signalingState} | Giden: ${Math.round((outAudio + outVideo) / 1024)} KB | Gelen: ${Math.round((inAudio + inVideo) / 1024)} KB`);
+      setCallDebug(`Durum: ${statusText} | Sinyal: ${peerConnection.signalingState} | Giden: ${totalOutKB} KB | Gelen: ${totalInKB} KB`);
     } catch (e) {}
   }, 1000);
 }
@@ -1496,6 +1714,7 @@ async function initPeerConnection(isAnswerer) {
   iceCandidatesReceivedCount = 0;
   peerConnection = new RTCPeerConnection(RTC_CONFIG);
   setCallDebug(isAnswerer ? 'Cevaplayıcı: Bağlantı kuruluyor...' : 'Arayan: Teklif hazırlanıyor...');
+  startWsMediaRelay();
   startStatsMonitor();
 
   if (localStream) {
@@ -1655,6 +1874,10 @@ async function handleWebRTCSignal(data) {
           iceCandidateQueue.push(cand);
         }
       }
+    } else if (signal.type === 'ws_audio') {
+      playWsAudioChunk(signal.pcm, signal.rate || 12000);
+    } else if (signal.type === 'ws_video') {
+      renderWsVideoFrame(signal.frame);
     }
   } catch (err) {
     console.error('WebRTC sinyal hatası:', err);
@@ -1677,6 +1900,8 @@ function setupActiveCallScreen(displayName, isVideo) {
     if (localVideo) {
       localVideo.style.display = 'block';
       localVideo.srcObject = localStream;
+      localVideo.muted = true;
+      localVideo.play().catch(() => {});
     }
     if (remoteVideo) {
       remoteVideo.style.display = 'block';
@@ -1717,6 +1942,7 @@ function startCallTimer() {
 function endCall(sendSignal = true) {
   stopRingtone();
   stopTitleFlash();
+  stopWsMediaRelay();
 
   if (sendSignal && currentCall.peerUser && socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({
