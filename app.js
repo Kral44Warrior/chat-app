@@ -20,11 +20,12 @@ const EMOJI_CATEGORIES = [
     emojis: [
       '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩',
       '😘','😗','😚','😙','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨',
-      '😐','😑','😶','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕',
-      '🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','🥸','😎','🤓','🧐','😕','😟',
-      '🙁','☹️','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖',
-      '😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡',
-      '👹','👺','👻','👽','👾','🤖','🫠','🫡','🫢','🫣','🫥','🥹','🫤','🫨','🫶','🫰'
+      '😐','😑','😶','🫥','😶‍🌫️','😏','😒','🙄','😬','😮‍💨','🤥','😌','😔','😪','🤤','😴',
+      '😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','😵‍💫','🤯','🤠','🥳','🥸','😎',
+      '🤓','🧐','😕','🫤','😟','🙁','☹️','😮','😯','😲','😳','🥺','🥹','😦','😧','😨',
+      '😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬',
+      '😈','👿','💀','☠️','💩','🤡','👹','👺','👻','👽','👾','🤖','🫠','🫡','🫢','🫣',
+      '🫨','🫶','🫰','😺','😸','😹','😻','😼','😽','🙀','😿','😾','🙈','🙉','🙊','💋'
     ]
   },
   {
@@ -121,14 +122,27 @@ const EMOJI_CATEGORIES = [
     ]
   },
   {
+    id: 'party',
+    icon: '🎉',
+    title: 'Kutlama ve Etkinlik',
+    keywords: 'parti kutlama dogum gunu hediye havai fisek balon noel mezuniyet',
+    emojis: [
+      '🎉','🎊','🎈','🎂','🍰','🧁','🥂','🍾','🍻','🎆','🎇','🧨','✨','🎁','🎀','🎗️',
+      '🎟️','🎫','🏆','🥇','🥈','🥉','🏅','🎖️','👑','💎','🪩','🕺','💃','🎶','🎵','🎤',
+      '🎧','🎸','🥁','🎹','🎷','🎺','🎻','🪕','🎭','🎨','🎬','📸','🕯️','🪔','🎃','🎄',
+      '🎅','🤶','🧑‍🎄','❄️','☃️','⛄','🎓','💍','💐','🌹','❤️‍🔥','🥳','🤩','🙌','👏','🫶'
+    ]
+  },
+  {
     id: 'symbols',
     icon: '🔥',
     title: 'Semboller ve Bayraklar',
-    keywords: 'ates yildiz bayrak turkiye kalp tik onay uyari yasak soru',
+    keywords: 'ates yildiz bayrak turkiye kalp tik onay uyari yasak soru ok sayi',
     emojis: [
       '🔥','✨','⭐','🌟','💥','💯','💢','💨','💫','💦','💧','💤','🔔','🔕','🎵','🎶',
-      '🎉','🎊','🎈','🎁','👑','⚡','♻️','✅','☑️','✔️','❌','❎','➕','➖','➗','✖️',
-      '❗','❓','‼️','⁉️','⚠️','🚫','⛔','🔞','📵','🔞','🔊','🔇','🔒','🔓','🔑','🗝️',
+      '⚡','♻️','✅','☑️','✔️','❌','❎','➕','➖','➗','✖️','♾️','💲','💱','™️','©️',
+      '®️','❗','❓','‼️','⁉️','⚠️','🚫','⛔','🔞','📵','🔊','🔇','🔒','🔓','🔑','🗝️',
+      '0️⃣','1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟','⬆️','⬇️','⬅️','➡️','🔄',
       '🇹🇷','🇦🇿','🇩🇪','🇬🇧','🇺🇸','🇫🇷','🇮🇹','🇪🇸','🇯🇵','🇰🇷','🇧🇷','🇦🇷','🇳🇱','🇨🇭','🇵🇹','🏁'
     ]
   }
@@ -450,7 +464,8 @@ let loginModal, loginForm, usernameInput, userTagInput, randomTagBtn, avatarColo
 let appLayout, myAvatar, myNameDisplay, myTagDisplay, myStatusText, themeToggle, logoutBtn;
 let openProfileBtn, editProfileBtn, profileModal, closeProfileModalBtn, profilePreviewAvatar;
 let profileAvatarInput, removeAvatarBtn, statusPresetsEl, profileStatusInput, profileAvatarColors, saveProfileBtn;
-let chatSearch, navTabs, tabContents, roomsList, usersList, onlineCount;
+let chatSearch, navTabs, tabContents, roomsList, railRoomsList, usersList, onlineCount;
+let themeModal, openThemeBtn, railThemeBtn, closeThemeModalBtn;
 let activeChatAvatar, activeChatTitle, activeChatStatus, mobileBackBtn, scrollBottomBtn;
 let watchTogetherBtn, watchTogetherPanel, watchUrlInput, watchLoadBtn, watchSyncStatus;
 let watchExpandBtn, watchMinimizeBtn, watchCloseAllBtn, watchPlayPauseBtn, watchBack10Btn, watchFwd10Btn, watchSyncNowBtn;
@@ -494,8 +509,13 @@ function cacheDomElements() {
   navTabs = document.querySelectorAll('.nav-tab');
   tabContents = document.querySelectorAll('.tab-content');
   roomsList = document.getElementById('rooms-list');
+  railRoomsList = document.getElementById('rail-rooms-list');
   usersList = document.getElementById('users-list');
   onlineCount = document.getElementById('online-count');
+  themeModal = document.getElementById('theme-modal');
+  openThemeBtn = document.getElementById('open-theme-btn');
+  railThemeBtn = document.getElementById('rail-theme-btn');
+  closeThemeModalBtn = document.getElementById('close-theme-modal-btn');
   activeChatAvatar = document.getElementById('active-chat-avatar');
   activeChatTitle = document.getElementById('active-chat-title');
   activeChatStatus = document.getElementById('active-chat-status');
@@ -638,21 +658,32 @@ async function loadProfiles() {
 
 // ==================== THEME MANAGEMENT ====================
 function initTheme() {
-  const savedTheme = localStorage.getItem('chat_theme') || 'dark';
-  applyTheme(savedTheme);
+  const savedPreset = localStorage.getItem('chat_theme_preset') || (localStorage.getItem('chat_theme') === 'light' ? 'light' : 'midnight');
+  applyThemePreset(savedPreset);
+}
+
+function applyThemePreset(preset) {
+  document.body.classList.remove('light-theme', 'dark-theme', 'theme-midnight', 'theme-cyberpunk', 'theme-ocean');
+  if (preset === 'light') {
+    document.body.classList.add('light-theme');
+    if (themeToggle) themeToggle.innerHTML = '<i class="fa-solid fa-sun"></i>';
+    localStorage.setItem('chat_theme', 'light');
+  } else {
+    document.body.classList.add('dark-theme');
+    if (preset === 'cyberpunk') document.body.classList.add('theme-cyberpunk');
+    else if (preset === 'ocean') document.body.classList.add('theme-ocean');
+    else document.body.classList.add('theme-midnight');
+    if (themeToggle) themeToggle.innerHTML = '<i class="fa-solid fa-moon"></i>';
+    localStorage.setItem('chat_theme', 'dark');
+  }
+  localStorage.setItem('chat_theme_preset', preset);
+  document.querySelectorAll('.theme-option-card').forEach(card => {
+    card.classList.toggle('active', card.dataset.themePreset === preset);
+  });
 }
 
 function applyTheme(theme) {
-  if (theme === 'light') {
-    document.body.classList.remove('dark-theme');
-    document.body.classList.add('light-theme');
-    if (themeToggle) themeToggle.innerHTML = '<i class="fa-solid fa-sun"></i>';
-  } else {
-    document.body.classList.remove('light-theme');
-    document.body.classList.add('dark-theme');
-    if (themeToggle) themeToggle.innerHTML = '<i class="fa-solid fa-moon"></i>';
-  }
-  localStorage.setItem('chat_theme', theme);
+  applyThemePreset(theme === 'light' ? 'light' : 'midnight');
 }
 
 // ==================== INITIALIZATION & LOGIN ====================
@@ -929,6 +960,24 @@ async function loadRooms() {
 }
 
 function renderRoomsList() {
+  if (railRoomsList) {
+    railRoomsList.innerHTML = '';
+    rooms.forEach(r => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `rail-room-btn ${r.id === activeChat.id ? 'active' : ''}`;
+      btn.dataset.roomId = r.id;
+      btn.title = `${r.name}${r.description ? ' — ' + r.description : ''}`;
+      const unread = unreadCounts[r.id] || 0;
+      btn.innerHTML = `
+        <span>${r.icon || '💬'}</span>
+        ${unread > 0 ? `<span class="rail-badge">${unread}</span>` : ''}
+      `;
+      btn.addEventListener('click', () => switchChat(r.id, r.name, false));
+      railRoomsList.appendChild(btn);
+    });
+  }
+
   if (!roomsList) return;
   roomsList.innerHTML = '';
   rooms.forEach(r => {
@@ -1079,6 +1128,9 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
   document.querySelectorAll('.chat-item').forEach(el => {
     el.classList.toggle('active', el.dataset.roomId === roomId);
   });
+  document.querySelectorAll('.rail-room-btn').forEach(el => {
+    el.classList.toggle('active', el.dataset.roomId === roomId);
+  });
 
   if (socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({ action: 'join_room', room_id: roomId }));
@@ -1094,9 +1146,9 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
 }
 
 function updateBadge(roomId) {
+  const count = unreadCounts[roomId] || 0;
   const items = document.querySelectorAll(`.chat-item[data-room-id="${roomId}"]`);
   items.forEach(item => {
-    const count = unreadCounts[roomId] || 0;
     let badge = item.querySelector('.unread-badge');
     if (count > 0) {
       if (!badge) {
@@ -1104,6 +1156,21 @@ function updateBadge(roomId) {
         badge.className = 'unread-badge';
         const bottomRow = item.querySelector('.bottom-row');
         if (bottomRow) bottomRow.appendChild(badge);
+      }
+      badge.textContent = count;
+    } else if (badge) {
+      badge.remove();
+    }
+  });
+
+  const railBtns = document.querySelectorAll(`.rail-room-btn[data-room-id="${roomId}"]`);
+  railBtns.forEach(btn => {
+    let badge = btn.querySelector('.rail-badge');
+    if (count > 0) {
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'rail-badge';
+        btn.appendChild(badge);
       }
       badge.textContent = count;
     } else if (badge) {
@@ -3466,6 +3533,22 @@ async function stopScreenShare() {
 
 // ==================== EVENT LISTENERS SETUP ====================
 function setupEventListeners() {
+  const openThemeFn = () => {
+    if (themeModal) themeModal.style.display = 'flex';
+  };
+  if (openThemeBtn) openThemeBtn.addEventListener('click', openThemeFn);
+  if (railThemeBtn) railThemeBtn.addEventListener('click', openThemeFn);
+  if (closeThemeModalBtn && themeModal) {
+    closeThemeModalBtn.addEventListener('click', () => { themeModal.style.display = 'none'; });
+  }
+  document.querySelectorAll('[data-theme-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyThemePreset(btn.dataset.themePreset);
+      if (themeModal) themeModal.style.display = 'none';
+      showToast('Tema değiştirildi! 🎨');
+    });
+  });
+
   if (mobileBackBtn) {
     mobileBackBtn.addEventListener('click', () => {
       if (appLayout) {

@@ -63,8 +63,23 @@
 
   <!-- Main Chat Container -->
   <div class="app-layout" id="app-layout" style="display: none;">
-    
-    <!-- Sidebar -->
+
+    <!-- Far-Left Discord-Style Room Icon Rail -->
+    <nav class="room-rail" id="room-rail" aria-label="Odalar">
+      <div class="rail-brand" title="Anlık Sohbet">
+        <i class="fa-solid fa-comments"></i>
+      </div>
+      <div class="rail-divider"></div>
+      <div class="rail-rooms-list" id="rail-rooms-list">
+        <!-- Dynamic Room Icons -->
+      </div>
+      <div class="rail-spacer"></div>
+      <button type="button" class="rail-action-btn" id="rail-theme-btn" title="Tema Seç">
+        <i class="fa-solid fa-palette"></i>
+      </button>
+    </nav>
+
+    <!-- Sidebar (Profile & Friends List) -->
     <aside class="sidebar" id="sidebar">
       <!-- Sidebar Header -->
       <div class="sidebar-header">
@@ -82,7 +97,7 @@
           <button class="icon-btn" id="edit-profile-btn" title="Profil & Durum Düzenle">
             <i class="fa-solid fa-user-pen"></i>
           </button>
-          <button class="icon-btn" id="theme-toggle" title="Tema Değiştir">
+          <button class="icon-btn" id="theme-toggle" title="Koyu / Açık Geçiş">
             <i class="fa-solid fa-moon"></i>
           </button>
           <button class="icon-btn" id="logout-btn" title="Çıkış Yap">
@@ -91,35 +106,31 @@
         </div>
       </div>
 
-      <!-- Search Bar -->
+      <!-- Search & Theme Bar -->
       <div class="search-box-wrap">
-        <div class="search-box">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="text" id="chat-search" placeholder="İsim veya #ID ile ara...">
+        <div class="search-box-row">
+          <div class="search-box" style="flex:1;">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="chat-search" placeholder="İsim veya #ID ile ara...">
+          </div>
+          <button type="button" class="theme-pill-btn" id="open-theme-btn" title="Tema Seç">
+            🎨 <span>Tema</span>
+          </button>
         </div>
       </div>
 
-      <!-- Tabs (Odalar & Kişiler) -->
-      <div class="nav-tabs">
-        <button class="nav-tab active" data-tab="rooms">
-          <i class="fa-solid fa-hashtag"></i> Odalar
-        </button>
-        <button class="nav-tab" data-tab="users">
-          <i class="fa-solid fa-users"></i> Kişiler (<span id="online-count">0</span>)
-        </button>
+      <div class="sidebar-section-title">
+        <span><i class="fa-solid fa-users"></i> Çevrimiçi Kişiler (<span id="online-count">0</span>)</span>
       </div>
 
       <!-- Chat Lists -->
       <div class="sidebar-content">
-        <!-- Rooms List -->
-        <div class="chat-list tab-content active" id="rooms-list">
-          <!-- Dynamic Rooms -->
-        </div>
-
         <!-- Online Direct Messages List -->
-        <div class="chat-list tab-content" id="users-list">
+        <div class="chat-list tab-content active" id="users-list">
           <!-- Dynamic Users -->
         </div>
+        <!-- Legacy Rooms container kept hidden for fallback -->
+        <div class="chat-list tab-content" id="rooms-list" style="display:none;"></div>
       </div>
     </aside>
 
@@ -519,6 +530,47 @@
             </button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Theme Switcher Modal -->
+  <div id="theme-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-palette"></i> Tema Seç</h3>
+        <button class="icon-btn close-btn-sm" id="close-theme-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="call-picker-sub">Sohbet ekranın için istediğin görünümü seç:</p>
+      <div class="theme-grid">
+        <button type="button" class="theme-option-card" data-theme-preset="midnight">
+          <span class="theme-swatch" style="background:linear-gradient(135deg,#070b14,#10b981);"></span>
+          <div>
+            <strong>Midnight Glass</strong>
+            <small>Koyu cam & zümrüt parlama</small>
+          </div>
+        </button>
+        <button type="button" class="theme-option-card" data-theme-preset="cyberpunk">
+          <span class="theme-swatch" style="background:linear-gradient(135deg,#120824,#ec4899);"></span>
+          <div>
+            <strong>Cyberpunk Neon</strong>
+            <small>Mor, pembe & neon gece</small>
+          </div>
+        </button>
+        <button type="button" class="theme-option-card" data-theme-preset="ocean">
+          <span class="theme-swatch" style="background:linear-gradient(135deg,#061428,#0ea5e9);"></span>
+          <div>
+            <strong>Okyanus Mavisi</strong>
+            <small>Derin lacivert & gök mavisi</small>
+          </div>
+        </button>
+        <button type="button" class="theme-option-card" data-theme-preset="light">
+          <span class="theme-swatch" style="background:linear-gradient(135deg,#f8fafc,#10b981);"></span>
+          <div>
+            <strong>Aydınlık Cam</strong>
+            <small>Ferah gündüz teması</small>
+          </div>
+        </button>
       </div>
     </div>
   </div>
