@@ -16,74 +16,120 @@ const EMOJI_CATEGORIES = [
     id: 'faces',
     icon: '😀',
     title: 'Yüzler ve Duygular',
+    keywords: 'yuz gulumseme kahkaha aglama sinirli uzgun saskin opucuk uyku',
     emojis: [
       '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩',
       '😘','😗','😚','😙','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨',
       '😐','😑','😶','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕',
-      '🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓','🧐','😕','😟','🙁',
-      '😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞'
+      '🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','🥸','😎','🤓','🧐','😕','😟',
+      '🙁','☹️','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖',
+      '😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡',
+      '👹','👺','👻','👽','👾','🤖','🫠','🫡','🫢','🫣','🫥','🥹','🫤','🫨','🫶','🫰'
     ]
   },
   {
     id: 'gestures',
     icon: '👋',
     title: 'Jestler ve İnsanlar',
+    keywords: 'el parmak alkis yumruk selam dua kas dans spor insan',
     emojis: [
-      '👋','🤚','🖐️','✋','🖖','👌','🤌','🤏','✌️','🤞','🫰','🤟','🤘','🤙','👈','👉',
-      '👆','🖕','👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏',
-      '✍️','💅','🤳','💪','🦾','🦿','🦵','🦶','👂','🦻','👃','🧠','🫀','🫁','🦷','🦴',
-      '👀','👁️','👅','👄','🫡','🙋‍♂️','🙋‍♀️','🤦‍♂️','🤦‍♀️','🤷‍♂️','🤷‍♀️','🙇‍♂️','🙇‍♀️'
+      '👋','🤚','🖐️','✋','🖖','🫱','🫲','🫳','🫴','👌','🤌','🤏','✌️','🤞','🫰','🤟',
+      '🤘','🤙','👈','👉','👆','🖕','👇','☝️','🫵','👍','👎','✊','👊','🤛','🤜','👏',
+      '🙌','🫶','👐','🤲','🤝','🙏','✍️','💅','🤳','💪','🦾','🦵','🦶','👂','🦻','👃',
+      '🧠','🫀','🫁','🦷','🦴','👀','👁️','👅','👄','🫦','👶','🧒','👦','👧','🧑','👱',
+      '👨','👩','🧔','👴','👵','🙋‍♂️','🙋‍♀️','🤦‍♂️','🤦‍♀️','🤷‍♂️','🤷‍♀️','🙇‍♂️','🙇‍♀️','💃','🕺','🏃'
     ]
   },
   {
     id: 'hearts',
     icon: '❤️',
-    title: 'Kalpler ve Duygular',
+    title: 'Kalpler ve Aşk',
+    keywords: 'kalp ask sevgi opucuk cicek buket romantik',
     emojis: [
-      '❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❤️‍🔥','❤️‍🩹','❣️','💕','💞','💓',
-      '💗','💖','💘','💝','💟','☮️','✝️','☪️','🕉️','☸️','✡️','🔯','🕎','☯️','☦️','🛐'
+      '❤️','🧡','💛','💚','💙','🩵','💜','🖤','🩶','🤍','🤎','💔','❤️‍🔥','❤️‍🩹','❣️','💕',
+      '💞','💓','💗','💖','💘','💝','💟','🩷','💋','💌','💐','🌹','🥀','🌷','🌸','🌺',
+      '💍','💎','🫂','👩‍❤️‍👨','👨‍❤️‍👨','👩‍❤️‍👩','💏','💑','🎀','🎁','🧸','✨','💫','🌟','🫶','🥰'
     ]
   },
   {
     id: 'nature',
     icon: '🐶',
     title: 'Hayvanlar ve Doğa',
+    keywords: 'hayvan kedi kopek kus aslan kurt ayi cicek agac deniz',
     emojis: [
-      '🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐽','🐸','🐵',
-      '🙈','🙉','🙊','🐒','🐔','🐧','🐦','🐤','🐣','🐥','🦆','🦅','🦉','🦇','🐺','🐗',
-      '🐴','🦄','🐝','🪱','🐛','🦋','🐌','🐞','🐜','🪰','🪲','🪳','🦟','🦗','🕷️','🦂',
-      '🐢','🐍','🦎','🐙','🦑','🦞','🦀','🐡','🐠','🐟','🐬','🐳','🐋','🦈','🐊','🐆',
-      '🌸','🌺','🌹','🌷','🌼','🌻','💐','🌾','🌿','☘️','🍀','🍁','🍂','🍃','🌲','🌳'
+      '🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐻‍❄️','🐨','🐯','🦁','🐮','🐷','🐽','🐸',
+      '🐵','🙈','🙉','🙊','🐒','🐔','🐧','🐦','🐤','🐣','🐥','🦆','🦅','🦉','🦇','🐺',
+      '🐗','🐴','🦄','🐝','🪱','🐛','🦋','🐌','🐞','🐜','🪰','🪲','🪳','🦟','🦗','🕷️',
+      '🦂','🐢','🐍','🦎','🦖','🦕','🐙','🦑','🦐','🦞','🦀','🐡','🐠','🐟','🐬','🐳',
+      '🐋','🦈','🐊','🐅','🐆','🦓','🦍','🦧','🐘','🦛','🦏','🐪','🐫','🦒','🦘','🦬',
+      '🌸','🌺','🌹','🌷','🌼','🌻','💐','🌾','🌿','☘️','🍀','🍁','🍂','🍃','🌲','🌳','🌴','🌵'
     ]
   },
   {
     id: 'food',
     icon: '🍕',
     title: 'Yemek ve İçecek',
+    keywords: 'yemek pizza burger kahve cay tatli pasta meyve icecek bira',
     emojis: [
       '🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥','🥝',
-      '🍅','🥑','🥦','🌽','🥕','🥔','🥐','🥯','🍞','🥖','🥨','🧀','🥚','🍳','🥞','🧇',
-      '🥓','🥩','🍗','🍖','🌭','🍔','🍟','🍕','🥪','🥙','🌮','🌯','🥗','🍜','🍝','🍣',
-      '🍦','🍧','🍨','🍩','🍪','🎂','🍰','🧁','🍫','🍬','🍭','🍿','☕','🍵','🧃','🥤'
+      '🍅','🍆','🥑','🥦','🥬','🥒','🌶️','🫑','🌽','🥕','🫒','🧄','🧅','🥔','🍠','🥐',
+      '🥯','🍞','🥖','🥨','🧀','🥚','🍳','🧈','🥞','🧇','🥓','🥩','🍗','🍖','🌭','🍔',
+      '🍟','🍕','🫓','🥪','🥙','🧆','🌮','🌯','🫔','🥗','🥘','🫕','🥫','🍝','🍜','🍲',
+      '🍛','🍣','🍱','🥟','🍤','🍙','🍚','🍘','🍥','🥠','🥮','🍢','🍡','🍧','🍨','🍦',
+      '🥧','🧁','🍰','🎂','🍮','🍭','🍬','🍫','🍿','🍩','🍪','🌰','🥜','🍯','🥛','☕',
+      '🫖','🍵','🧃','🥤','🧋','🍺','🍻','🥂','🍷','🥃','🍸','🍹','🧉','🍾','🧊','🍽️'
     ]
   },
   {
     id: 'activities',
     icon: '⚽',
-    title: 'Spor ve Eğlence',
+    title: 'Spor, Oyun ve Sanat',
+    keywords: 'spor futbol basketbol oyun muzik gitar piyano sinema kupa madalya',
     emojis: [
       '⚽','🏀','🏈','⚾','🥎','🎾','🏐','🏉','🎱','🥏','🏓','🏸','🏒','🏑','🥍','🏏',
       '🥊','🥋','🥅','⛳','⛸️','🎣','🤿','🎽','🎿','🛷','🥌','🎯','🪀','🪁','🎮','🕹️',
-      '🎲','♠️','♥️','♦️','♣️','♟️','🃏','🎭','🎨','🧵','🧶','🎪','🎤','🎧','🎼','🎹'
+      '🎰','🎲','🧩','♠️','♥️','♦️','♣️','♟️','🃏','🀄','🎴','🎭','🖼️','🎨','🧵','🧶',
+      '🎪','🎤','🎧','🎼','🎹','🥁','🎷','🎺','🎸','🪕','🎻','🎬','🎟️','🎫','🏆','🥇',
+      '🥈','🥉','🏅','🎖️','🎗️','🎳','🏋️','🚴','🏊','🧘','🏂','🏄','🤺','🏇','🏆','🎉'
+    ]
+  },
+  {
+    id: 'travel',
+    icon: '🚗',
+    title: 'Seyahat, Yerler ve Hava',
+    keywords: 'araba ucak tren gemi ev sehir konum dunya gunes yagmur kar',
+    emojis: [
+      '🚗','🚕','🚙','🚌','🚎','🏎️','🚓','🚑','🚒','🚐','🛻','🚚','🚛','🚜','🏍️','🛵',
+      '🚲','🛴','🚂','🚆','🚇',' tram','🚊','🚝','✈️','🛫','🛬','🚁','🚀','🛸','⛵','🚤',
+      '🛳️','⚓','🗺️','🧭','🏔️','⛰️','🌋','🗻','🏕️','🏖️','🏜️','🏝️','🏞️','🏟️','🏛️','🏗️',
+      '🏠','🏡','🏢','🏣','🏥','🏦','🏨','🏩','🏪','🏫','🏬','🏰','🗼','🗽','⛪','🕌',
+      '☀️','🌤️','⛅','🌥️','☁️','🌦️','🌧️','⛈️','🌩️','🌨️','❄️','🌪️','🌫️','🌈','☔','⚡'
+    ]
+  },
+  {
+    id: 'objects',
+    icon: '💻',
+    title: 'Teknoloji, Eşyalar ve Para',
+    keywords: 'telefon bilgisayar kamera para saat kitap anahtar kilit isik',
+    emojis: [
+      '⌚','📱','📲','💻','⌨️','🖥️','🖨️','🖱️','🖲️','🕹️','🗜️','💽','💾','💿','📀','📼',
+      '📷','📸','📹','🎥','📽️','🎞️','📞','☎️','📟','📠','📺','📻','🎙️','🎚️','🎛️','🧭',
+      '⏱️','⏲️','⏰','🕰️','⌛','⏳','📡','🔋','🪫','🔌','💡','🔦','🕯️','🧯','🛢️','💸',
+      '💵','💴','💶','💷','🪙','💰','💳','💎','⚖️','🪜','🧰','🔧','🔨','⚒️','🛠️','⛏️',
+      '🔩','⚙️','🧱','⛓️','🧲','🔫','💣','🧨','🪓','🔪','🗡️','⚔️','🛡️','🚬','⚰️','🔮',
+      '💊','🩹','🩺','🔬','🔭','📡','📚','📖','📝','✏️','✒️','📌','📍','📎','✂️','🔒'
     ]
   },
   {
     id: 'symbols',
     icon: '🔥',
-    title: 'Nesneler ve Semboller',
+    title: 'Semboller ve Bayraklar',
+    keywords: 'ates yildiz bayrak turkiye kalp tik onay uyari yasak soru',
     emojis: [
-      '🔥','✨','⭐','🌟','💥','💯','💢','💨','💫','💬','🗨️','🗯️','💭','💤','🔔','🔕',
-      '🎵','🎶','💡','🔦','💎','🎉','🎊','🏆','🥇','🥈','🥉','👑','💍','🚀','🛸','⚡'
+      '🔥','✨','⭐','🌟','💥','💯','💢','💨','💫','💦','💧','💤','🔔','🔕','🎵','🎶',
+      '🎉','🎊','🎈','🎁','👑','⚡','♻️','✅','☑️','✔️','❌','❎','➕','➖','➗','✖️',
+      '❗','❓','‼️','⁉️','⚠️','🚫','⛔','🔞','📵','🔞','🔊','🔇','🔒','🔓','🔑','🗝️',
+      '🇹🇷','🇦🇿','🇩🇪','🇬🇧','🇺🇸','🇫🇷','🇮🇹','🇪🇸','🇯🇵','🇰🇷','🇧🇷','🇦🇷','🇳🇱','🇨🇭','🇵🇹','🏁'
     ]
   }
 ];
@@ -1165,7 +1211,38 @@ function getMessagePreviewLabel(m) {
   if (m.msg_type === 'file') return `📎 ${m.file_name || 'Dosya'}`;
   if (m.msg_type === 'poll') return `📊 ${(m.extra_data && m.extra_data.question) || 'Anket'}`;
   if (m.msg_type === 'game') return m.content || '🎮 Mini Oyun';
+  if (m.msg_type === 'location') return '📍 Konum Paylaşımı';
   return m.content || '';
+}
+
+function buildLocationBodyHTML(m) {
+  const loc = m.extra_data || {};
+  const lat = Number(loc.lat);
+  const lng = Number(loc.lng);
+  if (isNaN(lat) || isNaN(lng)) {
+    return `<div class="msg-text">📍 Konum bilgisi okunamadı.</div>`;
+  }
+  const delta = 0.0045;
+  const bbox = `${(lng - delta).toFixed(5)},${(lat - delta).toFixed(5)},${(lng + delta).toFixed(5)},${(lat + delta).toFixed(5)}`;
+  const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  const mapsUrl = `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  const accText = loc.accuracy ? `±${loc.accuracy} m` : '';
+
+  return `
+    <div class="location-card">
+      <iframe class="location-map-frame" src="${osmUrl}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Konum Haritası"></iframe>
+      <div class="location-card-footer">
+        <div class="location-title-row">
+          <span><i class="fa-solid fa-location-dot" style="color:#ef4444;"></i> ${escapeHtml(loc.label || 'Paylaşılan Konum')}</span>
+          ${accText ? `<span class="location-coords">${escapeHtml(accText)}</span>` : ''}
+        </div>
+        <div class="location-coords">${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
+        <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="location-open-btn">
+          <i class="fa-solid fa-map-location-dot"></i> Google Haritalar'da Aç
+        </a>
+      </div>
+    </div>
+  `;
 }
 
 function buildPollBodyHTML(m) {
@@ -1388,6 +1465,9 @@ function buildMessageBodyHTML(m) {
   }
   if (m.msg_type === 'game') {
     return buildGameBodyHTML(m);
+  }
+  if (m.msg_type === 'location') {
+    return buildLocationBodyHTML(m);
   }
   if (m.msg_type === 'image' && m.file_url) {
     return `
@@ -1802,7 +1882,7 @@ function showQuickReactions(btn, msgId) {
 
   const pop = document.createElement('div');
   pop.className = 'quick-reactions-popover';
-  const quick = ['❤️', '👍', '😂', '🔥', '😮', '😢', '🙏'];
+  const quick = ['❤️', '👍', '😂', '🔥', '😮', '😢', '🙏', '🎉', '💯'];
   quick.forEach(emoji => {
     const s = document.createElement('span');
     s.className = 'pop-emoji';
@@ -2130,6 +2210,7 @@ async function handleFileUpload(file, caption = '') {
 function initEmojiPicker() {
   const tabsContainer = document.getElementById('emoji-nav-tabs');
   const contentContainer = document.getElementById('emoji-scroll-content');
+  const searchInput = document.getElementById('emoji-search-input');
   if (!tabsContainer || !contentContainer) return;
 
   tabsContainer.innerHTML = '';
@@ -2142,6 +2223,7 @@ function initEmojiPicker() {
     tabBtn.title = cat.title;
 
     tabBtn.addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
       document.querySelectorAll('.emoji-nav-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.emoji-grid-section').forEach(s => s.classList.remove('active'));
       tabBtn.classList.add('active');
@@ -2153,6 +2235,7 @@ function initEmojiPicker() {
     const gridSec = document.createElement('div');
     gridSec.className = `emoji-grid-section ${idx === 0 ? 'active' : ''}`;
     gridSec.id = `cat-grid-${cat.id}`;
+    gridSec.dataset.keywords = `${cat.title} ${cat.keywords || ''}`.toLowerCase();
 
     cat.emojis.forEach(emojiChar => {
       const span = document.createElement('span');
@@ -2166,6 +2249,62 @@ function initEmojiPicker() {
 
     contentContainer.appendChild(gridSec);
   });
+
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase().trim();
+      const sections = contentContainer.querySelectorAll('.emoji-grid-section');
+      if (!q) {
+        const activeBtnIdx = Array.from(tabsContainer.children).findIndex(b => b.classList.contains('active'));
+        const fallbackIdx = activeBtnIdx >= 0 ? activeBtnIdx : 0;
+        sections.forEach((s, i) => s.classList.toggle('active', i === fallbackIdx));
+        return;
+      }
+      sections.forEach(s => {
+        const kw = s.dataset.keywords || '';
+        const matchText = kw.includes(q) || s.textContent.includes(q);
+        s.classList.toggle('active', matchText);
+      });
+    });
+  }
+}
+
+function shareCurrentLocation() {
+  if (toolsMenu) toolsMenu.style.display = 'none';
+  if (!navigator.geolocation) {
+    showToast('Tarayıcınız konum paylaşımını desteklemiyor.');
+    return;
+  }
+  showToast('Konumunuz alınıyor... 📍');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        showToast('Sunucu bağlantısı yok.');
+        return;
+      }
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const accuracy = pos.coords.accuracy ? Math.round(pos.coords.accuracy) : null;
+      socket.send(JSON.stringify({
+        action: 'send_message',
+        room_id: activeChat.id,
+        content: '📍 Konum Paylaşıldı',
+        msg_type: 'location',
+        extra_data: {
+          lat: lat,
+          lng: lng,
+          accuracy: accuracy,
+          label: 'Mevcut Konum'
+        }
+      }));
+      showToast('Konum gönderildi! 📍');
+    },
+    (err) => {
+      console.warn('Geolocation error:', err);
+      showToast('Konum alınamadı. Lütfen konum iznini açın.');
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+  );
 }
 
 function insertEmoji(char) {
@@ -3639,6 +3778,10 @@ function setupEventListeners() {
 
   // Watch Together Panel
   const openWatchMenuBtn = document.getElementById('open-watch-menu-btn');
+  const shareLocationBtn = document.getElementById('share-location-btn');
+  if (shareLocationBtn) {
+    shareLocationBtn.addEventListener('click', shareCurrentLocation);
+  }
   const toggleWatchPanel = () => {
     if (!watchTogetherPanel) return;
     const isVisible = watchTogetherPanel.style.display === 'flex';

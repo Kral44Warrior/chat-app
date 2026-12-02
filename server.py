@@ -1039,6 +1039,8 @@ async def websocket_endpoint(websocket: WebSocket):
                 reply_to_id = payload.get("reply_to_id")
                 reply_to_text = payload.get("reply_to_text")
                 reply_to_sender = payload.get("reply_to_sender")
+                raw_extra = payload.get("extra_data")
+                extra_data = raw_extra if isinstance(raw_extra, dict) else {}
                 now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 msg_status = compute_msg_status(room_id, handle, username, websocket)
 
@@ -1048,7 +1050,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     INSERT INTO messages 
                     (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (msg_id, room_id, handle, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, now_iso, "{}", msg_status, 0, 0, "{}"))
+                """, (msg_id, room_id, handle, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, now_iso, "{}", msg_status, 0, 0, json.dumps(extra_data)))
                 conn.commit()
                 conn.close()
 
@@ -1070,7 +1072,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     "status": msg_status,
                     "edited": False,
                     "deleted": False,
-                    "extra_data": {}
+                    "extra_data": extra_data
                 }
                 await manager.broadcast_to_room(room_id, out_msg)
 
@@ -1163,6 +1165,8 @@ async def websocket_endpoint(websocket: WebSocket):
                                 preview = "📊 Anket"
                         elif m_row["msg_type"] == "game":
                             preview = "🎮 Mini Oyun"
+                        elif m_row["msg_type"] == "location":
+                            preview = "📍 Konum Paylaşımı"
                         preview = preview[:120]
 
                         cursor.execute("""

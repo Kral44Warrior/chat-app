@@ -342,6 +342,13 @@
             <small>Senkronize YouTube izle</small>
           </div>
         </button>
+        <button class="tools-menu-item" id="share-location-btn">
+          <span class="tools-icon location"><i class="fa-solid fa-location-dot"></i></span>
+          <div>
+            <strong>Konum Paylaş</strong>
+            <small>Mevcut konumunu gönder</small>
+          </div>
+        </button>
       </div>
 
       <!-- Voice Recording Bar (Hidden by default) -->
@@ -363,6 +370,10 @@
 
       <!-- Categorized Emoji Picker (Populated cleanly via JavaScript) -->
       <div class="emoji-picker-container" id="emoji-picker" style="display: none;">
+        <div class="emoji-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="emoji-search-input" placeholder="Kategori veya emoji ara...">
+        </div>
         <div class="emoji-nav-tabs" id="emoji-nav-tabs"></div>
         <div class="emoji-scroll-content" id="emoji-scroll-content"></div>
       </div>
