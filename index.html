@@ -68,17 +68,20 @@
     <aside class="sidebar" id="sidebar">
       <!-- Sidebar Header -->
       <div class="sidebar-header">
-        <div class="my-profile">
+        <div class="my-profile" id="open-profile-btn" title="Profil Fotoğrafı ve Durumu Düzenle">
           <div class="avatar my-avatar" id="my-avatar">U</div>
           <div class="my-info">
             <div class="my-name-row">
               <span class="my-name" id="my-name-display">Kullanıcı</span>
               <span class="my-tag-pill" id="my-tag-display" title="ID'yi Kopyala">#4401 <i class="fa-regular fa-copy"></i></span>
             </div>
-            <span class="my-status"><span class="status-indicator online"></span> Çevrimiçi</span>
+            <span class="my-status"><span class="status-indicator online" id="my-status-dot"></span> <span id="my-status-text">Müsait</span> <i class="fa-solid fa-pen profile-edit-hint"></i></span>
           </div>
         </div>
         <div class="sidebar-actions">
+          <button class="icon-btn" id="edit-profile-btn" title="Profil & Durum Düzenle">
+            <i class="fa-solid fa-user-pen"></i>
+          </button>
           <button class="icon-btn" id="theme-toggle" title="Tema Değiştir">
             <i class="fa-solid fa-moon"></i>
           </button>
@@ -135,6 +138,9 @@
           </div>
         </div>
         <div class="chat-header-actions">
+          <button class="icon-btn" id="watch-together-btn" title="Birlikte İzle (YouTube / Video Odası)">
+            <i class="fa-solid fa-tv"></i>
+          </button>
           <button class="icon-btn" id="voice-call-btn" title="Sesli Arama Yap">
             <i class="fa-solid fa-phone"></i>
           </button>
@@ -169,6 +175,70 @@
         </button>
       </div>
 
+      <!-- Pinned Message Banner -->
+      <div class="pinned-banner" id="pinned-banner" style="display: none;">
+        <div class="pinned-banner-body" id="pinned-banner-click" title="Sabitlenen mesaja git">
+          <i class="fa-solid fa-thumbtack pinned-icon"></i>
+          <div class="pinned-text-wrap">
+            <span class="pinned-label" id="pinned-sender-label">Sabitlenen Mesaj</span>
+            <p id="pinned-preview-text">Mesaj...</p>
+          </div>
+        </div>
+        <button class="icon-btn close-pin-btn" id="unpin-banner-btn" title="Sabitlemeyi Kaldır">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Watch Together Panel (YouTube / Video Odası) -->
+      <div class="watch-together-panel" id="watch-together-panel" style="display: none;">
+        <div class="watch-top-bar">
+          <div class="watch-title-wrap">
+            <i class="fa-solid fa-tv"></i>
+            <span>Birlikte İzle</span>
+            <span class="watch-sync-badge" id="watch-sync-status">Hazır</span>
+          </div>
+          <div class="watch-top-actions">
+            <button class="watch-mini-btn" id="watch-expand-btn" title="Sinema Boyutu">
+              <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+            </button>
+            <button class="watch-mini-btn" id="watch-minimize-btn" title="Paneli Gizle">
+              <i class="fa-solid fa-chevron-up"></i>
+            </button>
+            <button class="watch-mini-btn danger" id="watch-close-all-btn" title="Herkes İçin Kapat">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+        <div class="watch-url-bar">
+          <input type="text" id="watch-url-input" placeholder="YouTube veya video linki yapıştır (youtube.com/watch?v=...)">
+          <button class="watch-load-btn" id="watch-load-btn">
+            <i class="fa-solid fa-play"></i> Aç
+          </button>
+        </div>
+        <div class="watch-player-wrap" id="watch-player-wrap">
+          <div id="watch-yt-placeholder" class="watch-empty-state">
+            <i class="fa-brands fa-youtube"></i>
+            <p>Yukarıya YouTube linki yapıştırıp Aç'a bas; odadaki herkes aynı saniyede izlesin!</p>
+          </div>
+          <div id="yt-player-container"></div>
+          <video id="watch-direct-video" controls playsinline style="display:none; width:100%; height:100%; background:#000;"></video>
+        </div>
+        <div class="watch-controls-row">
+          <button class="watch-ctrl-btn" id="watch-back10-btn" title="10 saniye geri">
+            <i class="fa-solid fa-rotate-left"></i> 10sn
+          </button>
+          <button class="watch-ctrl-btn primary" id="watch-playpause-btn" title="Oynat / Duraklat">
+            <i class="fa-solid fa-play"></i> Oynat / Durdur
+          </button>
+          <button class="watch-ctrl-btn" id="watch-fwd10-btn" title="10 saniye ileri">
+            10sn <i class="fa-solid fa-rotate-right"></i>
+          </button>
+          <button class="watch-ctrl-btn" id="watch-sync-now-btn" title="Saniyeyi Herkesle Eşitle">
+            <i class="fa-solid fa-arrows-rotate"></i> Eşitle
+          </button>
+        </div>
+      </div>
+
       <!-- Message History Container -->
       <div class="messages-container" id="messages-container">
         <div class="welcome-box">
@@ -201,11 +271,30 @@
         </button>
       </div>
 
+      <!-- Edit Message Banner -->
+      <div class="reply-banner edit-mode-banner" id="edit-banner" style="display: none;">
+        <div class="reply-content">
+          <i class="fa-solid fa-pen"></i>
+          <div class="reply-text-wrap">
+            <strong>Mesajı Düzenle</strong>
+            <p id="edit-preview">Mesaj metni...</p>
+          </div>
+        </div>
+        <button class="icon-btn close-reply-btn" id="cancel-edit-btn">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
       <!-- Input Bar -->
       <footer class="chat-input-bar">
         <!-- Emoji Button -->
         <button class="icon-btn" id="emoji-btn" title="Emoji Seç">
           <i class="fa-regular fa-face-smile"></i>
+        </button>
+
+        <!-- Plus Tools Menu Button (Poll, Games, Watch Together) -->
+        <button class="icon-btn" id="tools-btn" title="Anket, Mini Oyun, Birlikte İzle">
+          <i class="fa-solid fa-circle-plus"></i>
         </button>
 
         <!-- Attachment Button -->
@@ -230,6 +319,31 @@
         </button>
       </footer>
 
+      <!-- Tools Popover Menu -->
+      <div class="tools-menu-popover" id="tools-menu" style="display: none;">
+        <button class="tools-menu-item" id="open-poll-modal-btn">
+          <span class="tools-icon poll"><i class="fa-solid fa-square-poll-vertical"></i></span>
+          <div>
+            <strong>Anket Oluştur</strong>
+            <small>Odada oylama başlat</small>
+          </div>
+        </button>
+        <button class="tools-menu-item" id="open-game-modal-btn">
+          <span class="tools-icon game"><i class="fa-solid fa-gamepad"></i></span>
+          <div>
+            <strong>Mini Oyun Başlat</strong>
+            <small>XOX, Taş-Kağıt-Makas, Kelime</small>
+          </div>
+        </button>
+        <button class="tools-menu-item" id="open-watch-menu-btn">
+          <span class="tools-icon watch"><i class="fa-solid fa-tv"></i></span>
+          <div>
+            <strong>Birlikte İzle</strong>
+            <small>Senkronize YouTube izle</small>
+          </div>
+        </button>
+      </div>
+
       <!-- Voice Recording Bar (Hidden by default) -->
       <div class="recording-bar" id="recording-bar" style="display: none;">
         <div class="rec-indicator">
@@ -253,6 +367,149 @@
         <div class="emoji-scroll-content" id="emoji-scroll-content"></div>
       </div>
     </main>
+  </div>
+
+  <!-- Profile & Status Modal -->
+  <div id="profile-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-id-card"></i> Profil & Durum</h3>
+        <button class="icon-btn close-btn-sm" id="close-profile-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div class="profile-avatar-editor">
+          <div class="avatar profile-preview-avatar" id="profile-preview-avatar">U</div>
+          <div class="profile-avatar-btns">
+            <label for="profile-avatar-input" class="feature-btn-secondary">
+              <i class="fa-solid fa-camera"></i> Fotoğraf Yükle
+            </label>
+            <input type="file" id="profile-avatar-input" accept="image/*" style="display:none;">
+            <button type="button" class="feature-btn-danger-outline" id="remove-avatar-btn">
+              <i class="fa-solid fa-trash"></i> Kaldır
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Hazır Durum Sözleri</label>
+          <div class="status-presets" id="status-presets">
+            <button type="button" class="status-preset-chip" data-status="🟢 Müsait">🟢 Müsait</button>
+            <button type="button" class="status-preset-chip" data-status="🔴 Meşgul">🔴 Meşgul</button>
+            <button type="button" class="status-preset-chip" data-status="🎮 Oyunda">🎮 Oyunda</button>
+            <button type="button" class="status-preset-chip" data-status="🎧 Müzik Dinliyor">🎧 Müzik Dinliyor</button>
+            <button type="button" class="status-preset-chip" data-status="🍿 Film İzliyor">🍿 Film İzliyor</button>
+            <button type="button" class="status-preset-chip" data-status="☕ Molada">☕ Molada</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="profile-status-input">Özel Durum Yazısı</label>
+          <input type="text" id="profile-status-input" class="feature-input" placeholder="Örn: Kahve içiyorum, yazabilirsiniz..." maxlength="50">
+        </div>
+
+        <div class="form-group">
+          <label>Avatar Rengi</label>
+          <div class="avatar-colors" id="profile-avatar-colors">
+            <span class="color-dot" data-color="#10b981" style="background:#10b981"></span>
+            <span class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></span>
+            <span class="color-dot" data-color="#8b5cf6" style="background:#8b5cf6"></span>
+            <span class="color-dot" data-color="#ec4899" style="background:#ec4899"></span>
+            <span class="color-dot" data-color="#f59e0b" style="background:#f59e0b"></span>
+            <span class="color-dot" data-color="#06b6d4" style="background:#06b6d4"></span>
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary w-100" id="save-profile-btn">
+          <i class="fa-solid fa-check"></i> Profili Kaydet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Poll Creation Modal -->
+  <div id="poll-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-square-poll-vertical"></i> Anket Oluştur</h3>
+        <button class="icon-btn close-btn-sm" id="close-poll-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div class="form-group">
+          <label for="poll-question-input">Anket Sorusu</label>
+          <input type="text" id="poll-question-input" class="feature-input" placeholder="Örn: Bu akşam ne oynayalım?" maxlength="200">
+        </div>
+        <div class="form-group">
+          <label>Seçenekler</label>
+          <div id="poll-options-inputs" class="poll-options-inputs">
+            <input type="text" class="feature-input poll-opt-field" placeholder="1. Seçenek" maxlength="100">
+            <input type="text" class="feature-input poll-opt-field" placeholder="2. Seçenek" maxlength="100">
+          </div>
+          <button type="button" class="feature-btn-secondary mt-8" id="add-poll-option-btn">
+            <i class="fa-solid fa-plus"></i> Seçenek Ekle
+          </button>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="poll-multi-check">
+          <span>Birden fazla seçenek işaretlenebilsin</span>
+        </label>
+        <button type="button" class="btn-primary w-100" id="create-poll-submit-btn">
+          <i class="fa-solid fa-paper-plane"></i> Anketi Gönder
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mini Games Modal -->
+  <div id="games-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-gamepad"></i> Sohbet İçi Mini Oyunlar</h3>
+        <button class="icon-btn close-btn-sm" id="close-games-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="games-launcher-list">
+        <div class="game-launch-card">
+          <div class="game-launch-info">
+            <span class="game-emoji">⭕❌</span>
+            <div>
+              <strong>XOX (Tic-Tac-Toe)</strong>
+              <p>Arkadaşınla sohbet içinde sırayla 3'lü yakala!</p>
+            </div>
+          </div>
+          <button type="button" class="call-btn-chip voice" id="start-xox-btn">Başlat</button>
+        </div>
+
+        <div class="game-launch-card">
+          <div class="game-launch-info">
+            <span class="game-emoji">✊✋✌️</span>
+            <div>
+              <strong>Taş - Kağıt - Makas</strong>
+              <p>Gizli seçim yap, ikiniz de seçince el açılsın!</p>
+            </div>
+          </div>
+          <button type="button" class="call-btn-chip video" id="start-rps-btn">Başlat</button>
+        </div>
+
+        <div class="game-launch-card word-game-launch">
+          <div class="game-launch-top">
+            <div class="game-launch-info">
+              <span class="game-emoji">🔤</span>
+              <div>
+                <strong>Kelime Oyunu</strong>
+                <p>Rastgele Türkçe kelime veya kendi gizli kelimeni sor!</p>
+              </div>
+            </div>
+            <button type="button" class="call-btn-chip word" id="start-word-random-btn">Rastgele Başlat</button>
+          </div>
+          <div class="custom-word-form">
+            <input type="text" id="custom-word-input" class="feature-input" placeholder="Kendi gizli kelimen (isteğe bağlı)" maxlength="24">
+            <input type="text" id="custom-hint-input" class="feature-input" placeholder="İpucu (ör: Şehir, Yemek...)" maxlength="60">
+            <button type="button" class="feature-btn-secondary w-100" id="start-word-custom-btn">
+              <i class="fa-solid fa-lock"></i> Gizli Kelimemle Başlat
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Image Lightbox Modal -->
@@ -300,6 +557,7 @@
   <!-- Active Call Video / Voice Screen -->
   <div id="active-call-modal" class="modal-overlay" style="display: none;">
     <div class="active-call-screen" id="active-call-screen-box">
+      <div id="call-flash-overlay" class="call-flash-overlay"></div>
       <div class="call-screen-header">
         <div class="call-peer-info">
           <span id="active-call-peer-name">Arkadaşın</span>
@@ -320,6 +578,19 @@
         </div>
       </div>
 
+      <!-- Snapshot Preview Toast -->
+      <div id="snapshot-preview-box" class="snapshot-preview-box" style="display: none;">
+        <img id="snapshot-preview-img" src="" alt="Yakalanan Anı">
+        <div class="snapshot-preview-actions">
+          <span>📸 Anı Yakalandı!</span>
+          <div class="snapshot-btns-row">
+            <button class="snap-btn download" id="snap-download-btn"><i class="fa-solid fa-download"></i> İndir</button>
+            <button class="snap-btn send" id="snap-send-btn"><i class="fa-solid fa-paper-plane"></i> Sohbete At</button>
+            <button class="snap-btn close" id="snap-close-btn"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>
+      </div>
+
       <!-- Controls -->
       <div class="call-controls-bar">
         <button class="call-control-btn" id="toggle-mic-btn" title="Mikrofon Aç/Kapat">
@@ -333,6 +604,12 @@
         </button>
         <button class="call-control-btn" id="share-screen-btn" title="Ekran Paylaş">
           <i class="fa-solid fa-desktop"></i>
+        </button>
+        <button class="call-control-btn" id="snapshot-call-btn" title="Anı Yakala (Fotoğraf Çek)">
+          <i class="fa-solid fa-camera"></i>
+        </button>
+        <button class="call-control-btn" id="fullscreen-call-btn" title="Tam Ekran Modu">
+          <i class="fa-solid fa-expand"></i>
         </button>
         <button class="call-control-btn hangup-btn" id="hangup-call-btn" title="Aramayı Kapat">
           <i class="fa-solid fa-phone-slash"></i>

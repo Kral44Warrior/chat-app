@@ -3,6 +3,7 @@ import json
 import os
 import random
 import sqlite3
+import time
 import uuid
 import sys
 from datetime import datetime
@@ -32,6 +33,95 @@ def find_file(filename):
     if os.path.exists(p2):
         return p2
     return p1
+
+# ----------------- Turkish Helpers & Game Data -----------------
+TR_UPPER_MAP = str.maketrans({
+    "i": "İ",
+    "ı": "I",
+    "ğ": "Ğ",
+    "ü": "Ü",
+    "ş": "Ş",
+    "ö": "Ö",
+    "ç": "Ç",
+})
+
+def tr_upper(text: str) -> str:
+    return (text or "").strip().translate(TR_UPPER_MAP).upper()
+
+WORD_BANK = [
+    ("İSTANBUL", "Şehir"), ("ANKARA", "Başkent"), ("ERZURUM", "Şehir"),
+    ("KAHVE", "İçecek"), ("ÇAYDANLIK", "Mutfak Eşyası"), ("BAKLAVA", "Tatlı"),
+    ("BİLGİSAYAR", "Teknoloji"), ("YAZILIM", "Meslek / Alan"), ("TELEFON", "İletişim"),
+    ("GALATASARAY", "Futbol Takımı"), ("FENERBAHÇE", "Futbol Takımı"), ("BEŞİKTAŞ", "Futbol Takımı"),
+    ("KARADENİZ", "Bölge / Deniz"), ("KAPADOKYA", "Turistik Yer"), ("PAMUKKALE", "Doğal Güzellik"),
+    ("GÜVERCİN", "Kuş Türü"), ("KAPLUMBAĞA", "Hayvan"), ("KELEBEK", "Hayvan"),
+    ("GÖKYÜZÜ", "Doğa"), ("AYYILDIZ", "Sembol"), ("YILDIRIM", "Doğa Olayı"),
+    ("OKYANUS", "Coğrafya"), ("VOLKAN", "Doğa"), ("ŞELALE", "Doğa"),
+    ("GİTAR", "Müzik Aleti"), ("PİYANO", "Müzik Aleti"), ("KEMAN", "Müzik Aleti"),
+    ("SİNEMA", "Sanat"), ("TİYATRO", "Sanat"), ("FOTOĞRAF", "Hobi / Anı"),
+    ("MASAJ", "Rahatlama"), ("KÜTÜPHANE", "Mekan"), ("ÜNİVERSİTE", "Eğitim"),
+    ("TAVLA", "Masa Oyunu"), ("SATRANÇ", "Zeka Oyunu"), ("MONOPOLY", "Masa Oyunu"),
+    ("LAHMACUN", "Yemek"), ("İSKENDER", "Yemek"), ("MANTI", "Yemek"),
+    ("MENEMEN", "Kahvaltı"), ("DONDURMA", "Tatlı"), ("KARPUZ", "Meyve"),
+    ("ÇİLEK", "Meyve"), ("MANDALİNA", "Meyve"), ("PORTAKAL", "Meyve"),
+    ("ROKET", "Uzay"), ("GEZEGEN", "Uzay"), ("ASTRONOT", "Meslek"),
+    ("PUSULA", "Yön Bulma"), ("KORSAN", "Macera"), ("HAzİNE", "Macera"),
+]
+# Normalize WORD_BANK cleanly with tr_upper
+WORD_BANK = [(tr_upper(w), h) for w, h in WORD_BANK]
+
+def sanitize_game_extra(extra: dict) -> dict:
+    """Client'a gönderilmeden önce gizli oyun bilgilerini (kelime / seçimler) maskeler."""
+    if not isinstance(extra, dict):
+        return {}
+    clean = dict(extra)
+    gtype = clean.get("game_type")
+    if gtype == "rps":
+        picks = clean.pop("picks", {}) or {}
+        clean["picked_users"] = list(picks.keys())
+        if not clean.get("revealed"):
+            clean.pop("revealed_picks", None)
+    elif gtype == "word":
+        secret = clean.pop("secret_word", "")
+        guessed = set(clean.get("guessed_letters", []))
+        status = clean.get("status", "playing")
+        masked = []
+        for ch in secret:
+            if ch == " " or ch in guessed or status in ("won", "lost"):
+                masked.append(ch)
+            else:
+                masked.append("_")
+        clean["masked_word"] = masked
+        clean["word_len"] = len(secret.replace(" ", ""))
+        if status in ("won", "lost"):
+            clean["revealed_word"] = secret
+        else:
+            clean.pop("revealed_word", None)
+    return clean
+
+def format_message_row(row_dict: dict) -> dict:
+    """Veritabanı mesaj satırını istemci JSON formatına dönüştürür."""
+    m = dict(row_dict)
+    if m.get("reactions"):
+        try:
+            m["reactions"] = json.loads(m["reactions"])
+        except Exception:
+            m["reactions"] = {}
+    else:
+        m["reactions"] = {}
+
+    extra = {}
+    if m.get("extra_data"):
+        try:
+            extra = json.loads(m["extra_data"])
+        except Exception:
+            extra = {}
+    if m.get("msg_type") == "game":
+        extra = sanitize_game_extra(extra)
+    m["extra_data"] = extra
+    m["edited"] = bool(m.get("edited", 0))
+    m["deleted"] = bool(m.get("deleted", 0))
+    return m
 
 # ----------------- Database Setup -----------------
 def init_db():
@@ -66,14 +156,63 @@ def init_db():
             reply_to_sender TEXT,
             timestamp TEXT NOT NULL,
             reactions TEXT DEFAULT '{}',
-            status TEXT DEFAULT 'sent'
+            status TEXT DEFAULT 'sent',
+            edited INTEGER DEFAULT 0,
+            deleted INTEGER DEFAULT 0,
+            extra_data TEXT DEFAULT '{}'
         )
     """)
 
-    try:
-        cursor.execute("ALTER TABLE messages ADD COLUMN status TEXT DEFAULT 'sent'")
-    except Exception:
-        pass
+    for col_sql in [
+        "ALTER TABLE messages ADD COLUMN status TEXT DEFAULT 'sent'",
+        "ALTER TABLE messages ADD COLUMN edited INTEGER DEFAULT 0",
+        "ALTER TABLE messages ADD COLUMN deleted INTEGER DEFAULT 0",
+        "ALTER TABLE messages ADD COLUMN extra_data TEXT DEFAULT '{}'",
+    ]:
+        try:
+            cursor.execute(col_sql)
+        except Exception:
+            pass
+
+    # Kullanıcı Profilleri (Profil fotoğrafı, durum sözü, renk)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_profiles (
+            handle TEXT PRIMARY KEY COLLATE NOCASE,
+            username TEXT,
+            tag TEXT,
+            avatar_url TEXT DEFAULT '',
+            status_text TEXT DEFAULT 'Müsait',
+            color TEXT DEFAULT '#10b981',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # Sabitlenmiş Mesajlar
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS pinned_messages (
+            room_id TEXT PRIMARY KEY,
+            msg_id TEXT NOT NULL,
+            sender TEXT NOT NULL,
+            preview_text TEXT NOT NULL,
+            pinned_by TEXT NOT NULL,
+            pinned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # Birlikte İzle (Watch Together) oda durumları
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS watch_rooms (
+            room_id TEXT PRIMARY KEY,
+            active INTEGER DEFAULT 0,
+            video_id TEXT DEFAULT '',
+            url TEXT DEFAULT '',
+            title TEXT DEFAULT '',
+            playing INTEGER DEFAULT 0,
+            playback_time REAL DEFAULT 0.0,
+            updated_at REAL DEFAULT 0.0,
+            controller TEXT DEFAULT ''
+        )
+    """)
 
     # Varsayılan Odalar
     default_rooms = [
@@ -90,21 +229,121 @@ def init_db():
 
 init_db()
 
+# ----------------- Profile DB Helpers -----------------
+def get_profile_db(handle: str) -> dict:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT handle, avatar_url, status_text, color FROM user_profiles WHERE LOWER(handle) = LOWER(?)", (handle,))
+    row = cursor.fetchone()
+    conn.close()
+    if row:
+        return {
+            "avatar_url": row["avatar_url"] or "",
+            "status_text": row["status_text"] or "Müsait",
+            "color": row["color"] or "#10b981",
+        }
+    return {"avatar_url": "", "status_text": "Müsait", "color": "#10b981"}
+
+def upsert_profile_db(handle: str, username: str = "", tag: str = "", avatar_url: Optional[str] = None, status_text: Optional[str] = None, color: Optional[str] = None) -> dict:
+    current = get_profile_db(handle)
+    new_avatar = current["avatar_url"] if avatar_url is None else avatar_url
+    new_status = current["status_text"] if status_text is None else (status_text.strip() or "Müsait")
+    new_color = current["color"] if color is None else (color or "#10b981")
+
+    if not username and "#" in handle:
+        username, tag = handle.split("#", 1)
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO user_profiles (handle, username, tag, avatar_url, status_text, color, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(handle) DO UPDATE SET
+            username = COALESCE(NULLIF(excluded.username, ''), user_profiles.username),
+            tag = COALESCE(NULLIF(excluded.tag, ''), user_profiles.tag),
+            avatar_url = excluded.avatar_url,
+            status_text = excluded.status_text,
+            color = excluded.color,
+            updated_at = CURRENT_TIMESTAMP
+    """, (handle, username, tag, new_avatar, new_status, new_color))
+    conn.commit()
+    conn.close()
+    return {"avatar_url": new_avatar, "status_text": new_status, "color": new_color}
+
+def get_all_profiles_map() -> dict:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT handle, avatar_url, status_text, color FROM user_profiles")
+    res = {}
+    for row in cursor.fetchall():
+        res[row["handle"]] = {
+            "avatar_url": row["avatar_url"] or "",
+            "status_text": row["status_text"] or "Müsait",
+            "color": row["color"] or "#10b981",
+        }
+    conn.close()
+    return res
+
+def get_room_state_db(room_id: str) -> dict:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT room_id, msg_id, sender, preview_text, pinned_by FROM pinned_messages WHERE room_id = ?", (room_id,))
+    pin_row = cursor.fetchone()
+    pinned = dict(pin_row) if pin_row else None
+
+    cursor.execute("SELECT * FROM watch_rooms WHERE room_id = ?", (room_id,))
+    w_row = cursor.fetchone()
+    watch = None
+    if w_row and w_row["active"]:
+        playing = bool(w_row["playing"])
+        elapsed = float(w_row["playback_time"] or 0.0)
+        if playing and w_row["updated_at"]:
+            elapsed += max(0.0, time.time() - float(w_row["updated_at"]))
+        watch = {
+            "active": True,
+            "video_id": w_row["video_id"],
+            "url": w_row["url"],
+            "title": w_row["title"],
+            "playing": playing,
+            "current_time": round(elapsed, 2),
+            "controller": w_row["controller"],
+        }
+
+    conn.close()
+    return {"pinned": pinned, "watch": watch}
+
 # ----------------- Connection Manager -----------------
 class ConnectionManager:
     def __init__(self):
         # room_id -> set of WebSockets
         self.room_connections: Dict[str, Set[WebSocket]] = {}
-        # websocket -> {"username": username, "tag": tag, "handle": handle}
+        # websocket -> {"username": username, "tag": tag, "handle": handle, "avatar_url": ..., "status_text": ..., "color": ...}
         self.user_info: Dict[WebSocket, dict] = {}
         # handle -> set of active websockets
         self.online_users: Dict[str, Set[WebSocket]] = {}
         # websocket -> active room_id
         self.socket_rooms: Dict[WebSocket, str] = {}
 
-    async def connect(self, websocket: WebSocket, username: str, tag: str, handle: str):
+    async def connect(self, websocket: WebSocket, username: str, tag: str, handle: str, status_text: str = "", color: str = ""):
         await websocket.accept()
-        info = {"username": username, "tag": tag, "handle": handle}
+        stored = get_profile_db(handle)
+        final_status = status_text.strip() if status_text.strip() else stored["status_text"]
+        final_color = color.strip() if color.strip() else stored["color"]
+        final_avatar = stored["avatar_url"]
+        upsert_profile_db(handle, username, tag, avatar_url=final_avatar, status_text=final_status, color=final_color)
+
+        info = {
+            "username": username,
+            "tag": tag,
+            "handle": handle,
+            "avatar_url": final_avatar,
+            "status_text": final_status,
+            "color": final_color,
+        }
         self.user_info[websocket] = info
 
         if handle not in self.online_users:
@@ -135,6 +374,13 @@ class ConnectionManager:
                 conn.close()
         except Exception:
             pass
+
+    def update_user_profile_in_memory(self, handle: str, profile: dict):
+        for ws, info in self.user_info.items():
+            if info["handle"].lower() == handle.lower():
+                info["avatar_url"] = profile.get("avatar_url", "")
+                info["status_text"] = profile.get("status_text", "Müsait")
+                info["color"] = profile.get("color", "#10b981")
 
     def disconnect(self, websocket: WebSocket):
         info = self.user_info.pop(websocket, None)
@@ -182,6 +428,14 @@ class ConnectionManager:
             except Exception:
                 pass
         return sent_any
+
+    async def broadcast_all(self, message: dict):
+        text = json.dumps(message)
+        for ws in list(self.user_info.keys()):
+            try:
+                await ws.send_text(text)
+            except Exception:
+                pass
 
     async def broadcast_user_list(self):
         seen = set()
@@ -263,6 +517,42 @@ def get_rooms():
     conn.close()
     return rooms
 
+@app.get("/api/profiles")
+def get_profiles():
+    return get_all_profiles_map()
+
+@app.post("/api/profile/avatar")
+async def upload_profile_avatar(
+    file: UploadFile = File(...),
+    handle: str = Form(...)
+):
+    content_type = file.content_type or ""
+    if not content_type.startswith("image/"):
+        return JSONResponse({"error": "Lütfen geçerli bir resim dosyası seçin."}, status_code=400)
+    ext = os.path.splitext(file.filename or ".png")[1] or ".png"
+    unique_name = f"avatar_{uuid.uuid4().hex[:10]}{ext}"
+    dest_path = os.path.join(UPLOADS_DIR, unique_name)
+
+    with open(dest_path, "wb") as buffer:
+        content = await file.read()
+        buffer.write(content)
+
+    avatar_url = f"/uploads/{unique_name}"
+    profile = upsert_profile_db(handle, avatar_url=avatar_url)
+    manager.update_user_profile_in_memory(handle, profile)
+    await manager.broadcast_user_list()
+    await manager.broadcast_all({
+        "type": "profile_updated",
+        "handle": handle,
+        "profile": profile
+    })
+    return {"avatar_url": avatar_url, "profile": profile}
+
+@app.get("/api/room_state")
+@app.get("/api/room_state/{room_id}")
+def get_room_state(room_id: str = "genel"):
+    return get_room_state_db(room_id)
+
 @app.get("/api/ice")
 def get_ice_servers():
     """WebRTC ICE sunucularini dondurur. TURN bilgileri ortam degiskenlerinden okunur."""
@@ -303,27 +593,278 @@ def get_ice_servers():
     ]
     return {"iceServers": servers, "turn": False}
 
+def compute_msg_status(room_id: str, handle: str, username: str, websocket: WebSocket) -> str:
+    if room_id.startswith("dm_"):
+        parts = room_id.split("__")
+        if len(parts) == 2:
+            u1 = parts[0].replace("dm_", "")
+            u2 = parts[1]
+            other_target = u2 if (u1.lower() == handle.lower() or u1.lower() == username.lower()) else u1
+            target_clean = other_target.lower().strip()
+            matched_sockets = [
+                ws for ws, inf in manager.user_info.items()
+                if target_clean in (inf["handle"].lower(), inf["username"].lower(), f"#{inf['tag']}".lower())
+            ]
+            if matched_sockets:
+                in_room = any(manager.socket_rooms.get(s) == room_id for s in matched_sockets)
+                return "read" if in_room else "delivered"
+            return "sent"
+    active_sockets_in_room = manager.room_connections.get(room_id, set())
+    other_sockets_in_room = [s for s in active_sockets_in_room if s != websocket]
+    other_online_sockets = [s for s in manager.user_info.keys() if s != websocket]
+    if other_sockets_in_room:
+        return "read"
+    elif other_online_sockets:
+        return "delivered"
+    return "sent"
+
+def build_initial_game_state(game_type: str, handle: str, payload: dict) -> Optional[dict]:
+    if game_type == "xox":
+        return {
+            "game_type": "xox",
+            "player_x": handle,
+            "player_o": None,
+            "board": ["", "", "", "", "", "", "", "", ""],
+            "turn": "X",
+            "status": "playing",
+            "winner": None,
+            "win_line": None,
+            "round": 1,
+            "scores": {}
+        }
+    elif game_type == "rps":
+        return {
+            "game_type": "rps",
+            "creator": handle,
+            "picks": {},
+            "picked_users": [],
+            "revealed": False,
+            "revealed_picks": {},
+            "round": 1,
+            "scores": {},
+            "last_result": ""
+        }
+    elif game_type == "word":
+        mode = payload.get("mode", "random")
+        raw_word = tr_upper(payload.get("word", ""))
+        custom_word = "".join(ch for ch in raw_word if ch.isalpha() or ch == " ").strip()
+        custom_hint = str(payload.get("hint", "")).strip()
+        if mode == "custom" and len(custom_word.replace(" ", "")) >= 2:
+            secret_word = " ".join(custom_word.split())[:24]
+            hint = custom_hint[:60] or "Özel Kelime"
+        else:
+            secret_word, hint = random.choice(WORD_BANK)
+            mode = "random"
+        return {
+            "game_type": "word",
+            "mode": mode,
+            "creator": handle,
+            "secret_word": secret_word,
+            "hint": hint,
+            "guessed_letters": [],
+            "wrong_letters": [],
+            "max_wrong": 6,
+            "status": "playing",
+            "winner": None,
+            "scores": {}
+        }
+    return None
+
+def apply_game_action(extra: dict, handle: str, payload: dict) -> tuple[bool, Optional[str]]:
+    """Oyun hamlesini uygular. (degisti_mi, hata_mesaji) dondurur."""
+    gtype = extra.get("game_type")
+    action_type = payload.get("action_type", "")
+
+    if gtype == "xox":
+        if action_type == "rematch":
+            old_x = extra.get("player_x")
+            old_o = extra.get("player_o")
+            if old_x and old_o:
+                extra["player_x"] = old_o
+                extra["player_o"] = old_x
+            extra["board"] = ["", "", "", "", "", "", "", "", ""]
+            extra["turn"] = "X"
+            extra["status"] = "playing"
+            extra["winner"] = None
+            extra["win_line"] = None
+            extra["round"] = extra.get("round", 1) + 1
+            return True, None
+
+        if extra.get("status") != "playing":
+            return False, "Oyun bitti, Tekrar Oyna butonuna bas!"
+
+        idx = payload.get("index")
+        if not isinstance(idx, int) or idx < 0 or idx > 8:
+            return False, "Geçersiz kare."
+        board = extra.get("board", [""] * 9)
+        if board[idx] != "":
+            return False, "Bu kare dolu!"
+
+        turn = extra.get("turn", "X")
+        px = extra.get("player_x")
+        po = extra.get("player_o")
+
+        if turn == "X":
+            if handle != px:
+                return False, "Sıra X oyuncusunda!"
+            mark = "X"
+        else:
+            if po is None:
+                if handle == px:
+                    return False, "İkinci oyuncunun katılması bekleniyor!"
+                po = handle
+                extra["player_o"] = po
+            if handle != po:
+                return False, "Sıra O oyuncusunda!"
+            mark = "O"
+
+        board[idx] = mark
+        extra["board"] = board
+
+        win_lines = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8],
+            [0, 3, 6], [1, 4, 7], [2, 5, 8],
+            [0, 4, 8], [2, 4, 6]
+        ]
+        won_line = None
+        for line in win_lines:
+            a, b, c = line
+            if board[a] and board[a] == board[b] == board[c]:
+                won_line = line
+                break
+
+        scores = extra.setdefault("scores", {})
+        if won_line:
+            extra["status"] = "win"
+            extra["winner"] = handle
+            extra["win_line"] = won_line
+            scores[handle] = scores.get(handle, 0) + 1
+        elif all(cell != "" for cell in board):
+            extra["status"] = "draw"
+            extra["winner"] = None
+        else:
+            extra["turn"] = "O" if turn == "X" else "X"
+        return True, None
+
+    elif gtype == "rps":
+        if action_type == "next_round":
+            extra["picks"] = {}
+            extra["picked_users"] = []
+            extra["revealed"] = False
+            extra["revealed_picks"] = {}
+            extra["last_result"] = ""
+            extra["round"] = extra.get("round", 1) + 1
+            return True, None
+
+        if extra.get("revealed"):
+            return False, "Bu el bitti! Yeni el başlat."
+
+        choice = payload.get("choice")
+        if choice not in ("rock", "paper", "scissors"):
+            return False, "Geçersiz seçim."
+
+        picks = extra.setdefault("picks", {})
+        if len(picks) >= 2 and handle not in picks:
+            return False, "Bu el için iki oyuncu zaten seçim yaptı!"
+
+        picks[handle] = choice
+        extra["picked_users"] = list(picks.keys())
+
+        if len(picks) >= 2:
+            p1, p2 = list(picks.keys())[:2]
+            c1, c2 = picks[p1], picks[p2]
+            extra["revealed"] = True
+            extra["revealed_picks"] = {p1: c1, p2: c2}
+            scores = extra.setdefault("scores", {})
+            beats = {"rock": "scissors", "scissors": "paper", "paper": "rock"}
+            if c1 == c2:
+                extra["last_result"] = "🤝 Berabere!"
+            elif beats[c1] == c2:
+                extra["last_result"] = f"🏆 {p1.split('#')[0]} kazandı!"
+                scores[p1] = scores.get(p1, 0) + 1
+            else:
+                extra["last_result"] = f"🏆 {p2.split('#')[0]} kazandı!"
+                scores[p2] = scores.get(p2, 0) + 1
+        return True, None
+
+    elif gtype == "word":
+        if action_type == "new_word":
+            secret_word, hint = random.choice(WORD_BANK)
+            extra["mode"] = "random"
+            extra["secret_word"] = secret_word
+            extra["hint"] = hint
+            extra["guessed_letters"] = []
+            extra["wrong_letters"] = []
+            extra["status"] = "playing"
+            extra["winner"] = None
+            return True, None
+
+        if extra.get("status") != "playing":
+            return False, "Oyun bitti! Yeni Kelime başlatabilirsin."
+
+        if extra.get("mode") == "custom" and handle == extra.get("creator"):
+            return False, "Kendi yazdığın gizli kelimeyi tahmin edemezsin!"
+
+        secret = extra.get("secret_word", "")
+        guessed = extra.setdefault("guessed_letters", [])
+        wrong = extra.setdefault("wrong_letters", [])
+        scores = extra.setdefault("scores", {})
+
+        if action_type == "guess_word":
+            guess_w = tr_upper(payload.get("word", ""))
+            if not guess_w:
+                return False, "Bir kelime yaz."
+            if guess_w == secret:
+                for ch in secret:
+                    if ch != " " and ch not in guessed:
+                        guessed.append(ch)
+                scores[handle] = scores.get(handle, 0) + 30
+                extra["status"] = "won"
+                extra["winner"] = handle
+            else:
+                wrong_mark = f"WORD:{guess_w}"
+                if len(wrong) < extra.get("max_wrong", 6):
+                    wrong.append(wrong_mark)
+                if len(wrong) >= extra.get("max_wrong", 6):
+                    extra["status"] = "lost"
+            return True, None
+
+        letter = tr_upper(payload.get("letter", ""))
+        if not letter or len(letter) != 1 or not letter.isalpha():
+            return False, "Geçersiz harf."
+        if letter in guessed or letter in wrong:
+            return False, "Bu harf zaten denendi!"
+
+        if letter in secret:
+            guessed.append(letter)
+            count = secret.count(letter)
+            scores[handle] = scores.get(handle, 0) + (10 * count)
+            if all(ch == " " or ch in guessed for ch in secret):
+                extra["status"] = "won"
+                extra["winner"] = handle
+        else:
+            wrong.append(letter)
+            if len(wrong) >= extra.get("max_wrong", 6):
+                extra["status"] = "lost"
+        return True, None
+
+    return False, "Bilinmeyen oyun."
+
 @app.get("/api/messages")
 @app.get("/api/messages/{room_id}")
-def get_messages(room_id: str = "genel", limit: int = 100):
+def get_messages(room_id: str = "genel", limit: int = 200):
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT * FROM messages 
-        WHERE room_id = ? 
-        ORDER BY timestamp ASC 
-        LIMIT ?
+        SELECT * FROM (
+            SELECT * FROM messages
+            WHERE room_id = ?
+            ORDER BY timestamp DESC
+            LIMIT ?
+        ) ORDER BY timestamp ASC
     """, (room_id, limit))
-    messages = [dict(row) for row in cursor.fetchall()]
-    for m in messages:
-        if m["reactions"]:
-            try:
-                m["reactions"] = json.loads(m["reactions"])
-            except Exception:
-                m["reactions"] = {}
-        else:
-            m["reactions"] = {}
+    messages = [format_message_row(dict(row)) for row in cursor.fetchall()]
     conn.close()
     return messages
 
@@ -331,7 +872,8 @@ def get_messages(room_id: str = "genel", limit: int = 100):
 async def upload_file(
     file: UploadFile = File(...),
     room_id: str = Form("genel"),
-    sender: str = Form("Anonim")
+    sender: str = Form("Anonim"),
+    caption: str = Form("")
 ):
     ext = os.path.splitext(file.filename)[1]
     unique_name = f"{uuid.uuid4().hex[:12]}{ext}"
@@ -368,9 +910,9 @@ async def upload_file(
     cursor = conn.cursor()
     cursor.execute("""
         INSERT INTO messages 
-        (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (msg_id, room_id, sender, "", msg_type, file_url, file.filename, size_str, None, None, None, now_iso, "{}", "delivered"))
+        (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (msg_id, room_id, sender, caption, msg_type, file_url, file.filename, size_str, None, None, None, now_iso, "{}", "delivered", 0, 0, "{}"))
     conn.commit()
     conn.close()
 
@@ -379,7 +921,7 @@ async def upload_file(
         "id": msg_id,
         "room_id": room_id,
         "sender": sender,
-        "content": "",
+        "content": caption,
         "msg_type": msg_type,
         "file_url": file_url,
         "file_name": file.filename,
@@ -389,7 +931,10 @@ async def upload_file(
         "reply_to_sender": None,
         "timestamp": now_iso,
         "reactions": {},
-        "status": "delivered"
+        "status": "delivered",
+        "edited": False,
+        "deleted": False,
+        "extra_data": {}
     }
     await manager.broadcast_to_room(room_id, out_msg)
 
@@ -409,8 +954,10 @@ async def websocket_endpoint(websocket: WebSocket):
     if not tag:
         tag = str(random.randint(1000, 9999))
     handle = f"{username}#{tag}"
+    init_status = query_params.get("status", "").strip()
+    init_color = query_params.get("color", "").strip()
 
-    await manager.connect(websocket, username, tag, handle)
+    await manager.connect(websocket, username, tag, handle, status_text=init_status, color=init_color)
 
     try:
         while True:
@@ -461,6 +1008,26 @@ async def websocket_endpoint(websocket: WebSocket):
                         "reader": handle
                     })
 
+            elif action == "update_profile":
+                new_status = payload.get("status_text")
+                new_color = payload.get("color")
+                new_avatar = payload.get("avatar_url")
+                profile = upsert_profile_db(
+                    handle,
+                    username=username,
+                    tag=tag,
+                    avatar_url=new_avatar,
+                    status_text=new_status,
+                    color=new_color
+                )
+                manager.update_user_profile_in_memory(handle, profile)
+                await manager.broadcast_user_list()
+                await manager.broadcast_all({
+                    "type": "profile_updated",
+                    "handle": handle,
+                    "profile": profile
+                })
+
             elif action == "send_message":
                 msg_id = uuid.uuid4().hex[:10]
                 room_id = payload.get("room_id")
@@ -473,49 +1040,15 @@ async def websocket_endpoint(websocket: WebSocket):
                 reply_to_text = payload.get("reply_to_text")
                 reply_to_sender = payload.get("reply_to_sender")
                 now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-                msg_status = "sent"
-
-                if room_id.startswith("dm_"):
-                    parts = room_id.split("__")
-                    if len(parts) == 2:
-                        u1 = parts[0].replace("dm_", "")
-                        u2 = parts[1]
-                        other_target = u2 if (u1.lower() == handle.lower() or u1.lower() == username.lower()) else u1
-
-                        target_clean = other_target.lower().strip()
-                        matched_sockets = [
-                            ws for ws, inf in manager.user_info.items() 
-                            if target_clean in (inf["handle"].lower(), inf["username"].lower(), f"#{inf['tag']}".lower())
-                        ]
-
-                        if matched_sockets:
-                            in_room = any(manager.socket_rooms.get(s) == room_id for s in matched_sockets)
-                            if in_room:
-                                msg_status = "read"
-                            else:
-                                msg_status = "delivered"
-                        else:
-                            msg_status = "sent"
-                else:
-                    active_sockets_in_room = manager.room_connections.get(room_id, set())
-                    other_sockets_in_room = [s for s in active_sockets_in_room if s != websocket]
-                    other_online_sockets = [s for s in manager.user_info.keys() if s != websocket]
-
-                    if other_sockets_in_room:
-                        msg_status = "read"
-                    elif other_online_sockets:
-                        msg_status = "delivered"
-                    else:
-                        msg_status = "sent"
+                msg_status = compute_msg_status(room_id, handle, username, websocket)
 
                 conn = sqlite3.connect(DB_PATH)
                 cursor = conn.cursor()
                 cursor.execute("""
                     INSERT INTO messages 
-                    (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (msg_id, room_id, handle, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, now_iso, "{}", msg_status))
+                    (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (msg_id, room_id, handle, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, now_iso, "{}", msg_status, 0, 0, "{}"))
                 conn.commit()
                 conn.close()
 
@@ -534,9 +1067,363 @@ async def websocket_endpoint(websocket: WebSocket):
                     "reply_to_sender": reply_to_sender,
                     "timestamp": now_iso,
                     "reactions": {},
-                    "status": msg_status
+                    "status": msg_status,
+                    "edited": False,
+                    "deleted": False,
+                    "extra_data": {}
                 }
                 await manager.broadcast_to_room(room_id, out_msg)
+
+            elif action == "edit_message":
+                msg_id = payload.get("msg_id")
+                room_id = payload.get("room_id")
+                new_content = str(payload.get("content", "")).strip()
+                if msg_id and new_content:
+                    conn = sqlite3.connect(DB_PATH)
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT sender, deleted, msg_type FROM messages WHERE id = ?", (msg_id,))
+                    row = cursor.fetchone()
+                    if row and row[0] in (handle, username) and not row[1] and row[2] == "text":
+                        cursor.execute("UPDATE messages SET content = ?, edited = 1 WHERE id = ?", (new_content, msg_id))
+                        cursor.execute("SELECT preview_text FROM pinned_messages WHERE room_id = ? AND msg_id = ?", (room_id, msg_id))
+                        pin_row = cursor.fetchone()
+                        if pin_row:
+                            cursor.execute("UPDATE pinned_messages SET preview_text = ? WHERE room_id = ?", (new_content[:120], room_id))
+                        conn.commit()
+                        conn.close()
+                        await manager.broadcast_to_room(room_id, {
+                            "type": "message_edited",
+                            "msg_id": msg_id,
+                            "room_id": room_id,
+                            "content": new_content
+                        })
+                        if pin_row:
+                            state = get_room_state_db(room_id)
+                            await manager.broadcast_to_room(room_id, {
+                                "type": "message_pinned",
+                                "room_id": room_id,
+                                "pinned": state["pinned"]
+                            })
+                    else:
+                        conn.close()
+
+            elif action == "delete_message":
+                msg_id = payload.get("msg_id")
+                room_id = payload.get("room_id")
+                if msg_id:
+                    conn = sqlite3.connect(DB_PATH)
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT sender FROM messages WHERE id = ?", (msg_id,))
+                    row = cursor.fetchone()
+                    if row and row[0] in (handle, username):
+                        cursor.execute("""
+                            UPDATE messages
+                            SET deleted = 1, content = 'Bu mesaj silindi', file_url = NULL, file_name = NULL, extra_data = '{}'
+                            WHERE id = ?
+                        """, (msg_id,))
+                        cursor.execute("DELETE FROM pinned_messages WHERE room_id = ? AND msg_id = ?", (room_id, msg_id))
+                        unpinned = cursor.rowcount > 0
+                        conn.commit()
+                        conn.close()
+                        await manager.broadcast_to_room(room_id, {
+                            "type": "message_deleted",
+                            "msg_id": msg_id,
+                            "room_id": room_id
+                        })
+                        if unpinned:
+                            await manager.broadcast_to_room(room_id, {
+                                "type": "message_unpinned",
+                                "room_id": room_id
+                            })
+                    else:
+                        conn.close()
+
+            elif action == "pin_message":
+                msg_id = payload.get("msg_id")
+                room_id = payload.get("room_id")
+                if msg_id and room_id:
+                    conn = sqlite3.connect(DB_PATH)
+                    conn.row_factory = sqlite3.Row
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT * FROM messages WHERE id = ?", (msg_id,))
+                    m_row = cursor.fetchone()
+                    if m_row and not m_row["deleted"]:
+                        preview = m_row["content"] or ""
+                        if m_row["msg_type"] == "image":
+                            preview = "📷 Fotoğraf"
+                        elif m_row["msg_type"] == "audio":
+                            preview = "🎤 Sesli Mesaj"
+                        elif m_row["msg_type"] == "file":
+                            preview = f"📎 {m_row['file_name'] or 'Dosya'}"
+                        elif m_row["msg_type"] == "poll":
+                            try:
+                                ex = json.loads(m_row["extra_data"] or "{}")
+                                preview = f"📊 Anket: {ex.get('question', '')}"
+                            except Exception:
+                                preview = "📊 Anket"
+                        elif m_row["msg_type"] == "game":
+                            preview = "🎮 Mini Oyun"
+                        preview = preview[:120]
+
+                        cursor.execute("""
+                            INSERT INTO pinned_messages (room_id, msg_id, sender, preview_text, pinned_by, pinned_at)
+                            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                            ON CONFLICT(room_id) DO UPDATE SET
+                                msg_id = excluded.msg_id,
+                                sender = excluded.sender,
+                                preview_text = excluded.preview_text,
+                                pinned_by = excluded.pinned_by,
+                                pinned_at = CURRENT_TIMESTAMP
+                        """, (room_id, msg_id, m_row["sender"], preview, handle))
+                        conn.commit()
+                        conn.close()
+                        pinned_obj = {
+                            "room_id": room_id,
+                            "msg_id": msg_id,
+                            "sender": m_row["sender"],
+                            "preview_text": preview,
+                            "pinned_by": handle
+                        }
+                        await manager.broadcast_to_room(room_id, {
+                            "type": "message_pinned",
+                            "room_id": room_id,
+                            "pinned": pinned_obj
+                        })
+                    else:
+                        conn.close()
+
+            elif action == "unpin_message":
+                room_id = payload.get("room_id")
+                if room_id:
+                    conn = sqlite3.connect(DB_PATH)
+                    cursor = conn.cursor()
+                    cursor.execute("DELETE FROM pinned_messages WHERE room_id = ?", (room_id,))
+                    conn.commit()
+                    conn.close()
+                    await manager.broadcast_to_room(room_id, {
+                        "type": "message_unpinned",
+                        "room_id": room_id
+                    })
+
+            elif action == "create_poll":
+                room_id = payload.get("room_id")
+                question = str(payload.get("question", "")).strip()[:200]
+                raw_options = payload.get("options", [])
+                multi = bool(payload.get("multi", False))
+                options = [
+                    {"id": f"opt_{i}", "text": str(opt).strip()[:100], "votes": []}
+                    for i, opt in enumerate(raw_options)
+                    if str(opt).strip()
+                ][:6]
+                if room_id and question and len(options) >= 2:
+                    msg_id = uuid.uuid4().hex[:10]
+                    now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    msg_status = compute_msg_status(room_id, handle, username, websocket)
+                    extra = {"question": question, "multi": multi, "options": options}
+                    conn = sqlite3.connect(DB_PATH)
+                    cursor = conn.cursor()
+                    cursor.execute("""
+                        INSERT INTO messages
+                        (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (msg_id, room_id, handle, question, "poll", None, None, None, None, None, None, now_iso, "{}", msg_status, 0, 0, json.dumps(extra)))
+                    conn.commit()
+                    conn.close()
+                    await manager.broadcast_to_room(room_id, {
+                        "type": "new_message",
+                        "id": msg_id,
+                        "room_id": room_id,
+                        "sender": handle,
+                        "content": question,
+                        "msg_type": "poll",
+                        "file_url": None,
+                        "file_name": None,
+                        "file_size": None,
+                        "reply_to_id": None,
+                        "reply_to_text": None,
+                        "reply_to_sender": None,
+                        "timestamp": now_iso,
+                        "reactions": {},
+                        "status": msg_status,
+                        "edited": False,
+                        "deleted": False,
+                        "extra_data": extra
+                    })
+
+            elif action == "vote_poll":
+                msg_id = payload.get("msg_id")
+                room_id = payload.get("room_id")
+                option_id = payload.get("option_id")
+                if msg_id and option_id:
+                    conn = sqlite3.connect(DB_PATH)
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT extra_data FROM messages WHERE id = ? AND msg_type = 'poll'", (msg_id,))
+                    row = cursor.fetchone()
+                    if row and row[0]:
+                        extra = json.loads(row[0])
+                        multi = bool(extra.get("multi", False))
+                        for opt in extra.get("options", []):
+                            votes = opt.setdefault("votes", [])
+                            if opt["id"] == option_id:
+                                if handle in votes:
+                                    votes.remove(handle)
+                                else:
+                                    votes.append(handle)
+                            elif not multi and handle in votes:
+                                votes.remove(handle)
+                        cursor.execute("UPDATE messages SET extra_data = ? WHERE id = ?", (json.dumps(extra), msg_id))
+                        conn.commit()
+                        conn.close()
+                        await manager.broadcast_to_room(room_id, {
+                            "type": "poll_updated",
+                            "msg_id": msg_id,
+                            "room_id": room_id,
+                            "extra_data": extra
+                        })
+                    else:
+                        conn.close()
+
+            elif action == "create_game":
+                room_id = payload.get("room_id")
+                game_type = payload.get("game_type")
+                initial = build_initial_game_state(game_type, handle, payload)
+                if room_id and initial:
+                    msg_id = uuid.uuid4().hex[:10]
+                    now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    msg_status = compute_msg_status(room_id, handle, username, websocket)
+                    titles = {"xox": "⭕❌ XOX Oyunu", "rps": "✊✋✌️ Taş-Kağıt-Makas", "word": "🔤 Kelime Oyunu"}
+                    title = titles.get(game_type, "🎮 Mini Oyun")
+
+                    conn = sqlite3.connect(DB_PATH)
+                    cursor = conn.cursor()
+                    cursor.execute("""
+                        INSERT INTO messages
+                        (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (msg_id, room_id, handle, title, "game", None, None, None, None, None, None, now_iso, "{}", msg_status, 0, 0, json.dumps(initial)))
+                    conn.commit()
+                    conn.close()
+
+                    await manager.broadcast_to_room(room_id, {
+                        "type": "new_message",
+                        "id": msg_id,
+                        "room_id": room_id,
+                        "sender": handle,
+                        "content": title,
+                        "msg_type": "game",
+                        "file_url": None,
+                        "file_name": None,
+                        "file_size": None,
+                        "reply_to_id": None,
+                        "reply_to_text": None,
+                        "reply_to_sender": None,
+                        "timestamp": now_iso,
+                        "reactions": {},
+                        "status": msg_status,
+                        "edited": False,
+                        "deleted": False,
+                        "extra_data": sanitize_game_extra(initial)
+                    })
+
+            elif action == "game_action":
+                msg_id = payload.get("msg_id")
+                room_id = payload.get("room_id")
+                if msg_id:
+                    conn = sqlite3.connect(DB_PATH)
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT extra_data FROM messages WHERE id = ? AND msg_type = 'game'", (msg_id,))
+                    row = cursor.fetchone()
+                    if row and row[0]:
+                        extra = json.loads(row[0])
+                        changed, err_msg = apply_game_action(extra, handle, payload)
+                        if changed:
+                            cursor.execute("UPDATE messages SET extra_data = ? WHERE id = ?", (json.dumps(extra), msg_id))
+                            conn.commit()
+                            conn.close()
+                            await manager.broadcast_to_room(room_id, {
+                                "type": "game_updated",
+                                "msg_id": msg_id,
+                                "room_id": room_id,
+                                "extra_data": sanitize_game_extra(extra)
+                            })
+                        else:
+                            conn.close()
+                            if err_msg:
+                                await websocket.send_text(json.dumps({
+                                    "type": "toast_error",
+                                    "message": err_msg
+                                }))
+                    else:
+                        conn.close()
+
+            elif action == "watch_sync":
+                room_id = payload.get("room_id")
+                event = payload.get("event", "")
+                if room_id:
+                    now_ts = time.time()
+                    conn = sqlite3.connect(DB_PATH)
+                    conn.row_factory = sqlite3.Row
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT * FROM watch_rooms WHERE room_id = ?", (room_id,))
+                    existing = cursor.fetchone()
+
+                    if event == "close":
+                        cursor.execute("DELETE FROM watch_rooms WHERE room_id = ?", (room_id,))
+                        conn.commit()
+                        conn.close()
+                        await manager.broadcast_to_room(room_id, {
+                            "type": "watch_sync",
+                            "room_id": room_id,
+                            "sender": handle,
+                            "event": "close",
+                            "watch": {"active": False}
+                        })
+                    else:
+                        video_id = payload.get("video_id") or (existing["video_id"] if existing else "")
+                        url = payload.get("url") or (existing["url"] if existing else "")
+                        title = payload.get("title") or (existing["title"] if existing else "Birlikte İzle")
+                        cur_time = float(payload.get("current_time", 0.0) or 0.0)
+                        if event == "load":
+                            playing = 1
+                            cur_time = float(payload.get("current_time", 0.0) or 0.0)
+                        elif event == "play":
+                            playing = 1
+                        elif event == "pause":
+                            playing = 0
+                        else:
+                            playing = 1 if payload.get("playing", existing["playing"] if existing else 0) else 0
+
+                        cursor.execute("""
+                            INSERT INTO watch_rooms (room_id, active, video_id, url, title, playing, playback_time, updated_at, controller)
+                            VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(room_id) DO UPDATE SET
+                                active = 1,
+                                video_id = excluded.video_id,
+                                url = excluded.url,
+                                title = excluded.title,
+                                playing = excluded.playing,
+                                playback_time = excluded.playback_time,
+                                updated_at = excluded.updated_at,
+                                controller = excluded.controller
+                        """, (room_id, video_id, url, title, playing, cur_time, now_ts, handle))
+                        conn.commit()
+                        conn.close()
+
+                        await manager.broadcast_to_room(room_id, {
+                            "type": "watch_sync",
+                            "room_id": room_id,
+                            "sender": handle,
+                            "event": event,
+                            "watch": {
+                                "active": True,
+                                "video_id": video_id,
+                                "url": url,
+                                "title": title,
+                                "playing": bool(playing),
+                                "current_time": cur_time,
+                                "controller": handle
+                            }
+                        })
 
             elif action == "typing":
                 room_id = payload.get("room_id")
