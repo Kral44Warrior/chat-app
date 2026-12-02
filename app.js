@@ -660,6 +660,28 @@ async function loadProfiles() {
 function initTheme() {
   const savedPreset = localStorage.getItem('chat_theme_preset') || (localStorage.getItem('chat_theme') === 'light' ? 'light' : 'midnight');
   applyThemePreset(savedPreset);
+  const savedWp = localStorage.getItem('chat_wallpaper') || 'default';
+  applyWallpaper(savedWp);
+}
+
+function applyWallpaper(wp) {
+  document.body.classList.remove('wp-default', 'wp-aurora', 'wp-grid', 'wp-stars', 'wp-solid');
+  document.body.classList.add(`wp-${wp || 'default'}`);
+  localStorage.setItem('chat_wallpaper', wp || 'default');
+  document.querySelectorAll('[data-wallpaper]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.wallpaper === wp);
+  });
+}
+
+function spawnFloatingCallEmoji(emoji) {
+  const box = document.getElementById('active-call-screen-box');
+  if (!box || !emoji) return;
+  const el = document.createElement('div');
+  el.className = 'floating-call-emoji';
+  el.textContent = emoji;
+  el.style.left = `${20 + Math.random() * 60}%`;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 2200);
 }
 
 function applyThemePreset(preset) {
@@ -1844,10 +1866,31 @@ function scrollToBottom() {
 }
 
 // ==================== SENDING & EDITING MESSAGES ====================
+function processSlashCommand(rawText) {
+  const lower = rawText.toLowerCase();
+  if (lower === '/zar') {
+    const roll = Math.floor(1 + Math.random() * 6);
+    return `🎲 ${currentUser.username} zar attı: ${roll}`;
+  }
+  if (lower === '/yazitura' || lower === '/para') {
+    const side = Math.random() < 0.5 ? 'YAZI' : 'TURA';
+    return `🪙 ${currentUser.username} para attı: ${side}!`;
+  }
+  if (lower.startsWith('/karar ')) {
+    const opts = rawText.slice(7).split(',').map(s => s.trim()).filter(Boolean);
+    if (opts.length >= 2) {
+      const pick = opts[Math.floor(Math.random() * opts.length)];
+      return `🎯 Karar (${opts.join(' / ')}): ${pick}`;
+    }
+  }
+  return rawText;
+}
+
 function sendMessage() {
   if (!messageInput) return;
-  const text = messageInput.value.trim();
-  if (!text) return;
+  const rawText = messageInput.value.trim();
+  if (!rawText) return;
+  const text = editTarget ? rawText : processSlashCommand(rawText);
 
   if (editTarget) {
     if (socket && socket.readyState === WebSocket.OPEN) {
@@ -3156,6 +3199,8 @@ async function handleWebRTCSignal(data) {
       playWsAudioChunk(signal.pcm, signal.rate || 24000);
     } else if (signal.type === 'ws_video') {
       renderWsVideoFrame(signal.frame);
+    } else if (signal.type === 'call_reaction') {
+      spawnFloatingCallEmoji(signal.emoji);
     }
   } catch (err) {
     console.error('WebRTC sinyal hatası:', err);
@@ -3546,6 +3591,26 @@ function setupEventListeners() {
       applyThemePreset(btn.dataset.themePreset);
       if (themeModal) themeModal.style.display = 'none';
       showToast('Tema değiştirildi! 🎨');
+    });
+  });
+  document.querySelectorAll('[data-wallpaper]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyWallpaper(btn.dataset.wallpaper);
+      showToast('Arka plan güncellendi ✨');
+    });
+  });
+  document.querySelectorAll('[data-call-react]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const emoji = btn.dataset.callReact;
+      spawnFloatingCallEmoji(emoji);
+      if (currentCall.peerUser && socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({
+          action: 'webrtc_signal',
+          target_user: currentCall.peerUser,
+          signal: { type: 'call_reaction', emoji: emoji }
+        }));
+      }
     });
   });
 
