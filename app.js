@@ -11,6 +11,79 @@ const DEFAULT_ROOMS = [
   { id: 'muzik', name: 'Müzik & Sanat', description: 'Favori şarkılar, çalma listeleri ve sanat', icon: '🎵' }
 ];
 
+const RADIO_STATIONS = [
+  {
+    id: 'powerturk',
+    name: 'PowerTürk FM',
+    genre: 'Türkçe Pop • Canlı',
+    category: 'pop',
+    url: 'https://listen.powerapp.com.tr/powerturk/mpeg/icecast.audio'
+  },
+  {
+    id: 'kralpop',
+    name: 'Kral Pop Radyo',
+    genre: 'Türkçe Hit Pop • Canlı',
+    category: 'pop',
+    url: 'https://ssldyg.radyotvonline.com/kralpop/smil:kralpop.smil/playlist.m3u8'
+  },
+  {
+    id: 'fenomen',
+    name: 'Radyo Fenomen',
+    genre: 'Pop & Dans • Canlı',
+    category: 'pop',
+    url: 'https://live.radyofenomen.com/fenomen/128/icecast.audio'
+  },
+  {
+    id: 'fenomenturk',
+    name: 'Fenomen Türkçe',
+    genre: 'Türkçe Pop Mix • Canlı',
+    category: 'pop',
+    url: 'https://live.radyofenomen.com/fenomenturk/128/icecast.audio'
+  },
+  {
+    id: 'slowturk',
+    name: 'PowerTürk Akustik / Slow',
+    genre: 'Slow & Duygusal • Canlı',
+    category: 'slow',
+    url: 'https://listen.powerapp.com.tr/powerturkakustik/mpeg/icecast.audio'
+  },
+  {
+    id: 'kralfm',
+    name: 'Radyo D',
+    genre: 'Türkçe Karışık • Canlı',
+    category: 'slow',
+    url: 'https://moondigitaledge.radyotvonline.net/radyod/playlist.m3u8'
+  },
+  {
+    id: 'somagroove',
+    name: 'SomaFM Groove Salad',
+    genre: 'Ambient & Chillout • HD',
+    category: 'chill',
+    url: 'https://ice2.somafm.com/groovesalad-128-mp3'
+  },
+  {
+    id: 'somalush',
+    name: 'SomaFM Lush',
+    genre: 'Lo-Fi & Dreamy Vocals • HD',
+    category: 'chill',
+    url: 'https://ice2.somafm.com/lush-128-mp3'
+  },
+  {
+    id: 'nightride',
+    name: 'Nightride FM',
+    genre: 'Synthwave & Retrowave • HD',
+    category: 'rock',
+    url: 'https://stream.nightride.fm/nightride.mp3'
+  },
+  {
+    id: 'radioparadise',
+    name: 'Radio Paradise Rock',
+    genre: 'Eclectic Rock Mix • HD',
+    category: 'rock',
+    url: 'https://stream.radioparadise.com/rock-128'
+  }
+];
+
 const EMOJI_CATEGORIES = [
   {
     id: 'faces',
@@ -158,6 +231,17 @@ function getStoredTag() {
   return tag;
 }
 
+function getStoredSpotifyTrack() {
+  try {
+    const raw = localStorage.getItem('chat_spotify_track');
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
 let currentUser = {
   username: localStorage.getItem('chat_username') || '',
   tag: getStoredTag(),
@@ -166,7 +250,8 @@ let currentUser = {
   },
   color: localStorage.getItem('chat_color') || '#10b981',
   status_text: localStorage.getItem('chat_status_text') || '🟢 Müsait',
-  avatar_url: localStorage.getItem('chat_avatar_url') || ''
+  avatar_url: localStorage.getItem('chat_avatar_url') || '',
+  spotify_track: getStoredSpotifyTrack()
 };
 
 let activeChat = {
@@ -186,6 +271,14 @@ let editTarget = null;
 let currentPinnedMsg = null;
 let myLocalRpsPicks = {};
 let watchRoomState = null;
+let roomWatchStreams = [];
+let selectedWatchStreamId = null;
+let watchComposeMode = false;
+let watchStreamReceivedAt = {};
+let pendingJumpStreamId = null;
+let currentRadioStation = null;
+let radioIsPlaying = false;
+let activeRadioCategory = 'all';
 let mediaRecorder = null;
 let audioChunks = [];
 let recTimerInterval = null;
@@ -464,10 +557,17 @@ let loginModal, loginForm, usernameInput, userTagInput, randomTagBtn, avatarColo
 let appLayout, myAvatar, myNameDisplay, myTagDisplay, myStatusText, themeToggle, logoutBtn;
 let openProfileBtn, editProfileBtn, profileModal, closeProfileModalBtn, profilePreviewAvatar;
 let profileAvatarInput, removeAvatarBtn, statusPresetsEl, profileStatusInput, profileAvatarColors, saveProfileBtn;
+let mySpotifyBadge, railRadioBtn, railSpotifyBtn;
+let profileSpotifyUrl, resolveSpotifyBtn, profileSpotifyTitle, profileSpotifyArtist, profileSpotifyPreview, clearSpotifyBtn;
+let radioModal, closeRadioModalBtn, radioCategoryTabs, radioStationsList, radioCustomName, radioCustomUrl, radioCustomPlayBtn;
+let radioMiniBar, radioMiniStation, radioMiniToggle, radioVolumeSlider, radioMiniOpen, radioMiniStop, radioAudio, radioEq;
+let broadcastAlertContainer;
 let chatSearch, navTabs, tabContents, roomsList, railRoomsList, usersList, onlineCount;
 let themeModal, openThemeBtn, railThemeBtn, closeThemeModalBtn;
 let activeChatAvatar, activeChatTitle, activeChatStatus, mobileBackBtn, scrollBottomBtn;
-let watchTogetherBtn, watchTogetherPanel, watchUrlInput, watchLoadBtn, watchSyncStatus;
+let watchTogetherBtn, watchTogetherPanel, watchUrlInput, watchUrlBar, watchLoadBtn, watchSyncStatus;
+let watchStreamsBar, watchStreamsList, watchNewStreamBtn, watchHostControls, watchViewerBar, watchViewerLabel;
+let watchViewerResyncBtn, watchViewerMuteBtn, watchViewerOwnBtn, watchViewerShield;
 let watchExpandBtn, watchMinimizeBtn, watchCloseAllBtn, watchPlayPauseBtn, watchBack10Btn, watchFwd10Btn, watchSyncNowBtn;
 let pinnedBanner, pinnedBannerClick, pinnedSenderLabel, pinnedPreviewText, unpinBannerBtn;
 let messagesContainer, typingBar, typingText;
@@ -492,6 +592,9 @@ function cacheDomElements() {
   myNameDisplay = document.getElementById('my-name-display');
   myTagDisplay = document.getElementById('my-tag-display');
   myStatusText = document.getElementById('my-status-text');
+  mySpotifyBadge = document.getElementById('my-spotify-badge');
+  railRadioBtn = document.getElementById('rail-radio-btn');
+  railSpotifyBtn = document.getElementById('rail-spotify-btn');
   openProfileBtn = document.getElementById('open-profile-btn');
   editProfileBtn = document.getElementById('edit-profile-btn');
   profileModal = document.getElementById('profile-modal');
@@ -502,7 +605,29 @@ function cacheDomElements() {
   statusPresetsEl = document.getElementById('status-presets');
   profileStatusInput = document.getElementById('profile-status-input');
   profileAvatarColors = document.getElementById('profile-avatar-colors');
+  profileSpotifyUrl = document.getElementById('profile-spotify-url');
+  resolveSpotifyBtn = document.getElementById('resolve-spotify-btn');
+  profileSpotifyTitle = document.getElementById('profile-spotify-title');
+  profileSpotifyArtist = document.getElementById('profile-spotify-artist');
+  profileSpotifyPreview = document.getElementById('profile-spotify-preview');
+  clearSpotifyBtn = document.getElementById('clear-spotify-btn');
   saveProfileBtn = document.getElementById('save-profile-btn');
+  radioModal = document.getElementById('radio-modal');
+  closeRadioModalBtn = document.getElementById('close-radio-modal-btn');
+  radioCategoryTabs = document.getElementById('radio-category-tabs');
+  radioStationsList = document.getElementById('radio-stations-list');
+  radioCustomName = document.getElementById('radio-custom-name');
+  radioCustomUrl = document.getElementById('radio-custom-url');
+  radioCustomPlayBtn = document.getElementById('radio-custom-play-btn');
+  radioMiniBar = document.getElementById('radio-mini-bar');
+  radioMiniStation = document.getElementById('radio-mini-station');
+  radioMiniToggle = document.getElementById('radio-mini-toggle');
+  radioVolumeSlider = document.getElementById('radio-volume-slider');
+  radioMiniOpen = document.getElementById('radio-mini-open');
+  radioMiniStop = document.getElementById('radio-mini-stop');
+  radioAudio = document.getElementById('radio-audio');
+  radioEq = document.getElementById('radio-eq');
+  broadcastAlertContainer = document.getElementById('broadcast-alert-container');
   themeToggle = document.getElementById('theme-toggle');
   logoutBtn = document.getElementById('logout-btn');
   chatSearch = document.getElementById('chat-search');
@@ -524,8 +649,19 @@ function cacheDomElements() {
   watchTogetherBtn = document.getElementById('watch-together-btn');
   watchTogetherPanel = document.getElementById('watch-together-panel');
   watchUrlInput = document.getElementById('watch-url-input');
+  watchUrlBar = document.getElementById('watch-url-bar');
   watchLoadBtn = document.getElementById('watch-load-btn');
   watchSyncStatus = document.getElementById('watch-sync-status');
+  watchStreamsBar = document.getElementById('watch-streams-bar');
+  watchStreamsList = document.getElementById('watch-streams-list');
+  watchNewStreamBtn = document.getElementById('watch-new-stream-btn');
+  watchHostControls = document.getElementById('watch-host-controls');
+  watchViewerBar = document.getElementById('watch-viewer-bar');
+  watchViewerLabel = document.getElementById('watch-viewer-label');
+  watchViewerResyncBtn = document.getElementById('watch-viewer-resync-btn');
+  watchViewerMuteBtn = document.getElementById('watch-viewer-mute-btn');
+  watchViewerOwnBtn = document.getElementById('watch-viewer-own-btn');
+  watchViewerShield = document.getElementById('watch-viewer-shield');
   watchExpandBtn = document.getElementById('watch-expand-btn');
   watchMinimizeBtn = document.getElementById('watch-minimize-btn');
   watchCloseAllBtn = document.getElementById('watch-close-all-btn');
@@ -593,7 +729,12 @@ function cacheDomElements() {
   activeCallModal = document.getElementById('active-call-modal');
 }
 
-// ==================== PROFILE HELPERS ====================
+// ==================== PROFILE & SPOTIFY HELPERS ====================
+function formatSpotifyLabel(sp) {
+  if (!sp || !sp.title) return '';
+  return sp.artist ? `${sp.title} — ${sp.artist}` : sp.title;
+}
+
 function getProfileFor(handleOrName) {
   if (!handleOrName) return null;
   const key = handleOrName.toLowerCase();
@@ -603,7 +744,8 @@ function getProfileFor(handleOrName) {
     return {
       avatar_url: exactOnline.avatar_url || '',
       status_text: exactOnline.status_text || '🟢 Müsait',
-      color: exactOnline.color || stringToColor(exactOnline.username)
+      color: exactOnline.color || stringToColor(exactOnline.username),
+      spotify_track: exactOnline.spotify_track || {}
     };
   }
   const byName = Object.values(profilesMap).find(p => p.handle && p.handle.split('#')[0].toLowerCase() === key.split('#')[0]);
@@ -625,6 +767,17 @@ function refreshMyProfileUI() {
   setAvatarElement(myAvatar, currentUser.username, currentUser.color, currentUser.avatar_url);
   if (myNameDisplay) myNameDisplay.textContent = currentUser.username;
   if (myStatusText) myStatusText.textContent = currentUser.status_text || '🟢 Müsait';
+  if (mySpotifyBadge) {
+    const spLabel = formatSpotifyLabel(currentUser.spotify_track);
+    if (spLabel) {
+      mySpotifyBadge.style.display = 'inline-flex';
+      mySpotifyBadge.innerHTML = `<i class="fa-brands fa-spotify"></i> <span>${escapeHtml(spLabel)}</span>`;
+      mySpotifyBadge.title = `Spotify: ${spLabel}`;
+    } else {
+      mySpotifyBadge.style.display = 'none';
+      mySpotifyBadge.innerHTML = '';
+    }
+  }
 }
 
 async function loadProfiles() {
@@ -646,6 +799,10 @@ async function loadProfiles() {
           if (p.color) {
             currentUser.color = p.color;
             localStorage.setItem('chat_color', currentUser.color);
+          }
+          if (p.spotify_track && p.spotify_track.title) {
+            currentUser.spotify_track = p.spotify_track;
+            localStorage.setItem('chat_spotify_track', JSON.stringify(p.spotify_track));
           }
         }
       });
@@ -824,6 +981,14 @@ function connectWebSocket() {
     if (activeChat.id) {
       socket.send(JSON.stringify({ action: 'join_room', room_id: activeChat.id }));
     }
+    if (currentUser.spotify_track && currentUser.spotify_track.title) {
+      socket.send(JSON.stringify({
+        action: 'update_profile',
+        status_text: currentUser.status_text,
+        color: currentUser.color,
+        spotify_track: currentUser.spotify_track
+      }));
+    }
   };
 
   socket.onmessage = (event) => {
@@ -850,7 +1015,8 @@ function handleSocketMessage(data) {
           handle: u.handle,
           avatar_url: u.avatar_url || '',
           status_text: u.status_text || '🟢 Müsait',
-          color: u.color || stringToColor(u.username)
+          color: u.color || stringToColor(u.username),
+          spotify_track: u.spotify_track || {}
         };
       }
     });
@@ -869,9 +1035,11 @@ function handleSocketMessage(data) {
         currentUser.avatar_url = data.profile.avatar_url || '';
         currentUser.status_text = data.profile.status_text || '🟢 Müsait';
         currentUser.color = data.profile.color || currentUser.color;
+        currentUser.spotify_track = data.profile.spotify_track || {};
         localStorage.setItem('chat_avatar_url', currentUser.avatar_url);
         localStorage.setItem('chat_status_text', currentUser.status_text);
         localStorage.setItem('chat_color', currentUser.color);
+        localStorage.setItem('chat_spotify_track', JSON.stringify(currentUser.spotify_track));
         refreshMyProfileUI();
       }
       renderUsersList();
@@ -919,6 +1087,12 @@ function handleSocketMessage(data) {
   } else if (data.type === 'watch_sync') {
     if (data.room_id === activeChat.id) {
       handleIncomingWatchSync(data);
+    }
+  } else if (data.type === 'broadcast_alert') {
+    if (data.host_handle && data.host_handle.toLowerCase() === currentUser.handle.toLowerCase()) {
+      showToast('🔴 Yayının başladı! Çevrimiçi herkese bildirim gönderildi.');
+    } else {
+      showBroadcastAlert(data);
     }
   } else if (data.type === 'toast_error') {
     showToast(data.message || 'İşlem gerçekleştirilemedi.');
@@ -1050,6 +1224,9 @@ function renderUsersList() {
     const unread = unreadCounts[dmRoomId] || 0;
     const prof = getProfileFor(u.handle) || {};
     const statusLine = prof.status_text || u.status_text || 'Özel sohbet için tıkla';
+    const spotifyObj = (prof.spotify_track && prof.spotify_track.title) ? prof.spotify_track : (u.spotify_track || {});
+    const spotifyLabel = formatSpotifyLabel(spotifyObj);
+    const spotifyUrl = spotifyObj.url || '';
 
     item.innerHTML = `
       <div class="avatar user-list-avatar"></div>
@@ -1062,6 +1239,7 @@ function renderUsersList() {
           <span class="preview">${escapeHtml(statusLine)}</span>
           ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
         </div>
+        ${spotifyLabel ? `<div class="spotify-now-playing" data-spotify-url="${escapeHtml(spotifyUrl)}" title="Spotify'da Dinliyor: ${escapeHtml(spotifyLabel)}"><i class="fa-brands fa-spotify"></i> <span>${escapeHtml(spotifyLabel)}</span></div>` : ''}
       </div>
       <div class="user-row-actions">
         <button class="user-action-btn voice" title="Sesli Ara"><i class="fa-solid fa-phone"></i></button>
@@ -1071,6 +1249,14 @@ function renderUsersList() {
 
     const avatarEl = item.querySelector('.user-list-avatar');
     setAvatarElement(avatarEl, u.username, prof.color || u.color, prof.avatar_url || u.avatar_url);
+
+    const spEl = item.querySelector('.spotify-now-playing');
+    if (spEl && spotifyUrl) {
+      spEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.open(spotifyUrl, '_blank', 'noopener');
+      });
+    }
 
     item.addEventListener('click', () => switchChat(dmRoomId, u.username, true, u.handle));
 
@@ -1106,9 +1292,11 @@ function updateActiveChatStatus() {
         u.username.toLowerCase() === activeChat.recipient.toLowerCase()
       );
       const statusText = prof && prof.status_text ? ` • ${escapeHtml(prof.status_text)}` : '';
-      activeChatStatus.innerHTML = isOnline
+      const spLabel = formatSpotifyLabel(prof && prof.spotify_track);
+      const spHtml = spLabel ? ` <span class="header-spotify-tag"><i class="fa-brands fa-spotify"></i> ${escapeHtml(spLabel)}</span>` : '';
+      activeChatStatus.innerHTML = (isOnline
         ? `<span class="status-indicator online"></span> Çevrimiçi${statusText}`
-        : `<span class="status-indicator"></span> Çevrimdışı${statusText}`;
+        : `<span class="status-indicator"></span> Çevrimdışı${statusText}`) + spHtml;
     }
   }
 }
@@ -1209,8 +1397,19 @@ async function loadRoomState(roomId) {
     const state = await res.json();
     if (activeChat.id !== roomId) return;
     renderPinnedBanner(state.pinned || null);
-    if (state.watch && state.watch.active) {
-      handleIncomingWatchSync({ event: 'load', watch: state.watch, fromRestore: true });
+
+    const watches = Array.isArray(state.watches) ? state.watches : (state.watch && state.watch.active ? [state.watch] : []);
+    if (watches.length > 0) {
+      applyWatchRoomList(watches, true);
+      if (watchTogetherPanel) watchTogetherPanel.style.display = 'flex';
+      const jumpId = pendingJumpStreamId && watches.some(w => w.stream_id === pendingJumpStreamId)
+        ? pendingJumpStreamId
+        : watches[0].stream_id;
+      pendingJumpStreamId = null;
+      await selectWatchStream(jumpId, true);
+    } else {
+      pendingJumpStreamId = null;
+      applyWatchRoomList([], true);
     }
   } catch (e) {}
 }
@@ -2055,9 +2254,10 @@ function updateReactionsInDOM(msgId, reactions) {
   }
 }
 
-// ==================== WATCH TOGETHER (BİRLİKTE İZLE) ====================
+// ==================== WATCH TOGETHER (ÇOKLU YAYIN & YAYINCI KONTROLÜ) ====================
 let ytApiLoadingPromise = null;
 let ytPlayer = null;
+let ytPlayerHostMode = null;
 let currentWatchVideoId = '';
 let isApplyingRemoteWatch = false;
 
@@ -2097,11 +2297,34 @@ function extractYouTubeId(url) {
   return '';
 }
 
-function resetWatchUIForRoomSwitch() {
-  watchRoomState = null;
+function getSelectedWatchStream() {
+  if (!selectedWatchStreamId) return null;
+  return roomWatchStreams.find(s => s.stream_id === selectedWatchStreamId) || null;
+}
+
+function getOwnWatchStream() {
+  return roomWatchStreams.find(
+    s => s.host_handle && s.host_handle.toLowerCase() === currentUser.handle.toLowerCase()
+  ) || null;
+}
+
+function isSelectedStreamHost() {
+  const s = getSelectedWatchStream();
+  return !!(s && s.host_handle && s.host_handle.toLowerCase() === currentUser.handle.toLowerCase());
+}
+
+function computeLiveStreamTime(stream) {
+  if (!stream) return 0;
+  let t = Number(stream.current_time || 0);
+  if (stream.playing && watchStreamReceivedAt[stream.stream_id]) {
+    t += Math.max(0, (Date.now() - watchStreamReceivedAt[stream.stream_id]) / 1000);
+  }
+  return t;
+}
+
+function destroyWatchPlayerOnly() {
   currentWatchVideoId = '';
-  if (watchTogetherBtn) watchTogetherBtn.classList.remove('watch-active-btn');
-  if (watchTogetherPanel) watchTogetherPanel.style.display = 'none';
+  ytPlayerHostMode = null;
   if (ytPlayer && typeof ytPlayer.destroy === 'function') {
     try { ytPlayer.destroy(); } catch (e) {}
     ytPlayer = null;
@@ -2116,7 +2339,126 @@ function resetWatchUIForRoomSwitch() {
   }
   const placeholder = document.getElementById('watch-yt-placeholder');
   if (placeholder) placeholder.style.display = 'flex';
+}
+
+function resetWatchUIForRoomSwitch() {
+  watchRoomState = null;
+  roomWatchStreams = [];
+  selectedWatchStreamId = null;
+  watchComposeMode = false;
+  watchStreamReceivedAt = {};
+  if (watchTogetherBtn) watchTogetherBtn.classList.remove('watch-active-btn');
+  if (watchTogetherPanel) watchTogetherPanel.style.display = 'none';
+  destroyWatchPlayerOnly();
+  renderWatchStreamsBar();
+  updateWatchControlsVisibility();
   if (watchSyncStatus) watchSyncStatus.textContent = 'Hazır';
+}
+
+function renderWatchStreamsBar() {
+  if (!watchStreamsList) return;
+  watchStreamsList.innerHTML = '';
+
+  if (roomWatchStreams.length === 0) {
+    const emptyChip = document.createElement('span');
+    emptyChip.className = 'watch-no-streams-hint';
+    emptyChip.textContent = 'Bu odada aktif yayın yok';
+    watchStreamsList.appendChild(emptyChip);
+  } else {
+    roomWatchStreams.forEach(st => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      const isActive = st.stream_id === selectedWatchStreamId && !watchComposeMode;
+      const isOwn = st.host_handle && st.host_handle.toLowerCase() === currentUser.handle.toLowerCase();
+      chip.className = `watch-stream-chip ${isActive ? 'active' : ''}`;
+      chip.dataset.streamId = st.stream_id;
+      const hostLabel = st.host_name || (st.host_handle || '').split('#')[0] || 'Yayıncı';
+      chip.innerHTML = `<span class="watch-live-dot ${st.playing ? 'playing' : ''}"></span> <span>${escapeHtml(hostLabel)}${isOwn ? ' (Sen)' : ''}</span>`;
+      chip.title = `${hostLabel} yayını${st.playing ? ' (Oynatılıyor)' : ' (Duraklatıldı)'}`;
+      chip.addEventListener('click', () => {
+        selectWatchStream(st.stream_id, true);
+      });
+      watchStreamsList.appendChild(chip);
+    });
+  }
+
+  if (watchNewStreamBtn) {
+    const hasOwn = !!getOwnWatchStream();
+    watchNewStreamBtn.innerHTML = hasOwn
+      ? '<i class="fa-solid fa-pen"></i> Yayınımı Değiştir'
+      : '<i class="fa-solid fa-plus"></i> Yayın Aç';
+  }
+}
+
+function updateWatchControlsVisibility() {
+  const s = getSelectedWatchStream();
+  const isHost = isSelectedStreamHost();
+  const hasStream = !!s && !watchComposeMode;
+
+  if (watchHostControls) {
+    watchHostControls.style.display = (hasStream && isHost) ? 'flex' : 'none';
+  }
+  if (watchCloseAllBtn) {
+    watchCloseAllBtn.style.display = (hasStream && isHost) ? 'inline-flex' : 'none';
+  }
+  if (watchUrlBar) {
+    watchUrlBar.style.display = (watchComposeMode || !s || isHost) ? 'flex' : 'none';
+  }
+  if (watchViewerBar) {
+    watchViewerBar.style.display = (hasStream && !isHost) ? 'flex' : 'none';
+  }
+  if (watchViewerShield) {
+    watchViewerShield.style.display = (hasStream && !isHost) ? 'block' : 'none';
+  }
+  if (watchViewerLabel && s && !isHost) {
+    const hostLabel = s.host_name || (s.host_handle || '').split('#')[0] || 'Yayıncı';
+    watchViewerLabel.textContent = `👁️ ${hostLabel} yayını • Kontrol sadece yayıncıda`;
+  }
+  const directVid = document.getElementById('watch-direct-video');
+  if (directVid) {
+    directVid.controls = !!isHost;
+  }
+}
+
+function applyWatchRoomList(watches) {
+  roomWatchStreams = Array.isArray(watches) ? watches : [];
+  const now = Date.now();
+  roomWatchStreams.forEach(s => {
+    watchStreamReceivedAt[s.stream_id] = now;
+  });
+  if (watchTogetherBtn) {
+    watchTogetherBtn.classList.toggle('watch-active-btn', roomWatchStreams.length > 0);
+  }
+  if (selectedWatchStreamId && !roomWatchStreams.some(s => s.stream_id === selectedWatchStreamId)) {
+    selectedWatchStreamId = null;
+  }
+  renderWatchStreamsBar();
+  updateWatchControlsVisibility();
+}
+
+async function selectWatchStream(streamId, forceMount = false) {
+  const s = roomWatchStreams.find(item => item.stream_id === streamId);
+  if (!s) return;
+
+  const changedStream = selectedWatchStreamId !== streamId;
+  selectedWatchStreamId = streamId;
+  watchComposeMode = false;
+  watchRoomState = s;
+
+  renderWatchStreamsBar();
+  updateWatchControlsVisibility();
+
+  if (watchUrlInput && s.url) watchUrlInput.value = s.url;
+  const who = s.host_name || (s.host_handle || '').split('#')[0];
+  if (watchSyncStatus) {
+    watchSyncStatus.textContent = s.playing ? `▶️ ${who} • Oynatılıyor` : `⏸️ ${who} • Duraklatıldı`;
+  }
+
+  const incomingVidId = s.video_id || extractYouTubeId(s.url);
+  const host = isSelectedStreamHost();
+  if (forceMount || changedStream || incomingVidId !== currentWatchVideoId || ytPlayerHostMode !== host) {
+    await mountWatchVideo(incomingVidId, s.url, computeLiveStreamTime(s), !!s.playing, host);
+  }
 }
 
 function getWatchCurrentTime() {
@@ -2143,19 +2485,28 @@ function isWatchCurrentlyPlaying() {
 
 function sendWatchSync(event, extra = {}) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  if (event !== 'load' && !isSelectedStreamHost()) {
+    showToast('Bu yayını sadece yayını açan kişi kontrol edebilir!');
+    return;
+  }
+  const ownStreamId = `${activeChat.id}::${currentUser.handle.toLowerCase()}`;
+  const targetStreamId = event === 'load' ? ownStreamId : (selectedWatchStreamId || ownStreamId);
+  const sel = getSelectedWatchStream();
+
   socket.send(JSON.stringify({
     action: 'watch_sync',
     room_id: activeChat.id,
+    stream_id: targetStreamId,
     event: event,
     video_id: currentWatchVideoId,
-    url: (watchUrlInput && watchUrlInput.value.trim()) || (watchRoomState && watchRoomState.url) || '',
+    url: (watchUrlInput && watchUrlInput.value.trim()) || (sel && sel.url) || '',
     current_time: extra.current_time !== undefined ? extra.current_time : getWatchCurrentTime(),
     playing: extra.playing !== undefined ? extra.playing : isWatchCurrentlyPlaying(),
     ...extra
   }));
 }
 
-async function mountWatchVideo(videoId, url, startSeconds = 0, autoPlay = true) {
+async function mountWatchVideo(videoId, url, startSeconds = 0, autoPlay = true, isHost = false) {
   const placeholder = document.getElementById('watch-yt-placeholder');
   const cont = document.getElementById('yt-player-container');
   const directVid = document.getElementById('watch-direct-video');
@@ -2171,9 +2522,13 @@ async function mountWatchVideo(videoId, url, startSeconds = 0, autoPlay = true) 
 
     await loadYouTubeIframeAPI();
     if (window.YT && window.YT.Player) {
+      if (ytPlayer && ytPlayerHostMode !== isHost) {
+        try { ytPlayer.destroy(); } catch (e) {}
+        ytPlayer = null;
+      }
       if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
         isApplyingRemoteWatch = true;
-        ytPlayer.loadVideoById({ videoId: videoId, startSeconds: Math.floor(startSeconds) });
+        ytPlayer.loadVideoById({ videoId: videoId, startSeconds: Math.floor(startSeconds || 0) });
         if (!autoPlay) {
           setTimeout(() => { try { ytPlayer.pauseVideo(); } catch (e) {} }, 400);
         }
@@ -2183,13 +2538,17 @@ async function mountWatchVideo(videoId, url, startSeconds = 0, autoPlay = true) 
       if (cont) {
         cont.innerHTML = '<div id="yt-player-mount"></div>';
         isApplyingRemoteWatch = true;
+        ytPlayerHostMode = isHost;
         ytPlayer = new YT.Player('yt-player-mount', {
           videoId: videoId,
           playerVars: {
             autoplay: autoPlay ? 1 : 0,
+            controls: isHost ? 1 : 0,
+            disablekb: isHost ? 0 : 1,
+            modestbranding: 1,
             playsinline: 1,
             rel: 0,
-            start: Math.floor(startSeconds)
+            start: Math.floor(startSeconds || 0)
           },
           events: {
             onReady: (ev) => {
@@ -2198,7 +2557,7 @@ async function mountWatchVideo(videoId, url, startSeconds = 0, autoPlay = true) 
               setTimeout(() => { isApplyingRemoteWatch = false; }, 1000);
             },
             onStateChange: (ev) => {
-              if (isApplyingRemoteWatch) return;
+              if (isApplyingRemoteWatch || !isSelectedStreamHost()) return;
               if (ev.data === 1) {
                 sendWatchSync('play', { current_time: ev.target.getCurrentTime(), playing: true });
               } else if (ev.data === 2) {
@@ -2213,10 +2572,13 @@ async function mountWatchVideo(videoId, url, startSeconds = 0, autoPlay = true) 
 
     // Fallback plain embed if YT script blocked
     if (cont) {
-      cont.innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=${autoPlay ? 1 : 0}&start=${Math.floor(startSeconds)}&playsinline=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+      ytPlayerHostMode = isHost;
+      cont.innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=${autoPlay ? 1 : 0}&controls=${isHost ? 1 : 0}&disablekb=${isHost ? 0 : 1}&start=${Math.floor(startSeconds || 0)}&playsinline=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
     }
   } else if (url && directVid) {
     if (cont) cont.style.display = 'none';
+    ytPlayerHostMode = isHost;
+    directVid.controls = !!isHost;
     directVid.style.display = 'block';
     isApplyingRemoteWatch = true;
     directVid.src = url;
@@ -2229,29 +2591,76 @@ async function mountWatchVideo(videoId, url, startSeconds = 0, autoPlay = true) 
 async function handleIncomingWatchSync(data) {
   const event = data.event;
   const watch = data.watch || {};
-  const isMine = data.sender && (data.sender === currentUser.handle || data.sender === currentUser.username);
-  const who = data.sender ? data.sender.split('#')[0] : '';
+  const streamId = data.stream_id || watch.stream_id;
+  const isMine = data.sender && (data.sender.toLowerCase() === currentUser.handle.toLowerCase() || data.sender === currentUser.username);
+  const who = data.sender ? data.sender.split('#')[0] : (watch.host_name || '');
 
-  if (event === 'close' || !watch.active) {
-    resetWatchUIForRoomSwitch();
-    if (who && !isMine) showToast(`📺 ${who} Birlikte İzle odasını kapattı.`);
+  if (Array.isArray(data.watches)) {
+    roomWatchStreams = data.watches;
+    const now = Date.now();
+    roomWatchStreams.forEach(s => { watchStreamReceivedAt[s.stream_id] = now; });
+  } else if (event === 'close') {
+    roomWatchStreams = roomWatchStreams.filter(s => s.stream_id !== streamId);
+  } else if (watch && watch.active && streamId) {
+    const idx = roomWatchStreams.findIndex(s => s.stream_id === streamId);
+    if (idx >= 0) roomWatchStreams[idx] = watch;
+    else roomWatchStreams.unshift(watch);
+    watchStreamReceivedAt[streamId] = Date.now();
+  }
+
+  if (watchTogetherBtn) {
+    watchTogetherBtn.classList.toggle('watch-active-btn', roomWatchStreams.length > 0);
+  }
+
+  if (event === 'close') {
+    if (who && !isMine) showToast(`📺 ${who} yayınını kapattı.`);
+    if (selectedWatchStreamId === streamId) {
+      selectedWatchStreamId = null;
+      destroyWatchPlayerOnly();
+      if (roomWatchStreams.length > 0) {
+        await selectWatchStream(roomWatchStreams[0].stream_id, true);
+      } else {
+        watchRoomState = null;
+        if (watchTogetherPanel && !watchComposeMode) watchTogetherPanel.style.display = 'none';
+        if (watchSyncStatus) watchSyncStatus.textContent = 'Hazır';
+      }
+    }
+    renderWatchStreamsBar();
+    updateWatchControlsVisibility();
     return;
   }
 
-  watchRoomState = watch;
-  if (watchTogetherBtn) watchTogetherBtn.classList.add('watch-active-btn');
-  if (watchTogetherPanel) watchTogetherPanel.style.display = 'flex';
-  if (watchUrlInput && watch.url) watchUrlInput.value = watch.url;
+  if (event === 'load') {
+    renderWatchStreamsBar();
+    if (isMine) {
+      if (watchTogetherPanel) watchTogetherPanel.style.display = 'flex';
+      await selectWatchStream(streamId, true);
+      return;
+    }
+    if (!selectedWatchStreamId && (data.fromRestore || (watchTogetherPanel && watchTogetherPanel.style.display === 'flex'))) {
+      await selectWatchStream(streamId, true);
+    } else if (selectedWatchStreamId === streamId) {
+      await selectWatchStream(streamId, true);
+    } else {
+      updateWatchControlsVisibility();
+      if (who && !data.fromRestore) {
+        showToast(`📺 ${who} bu odada yayın açtı! Üstten seçip izleyebilirsin.`);
+      }
+    }
+    return;
+  }
 
+  // play / pause / seek: yalnızca kullanıcının şu an izlediği yayın ise uygula
+  renderWatchStreamsBar();
+  if (!streamId || streamId !== selectedWatchStreamId) return;
+
+  watchRoomState = watch;
   const syncLabel = watch.playing ? `▶️ ${who ? who + ' • ' : ''}Oynatılıyor` : `⏸️ ${who ? who + ' • ' : ''}Duraklatıldı`;
   if (watchSyncStatus) watchSyncStatus.textContent = syncLabel;
 
   const incomingVidId = watch.video_id || extractYouTubeId(watch.url);
-  if (event === 'load' || incomingVidId !== currentWatchVideoId) {
-    await mountWatchVideo(incomingVidId, watch.url, watch.current_time || 0, !!watch.playing);
-    if (who && !isMine && !data.fromRestore) {
-      showToast(`📺 ${who} yeni bir video açtı!`);
-    }
+  if (incomingVidId !== currentWatchVideoId) {
+    await mountWatchVideo(incomingVidId, watch.url, watch.current_time || 0, !!watch.playing, isSelectedStreamHost());
     return;
   }
 
@@ -2283,12 +2692,189 @@ async function handleIncomingWatchSync(data) {
   }
 
   if (who && !isMine) {
-    if (event === 'play') showToast(`▶️ ${who} videoyu başlattı`);
-    else if (event === 'pause') showToast(`⏸️ ${who} videoyu duraklattı`);
-    else if (event === 'seek') showToast(`⏩ ${who} videoyu eşitledi`);
+    if (event === 'play') showToast(`▶️ ${who} yayını başlattı`);
+    else if (event === 'pause') showToast(`⏸️ ${who} yayını duraklattı`);
+    else if (event === 'seek') showToast(`⏩ ${who} yayını eşitledi`);
   }
 
   setTimeout(() => { isApplyingRemoteWatch = false; }, 900);
+}
+
+// ==================== CANLI RADYO ====================
+function renderRadioStations(category = 'all') {
+  if (!radioStationsList) return;
+  activeRadioCategory = category;
+  radioStationsList.innerHTML = '';
+
+  const filtered = category === 'all'
+    ? RADIO_STATIONS
+    : RADIO_STATIONS.filter(st => st.category === category);
+
+  filtered.forEach(st => {
+    const isCurrent = currentRadioStation && currentRadioStation.id === st.id;
+    const isPlayingThis = isCurrent && radioIsPlaying;
+    const card = document.createElement('div');
+    card.className = `radio-station-card ${isCurrent ? 'active' : ''}`;
+    card.innerHTML = `
+      <div class="radio-station-icon">${isPlayingThis ? '<i class="fa-solid fa-volume-high"></i>' : '<i class="fa-solid fa-radio"></i>'}</div>
+      <div class="radio-station-info">
+        <strong>${escapeHtml(st.name)}</strong>
+        <span>${escapeHtml(st.genre)}</span>
+      </div>
+      <button type="button" class="radio-play-pill">${isPlayingThis ? '<i class="fa-solid fa-pause"></i> Çalıyor' : '<i class="fa-solid fa-play"></i> Dinle'}</button>
+    `;
+    card.addEventListener('click', () => {
+      if (isPlayingThis) {
+        toggleRadioPlayPause();
+      } else {
+        playRadioStation(st);
+      }
+    });
+    radioStationsList.appendChild(card);
+  });
+}
+
+function updateRadioMiniUI() {
+  if (radioMiniBar) {
+    radioMiniBar.style.display = currentRadioStation ? 'flex' : 'none';
+  }
+  if (radioMiniStation && currentRadioStation) {
+    radioMiniStation.textContent = currentRadioStation.name;
+  }
+  if (radioMiniToggle) {
+    radioMiniToggle.innerHTML = radioIsPlaying
+      ? '<i class="fa-solid fa-pause"></i>'
+      : '<i class="fa-solid fa-play"></i>';
+  }
+  if (radioEq) {
+    radioEq.classList.toggle('paused', !radioIsPlaying);
+  }
+  if (railRadioBtn) {
+    railRadioBtn.classList.toggle('radio-playing', !!radioIsPlaying);
+  }
+  renderRadioStations(activeRadioCategory);
+}
+
+function playRadioStation(station) {
+  if (!radioAudio || !station || !station.url) return;
+  currentRadioStation = station;
+  radioAudio.src = station.url;
+  radioAudio.volume = radioVolumeSlider ? parseFloat(radioVolumeSlider.value || '0.7') : 0.7;
+  radioIsPlaying = true;
+  updateRadioMiniUI();
+
+  radioAudio.play().then(() => {
+    radioIsPlaying = true;
+    updateRadioMiniUI();
+    showToast(`📻 ${station.name} çalıyor`);
+  }).catch(() => {
+    radioIsPlaying = false;
+    updateRadioMiniUI();
+    showToast('Bu radyo istasyonuna şu an bağlanılamadı, başka istasyon veya özel link deneyin.');
+  });
+}
+
+function toggleRadioPlayPause() {
+  if (!radioAudio || !currentRadioStation) return;
+  if (radioIsPlaying) {
+    radioAudio.pause();
+    radioIsPlaying = false;
+    updateRadioMiniUI();
+  } else {
+    radioAudio.play().then(() => {
+      radioIsPlaying = true;
+      updateRadioMiniUI();
+    }).catch(() => {
+      showToast('Radyo akışı başlatılamadı.');
+    });
+  }
+}
+
+function stopRadio() {
+  if (radioAudio) {
+    radioAudio.pause();
+    radioAudio.removeAttribute('src');
+    radioAudio.load();
+  }
+  currentRadioStation = null;
+  radioIsPlaying = false;
+  updateRadioMiniUI();
+}
+
+function pauseRadioForCall() {
+  if (radioIsPlaying && radioAudio) {
+    radioAudio.pause();
+    radioIsPlaying = false;
+    updateRadioMiniUI();
+  }
+}
+
+// ==================== TOPLU CANLI YAYIN BİLDİRİMİ ====================
+function showBroadcastAlert(data) {
+  if (!broadcastAlertContainer || !data) return;
+  const durationMs = Number(data.duration_ms || 8000);
+  const hostName = data.host_name || (data.host_handle || '').split('#')[0] || 'Bir kullanıcı';
+  const roomName = data.room_name || 'Sohbet Odası';
+  const msgText = data.message || `${hostName} yayın açtı, gelmiyor musunuz?`;
+
+  const card = document.createElement('div');
+  card.className = 'broadcast-alert-card';
+  card.innerHTML = `
+    <div class="broadcast-alert-top">
+      <span class="broadcast-live-pill"><span class="broadcast-pulse"></span> CANLI YAYIN • ${escapeHtml(roomName)}</span>
+      <button type="button" class="broadcast-close-btn" title="Bildirimi Kapat" aria-label="Kapat">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="broadcast-alert-body">
+      <div class="broadcast-alert-icon">📺</div>
+      <div class="broadcast-alert-text">
+        <strong>${escapeHtml(msgText)}</strong>
+        <small>Katılıp izlemek için hemen tıkla</small>
+      </div>
+      <button type="button" class="broadcast-watch-btn">İzle</button>
+    </div>
+    <div class="broadcast-progress-track">
+      <div class="broadcast-progress-fill" style="animation-duration: ${durationMs}ms;"></div>
+    </div>
+  `;
+
+  let closed = false;
+  const closeCard = () => {
+    if (closed) return;
+    closed = true;
+    card.classList.add('closing');
+    setTimeout(() => card.remove(), 260);
+  };
+
+  const closeBtn = card.querySelector('.broadcast-close-btn');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeCard();
+    });
+  }
+
+  const watchBtn = card.querySelector('.broadcast-watch-btn');
+  if (watchBtn) {
+    watchBtn.addEventListener('click', async () => {
+      closeCard();
+      pendingJumpStreamId = data.stream_id || null;
+      if (data.room_id && data.room_id !== activeChat.id) {
+        const isDm = data.room_id.startsWith('dm_');
+        await switchChat(data.room_id, roomName, isDm, isDm ? data.host_handle : '');
+      }
+      if (watchTogetherPanel) watchTogetherPanel.style.display = 'flex';
+      if (data.stream_id && roomWatchStreams.some(s => s.stream_id === data.stream_id)) {
+        await selectWatchStream(data.stream_id, true);
+      }
+    });
+  }
+
+  broadcastAlertContainer.appendChild(card);
+  playNotificationSound();
+  sendSystemNotification('📺 Canlı Yayın Başladı!', msgText, `broadcast-${data.stream_id || Date.now()}`);
+  setTimeout(closeCard, durationMs);
 }
 
 // ==================== FILE & VOICE UPLOAD ====================
@@ -3209,6 +3795,7 @@ async function handleWebRTCSignal(data) {
 }
 
 function setupActiveCallScreen(displayName, isVideo) {
+  pauseRadioForCall();
   const peerNameEl = document.getElementById('active-call-peer-name');
   const audioDisplay = document.getElementById('audio-call-display');
   const audioAvatar = document.getElementById('audio-call-avatar');
@@ -3686,8 +4273,26 @@ function setupEventListeners() {
     });
   }
 
-  // Profile & Status Modal
+  // Profile & Status Modal + Spotify Now Playing
   let pendingProfileColor = currentUser.color;
+  let pendingSpotifyThumb = (currentUser.spotify_track && currentUser.spotify_track.thumbnail) || '';
+  const updateSpotifyModalPreview = () => {
+    if (!profileSpotifyPreview) return;
+    const t = profileSpotifyTitle ? profileSpotifyTitle.value.trim() : '';
+    const a = profileSpotifyArtist ? profileSpotifyArtist.value.trim() : '';
+    if (!t) {
+      profileSpotifyPreview.style.display = 'none';
+      profileSpotifyPreview.innerHTML = '';
+      return;
+    }
+    const label = a ? `${t} — ${a}` : t;
+    profileSpotifyPreview.style.display = 'flex';
+    profileSpotifyPreview.innerHTML = `
+      ${pendingSpotifyThumb ? `<img src="${escapeHtml(pendingSpotifyThumb)}" alt="Kapak">` : '<span class="sp-preview-icon"><i class="fa-brands fa-spotify"></i></span>'}
+      <span>🎧 ${escapeHtml(label)}</span>
+    `;
+  };
+
   const openProfileModal = () => {
     pendingProfileColor = currentUser.color;
     setAvatarElement(profilePreviewAvatar, currentUser.username, pendingProfileColor, currentUser.avatar_url);
@@ -3698,13 +4303,90 @@ function setupEventListeners() {
     document.querySelectorAll('#profile-avatar-colors .color-dot').forEach(dot => {
       dot.classList.toggle('active', dot.dataset.color === pendingProfileColor);
     });
+    const sp = currentUser.spotify_track || {};
+    pendingSpotifyThumb = sp.thumbnail || '';
+    if (profileSpotifyUrl) profileSpotifyUrl.value = sp.url || '';
+    if (profileSpotifyTitle) profileSpotifyTitle.value = sp.title || '';
+    if (profileSpotifyArtist) profileSpotifyArtist.value = sp.artist || '';
+    updateSpotifyModalPreview();
     if (profileModal) profileModal.style.display = 'flex';
   };
 
   if (openProfileBtn) openProfileBtn.addEventListener('click', openProfileModal);
   if (editProfileBtn) editProfileBtn.addEventListener('click', openProfileModal);
+  if (railSpotifyBtn) {
+    railSpotifyBtn.addEventListener('click', () => {
+      openProfileModal();
+      setTimeout(() => { if (profileSpotifyUrl) profileSpotifyUrl.focus(); }, 60);
+    });
+  }
+  if (mySpotifyBadge) {
+    mySpotifyBadge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openProfileModal();
+    });
+  }
   if (closeProfileModalBtn && profileModal) {
     closeProfileModalBtn.addEventListener('click', () => { profileModal.style.display = 'none'; });
+  }
+
+  const resolveSpotifyLink = async () => {
+    const rawUrl = profileSpotifyUrl ? profileSpotifyUrl.value.trim() : '';
+    if (!rawUrl) {
+      showToast('Lütfen bir Spotify şarkı linki yapıştırın.');
+      return;
+    }
+    if (resolveSpotifyBtn) resolveSpotifyBtn.disabled = true;
+    try {
+      const res = await fetch(`/api/spotify/resolve?url=${encodeURIComponent(rawUrl)}`);
+      const data = await res.json();
+      if (data.ok) {
+        if (profileSpotifyTitle) profileSpotifyTitle.value = data.title || '';
+        if (profileSpotifyArtist) profileSpotifyArtist.value = data.artist || '';
+        pendingSpotifyThumb = data.thumbnail || '';
+        updateSpotifyModalPreview();
+        showToast('Spotify şarkısı getirildi! Kaydetmeyi unutma 🎧');
+      } else {
+        showToast(data.error || 'Şarkı bilgisi alınamadı, şarkı adını elle yazabilirsiniz.');
+      }
+    } catch (e) {
+      showToast('Spotify linki çözülemedi, şarkı adını elle yazabilirsiniz.');
+    } finally {
+      if (resolveSpotifyBtn) resolveSpotifyBtn.disabled = false;
+    }
+  };
+  if (resolveSpotifyBtn) resolveSpotifyBtn.addEventListener('click', resolveSpotifyLink);
+  if (profileSpotifyUrl) {
+    profileSpotifyUrl.addEventListener('paste', () => {
+      setTimeout(() => {
+        if (profileSpotifyUrl.value.includes('open.spotify.com/')) {
+          resolveSpotifyLink();
+        }
+      }, 60);
+    });
+  }
+  if (profileSpotifyTitle) profileSpotifyTitle.addEventListener('input', updateSpotifyModalPreview);
+  if (profileSpotifyArtist) profileSpotifyArtist.addEventListener('input', updateSpotifyModalPreview);
+  if (clearSpotifyBtn) {
+    clearSpotifyBtn.addEventListener('click', () => {
+      if (profileSpotifyUrl) profileSpotifyUrl.value = '';
+      if (profileSpotifyTitle) profileSpotifyTitle.value = '';
+      if (profileSpotifyArtist) profileSpotifyArtist.value = '';
+      pendingSpotifyThumb = '';
+      currentUser.spotify_track = {};
+      localStorage.setItem('chat_spotify_track', '{}');
+      updateSpotifyModalPreview();
+      refreshMyProfileUI();
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({
+          action: 'update_profile',
+          status_text: (profileStatusInput && profileStatusInput.value.trim()) || currentUser.status_text,
+          color: pendingProfileColor,
+          spotify_track: {}
+        }));
+      }
+      showToast('Spotify şarkı durumu temizlendi.');
+    });
   }
   if (statusPresetsEl) {
     statusPresetsEl.addEventListener('click', (e) => {
@@ -3771,20 +4453,30 @@ function setupEventListeners() {
   if (saveProfileBtn) {
     saveProfileBtn.addEventListener('click', () => {
       const newStatus = (profileStatusInput && profileStatusInput.value.trim()) || '🟢 Müsait';
+      const spTitle = profileSpotifyTitle ? profileSpotifyTitle.value.trim() : '';
+      const spArtist = profileSpotifyArtist ? profileSpotifyArtist.value.trim() : '';
+      const spUrl = profileSpotifyUrl ? profileSpotifyUrl.value.trim() : '';
+      const newSpotify = spTitle
+        ? { title: spTitle, artist: spArtist, url: spUrl, thumbnail: pendingSpotifyThumb || '' }
+        : {};
+
       currentUser.status_text = newStatus;
       currentUser.color = pendingProfileColor;
+      currentUser.spotify_track = newSpotify;
       localStorage.setItem('chat_status_text', newStatus);
       localStorage.setItem('chat_color', pendingProfileColor);
+      localStorage.setItem('chat_spotify_track', JSON.stringify(newSpotify));
       refreshMyProfileUI();
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({
           action: 'update_profile',
           status_text: newStatus,
-          color: pendingProfileColor
+          color: pendingProfileColor,
+          spotify_track: newSpotify
         }));
       }
       if (profileModal) profileModal.style.display = 'none';
-      showToast('Profil ve durum kaydedildi! ✅');
+      showToast('Profil ve Spotify durumu kaydedildi! ✅');
     });
   }
 
@@ -3924,25 +4616,130 @@ function setupEventListeners() {
     });
   }
 
-  // Watch Together Panel
+  // Watch Together Panel (Çoklu Yayın & Yayıncı Kontrolü)
   const openWatchMenuBtn = document.getElementById('open-watch-menu-btn');
+  const openRadioMenuBtn = document.getElementById('open-radio-menu-btn');
   const shareLocationBtn = document.getElementById('share-location-btn');
   if (shareLocationBtn) {
     shareLocationBtn.addEventListener('click', shareCurrentLocation);
   }
+  const openRadioModalFn = () => {
+    if (toolsMenu) toolsMenu.style.display = 'none';
+    renderRadioStations(activeRadioCategory);
+    if (radioModal) radioModal.style.display = 'flex';
+  };
+  if (railRadioBtn) railRadioBtn.addEventListener('click', openRadioModalFn);
+  if (openRadioMenuBtn) openRadioMenuBtn.addEventListener('click', openRadioModalFn);
+  if (radioMiniOpen) radioMiniOpen.addEventListener('click', openRadioModalFn);
+  if (closeRadioModalBtn && radioModal) {
+    closeRadioModalBtn.addEventListener('click', () => { radioModal.style.display = 'none'; });
+  }
+  if (radioCategoryTabs) {
+    radioCategoryTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('.radio-cat-btn');
+      if (!btn) return;
+      document.querySelectorAll('.radio-cat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderRadioStations(btn.dataset.radioCat || 'all');
+    });
+  }
+  if (radioCustomPlayBtn && radioCustomUrl) {
+    radioCustomPlayBtn.addEventListener('click', () => {
+      const url = radioCustomUrl.value.trim();
+      const name = (radioCustomName && radioCustomName.value.trim()) || 'Özel Radyo Akışı';
+      if (!url || !/^https?:\/\/.+/i.test(url)) {
+        showToast('Geçerli bir radyo yayın URLsi girin (https://...).');
+        return;
+      }
+      playRadioStation({ id: 'custom_' + Date.now(), name, genre: 'Özel Akış', category: 'all', url });
+      if (radioModal) radioModal.style.display = 'none';
+    });
+  }
+  if (radioMiniToggle) radioMiniToggle.addEventListener('click', toggleRadioPlayPause);
+  if (radioMiniStop) radioMiniStop.addEventListener('click', stopRadio);
+  if (radioVolumeSlider) {
+    radioVolumeSlider.addEventListener('input', () => {
+      if (radioAudio) radioAudio.volume = parseFloat(radioVolumeSlider.value || '0.7');
+    });
+  }
+
   const toggleWatchPanel = () => {
     if (!watchTogetherPanel) return;
     const isVisible = watchTogetherPanel.style.display === 'flex';
     watchTogetherPanel.style.display = isVisible ? 'none' : 'flex';
+    if (!isVisible) {
+      renderWatchStreamsBar();
+      updateWatchControlsVisibility();
+    }
   };
   if (watchTogetherBtn) watchTogetherBtn.addEventListener('click', toggleWatchPanel);
   if (openWatchMenuBtn) {
     openWatchMenuBtn.addEventListener('click', () => {
       if (toolsMenu) toolsMenu.style.display = 'none';
       if (watchTogetherPanel) watchTogetherPanel.style.display = 'flex';
+      watchComposeMode = true;
+      updateWatchControlsVisibility();
       if (watchUrlInput) watchUrlInput.focus();
     });
   }
+  const enterComposeStreamMode = () => {
+    watchComposeMode = true;
+    renderWatchStreamsBar();
+    updateWatchControlsVisibility();
+    if (watchUrlInput) {
+      const own = getOwnWatchStream();
+      watchUrlInput.value = (own && own.url) || '';
+      watchUrlInput.focus();
+    }
+  };
+  if (watchNewStreamBtn) watchNewStreamBtn.addEventListener('click', enterComposeStreamMode);
+  if (watchViewerOwnBtn) watchViewerOwnBtn.addEventListener('click', enterComposeStreamMode);
+
+  if (watchViewerResyncBtn) {
+    watchViewerResyncBtn.addEventListener('click', () => {
+      const s = getSelectedWatchStream();
+      if (!s) return;
+      const targetT = computeLiveStreamTime(s);
+      isApplyingRemoteWatch = true;
+      if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
+        ytPlayer.seekTo(targetT, true);
+        if (s.playing) ytPlayer.playVideo();
+        else ytPlayer.pauseVideo();
+      }
+      const directVid = document.getElementById('watch-direct-video');
+      if (directVid && directVid.style.display !== 'none') {
+        directVid.currentTime = targetT;
+        if (s.playing) directVid.play().catch(() => {});
+        else directVid.pause();
+      }
+      setTimeout(() => { isApplyingRemoteWatch = false; }, 900);
+      showToast('Yayıncının saniyesine eşitlendi! 🔄');
+    });
+  }
+
+  if (watchViewerMuteBtn) {
+    watchViewerMuteBtn.addEventListener('click', () => {
+      let mutedNow = false;
+      if (ytPlayer && typeof ytPlayer.isMuted === 'function') {
+        if (ytPlayer.isMuted()) {
+          ytPlayer.unMute();
+          mutedNow = false;
+        } else {
+          ytPlayer.mute();
+          mutedNow = true;
+        }
+      }
+      const directVid = document.getElementById('watch-direct-video');
+      if (directVid && directVid.style.display !== 'none') {
+        directVid.muted = !directVid.muted;
+        mutedNow = directVid.muted;
+      }
+      watchViewerMuteBtn.innerHTML = mutedNow
+        ? '<i class="fa-solid fa-volume-xmark"></i> Sessiz'
+        : '<i class="fa-solid fa-volume-high"></i> Ses';
+    });
+  }
+
   if (watchMinimizeBtn && watchTogetherPanel) {
     watchMinimizeBtn.addEventListener('click', () => {
       watchTogetherPanel.style.display = 'none';
@@ -3955,8 +4752,11 @@ function setupEventListeners() {
   }
   if (watchCloseAllBtn) {
     watchCloseAllBtn.addEventListener('click', () => {
+      if (!isSelectedStreamHost()) {
+        showToast('Bu yayını sadece yayını açan kişi kapatabilir!');
+        return;
+      }
       sendWatchSync('close');
-      resetWatchUIForRoomSwitch();
     });
   }
   if (watchLoadBtn && watchUrlInput) {
@@ -3971,6 +4771,7 @@ function setupEventListeners() {
         showToast('Geçerli bir YouTube linki veya video URL girin.');
         return;
       }
+      watchComposeMode = false;
       currentWatchVideoId = vidId;
       sendWatchSync('load', { video_id: vidId, url: url, current_time: 0, playing: true });
     };
@@ -3981,6 +4782,10 @@ function setupEventListeners() {
   }
   if (watchPlayPauseBtn) {
     watchPlayPauseBtn.addEventListener('click', () => {
+      if (!isSelectedStreamHost()) {
+        showToast('Bu yayını sadece yayını açan kişi kontrol edebilir!');
+        return;
+      }
       const playing = isWatchCurrentlyPlaying();
       const t = getWatchCurrentTime();
       if (playing) {
@@ -3994,6 +4799,10 @@ function setupEventListeners() {
   }
   if (watchBack10Btn) {
     watchBack10Btn.addEventListener('click', () => {
+      if (!isSelectedStreamHost()) {
+        showToast('Bu yayını sadece yayını açan kişi kontrol edebilir!');
+        return;
+      }
       const nextT = Math.max(0, getWatchCurrentTime() - 10);
       if (ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(nextT, true);
       const directVid = document.getElementById('watch-direct-video');
@@ -4003,6 +4812,10 @@ function setupEventListeners() {
   }
   if (watchFwd10Btn) {
     watchFwd10Btn.addEventListener('click', () => {
+      if (!isSelectedStreamHost()) {
+        showToast('Bu yayını sadece yayını açan kişi kontrol edebilir!');
+        return;
+      }
       const nextT = getWatchCurrentTime() + 10;
       if (ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(nextT, true);
       const directVid = document.getElementById('watch-direct-video');
@@ -4012,21 +4825,25 @@ function setupEventListeners() {
   }
   if (watchSyncNowBtn) {
     watchSyncNowBtn.addEventListener('click', () => {
+      if (!isSelectedStreamHost()) {
+        showToast('Bu yayını sadece yayını açan kişi kontrol edebilir!');
+        return;
+      }
       sendWatchSync('seek', { current_time: getWatchCurrentTime(), playing: isWatchCurrentlyPlaying() });
-      showToast('Tüm oda senin saniyene eşitlendi 🔄');
+      showToast('Tüm izleyiciler senin saniyene eşitlendi 🔄');
     });
   }
 
   const directVidEl = document.getElementById('watch-direct-video');
   if (directVidEl) {
     directVidEl.addEventListener('play', () => {
-      if (!isApplyingRemoteWatch) sendWatchSync('play', { current_time: directVidEl.currentTime, playing: true });
+      if (!isApplyingRemoteWatch && isSelectedStreamHost()) sendWatchSync('play', { current_time: directVidEl.currentTime, playing: true });
     });
     directVidEl.addEventListener('pause', () => {
-      if (!isApplyingRemoteWatch) sendWatchSync('pause', { current_time: directVidEl.currentTime, playing: false });
+      if (!isApplyingRemoteWatch && isSelectedStreamHost()) sendWatchSync('pause', { current_time: directVidEl.currentTime, playing: false });
     });
     directVidEl.addEventListener('seeked', () => {
-      if (!isApplyingRemoteWatch) sendWatchSync('seek', { current_time: directVidEl.currentTime, playing: !directVidEl.paused });
+      if (!isApplyingRemoteWatch && isSelectedStreamHost()) sendWatchSync('seek', { current_time: directVidEl.currentTime, playing: !directVidEl.paused });
     });
   }
 

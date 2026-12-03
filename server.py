@@ -174,7 +174,7 @@ def init_db():
         except Exception:
             pass
 
-    # Kullanıcı Profilleri (Profil fotoğrafı, durum sözü, renk)
+    # Kullanıcı Profilleri (Profil fotoğrafı, durum sözü, renk, Spotify)
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS user_profiles (
             handle TEXT PRIMARY KEY COLLATE NOCASE,
@@ -183,9 +183,14 @@ def init_db():
             avatar_url TEXT DEFAULT '',
             status_text TEXT DEFAULT 'Müsait',
             color TEXT DEFAULT '#10b981',
+            spotify_track TEXT DEFAULT '{}',
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    try:
+        cursor.execute("ALTER TABLE user_profiles ADD COLUMN spotify_track TEXT DEFAULT '{}'")
+    except Exception:
+        pass
 
     # Sabitlenmiş Mesajlar
     cursor.execute("""
@@ -199,7 +204,7 @@ def init_db():
         )
     """)
 
-    # Birlikte İzle (Watch Together) oda durumları
+    # Birlikte İzle (Watch Together) oda durumları (eski uyumluluk)
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS watch_rooms (
             room_id TEXT PRIMARY KEY,
@@ -211,6 +216,21 @@ def init_db():
             playback_time REAL DEFAULT 0.0,
             updated_at REAL DEFAULT 0.0,
             controller TEXT DEFAULT ''
+        )
+    """)
+
+    # Çoklu Birlikte İzle yayınları (her kullanıcı odada bağımsız yayın açabilir)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS watch_streams (
+            stream_id TEXT PRIMARY KEY,
+            room_id TEXT NOT NULL,
+            host_handle TEXT NOT NULL,
+            video_id TEXT DEFAULT '',
+            url TEXT DEFAULT '',
+            title TEXT DEFAULT '',
+            playing INTEGER DEFAULT 0,
+            playback_time REAL DEFAULT 0.0,
+            updated_at REAL DEFAULT 0.0
         )
     """)
 
@@ -230,11 +250,35 @@ def init_db():
 init_db()
 
 # ----------------- Profile DB Helpers -----------------
+def parse_spotify_track(raw) -> dict:
+    data = {}
+    if isinstance(raw, dict):
+        data = raw
+    elif isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                data = parsed
+        except Exception:
+            data = {}
+    title = str(data.get("title", "") or "").strip()[:120]
+    artist = str(data.get("artist", "") or "").strip()[:100]
+    url = str(data.get("url", "") or "").strip()[:300]
+    thumbnail = str(data.get("thumbnail", "") or "").strip()[:300]
+    if not title:
+        return {}
+    return {
+        "title": title,
+        "artist": artist,
+        "url": url,
+        "thumbnail": thumbnail,
+    }
+
 def get_profile_db(handle: str) -> dict:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    cursor.execute("SELECT handle, avatar_url, status_text, color FROM user_profiles WHERE LOWER(handle) = LOWER(?)", (handle,))
+    cursor.execute("SELECT handle, avatar_url, status_text, color, spotify_track FROM user_profiles WHERE LOWER(handle) = LOWER(?)", (handle,))
     row = cursor.fetchone()
     conn.close()
     if row:
@@ -242,14 +286,16 @@ def get_profile_db(handle: str) -> dict:
             "avatar_url": row["avatar_url"] or "",
             "status_text": row["status_text"] or "Müsait",
             "color": row["color"] or "#10b981",
+            "spotify_track": parse_spotify_track(row["spotify_track"]),
         }
-    return {"avatar_url": "", "status_text": "Müsait", "color": "#10b981"}
+    return {"avatar_url": "", "status_text": "Müsait", "color": "#10b981", "spotify_track": {}}
 
-def upsert_profile_db(handle: str, username: str = "", tag: str = "", avatar_url: Optional[str] = None, status_text: Optional[str] = None, color: Optional[str] = None) -> dict:
+def upsert_profile_db(handle: str, username: str = "", tag: str = "", avatar_url: Optional[str] = None, status_text: Optional[str] = None, color: Optional[str] = None, spotify_track: Optional[dict] = None) -> dict:
     current = get_profile_db(handle)
     new_avatar = current["avatar_url"] if avatar_url is None else avatar_url
     new_status = current["status_text"] if status_text is None else (status_text.strip() or "Müsait")
     new_color = current["color"] if color is None else (color or "#10b981")
+    new_spotify = current["spotify_track"] if spotify_track is None else parse_spotify_track(spotify_track)
 
     if not username and "#" in handle:
         username, tag = handle.split("#", 1)
@@ -257,34 +303,83 @@ def upsert_profile_db(handle: str, username: str = "", tag: str = "", avatar_url
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO user_profiles (handle, username, tag, avatar_url, status_text, color, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        INSERT INTO user_profiles (handle, username, tag, avatar_url, status_text, color, spotify_track, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(handle) DO UPDATE SET
             username = COALESCE(NULLIF(excluded.username, ''), user_profiles.username),
             tag = COALESCE(NULLIF(excluded.tag, ''), user_profiles.tag),
             avatar_url = excluded.avatar_url,
             status_text = excluded.status_text,
             color = excluded.color,
+            spotify_track = excluded.spotify_track,
             updated_at = CURRENT_TIMESTAMP
-    """, (handle, username, tag, new_avatar, new_status, new_color))
+    """, (handle, username, tag, new_avatar, new_status, new_color, json.dumps(new_spotify)))
     conn.commit()
     conn.close()
-    return {"avatar_url": new_avatar, "status_text": new_status, "color": new_color}
+    return {
+        "avatar_url": new_avatar,
+        "status_text": new_status,
+        "color": new_color,
+        "spotify_track": new_spotify,
+    }
 
 def get_all_profiles_map() -> dict:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    cursor.execute("SELECT handle, avatar_url, status_text, color FROM user_profiles")
+    cursor.execute("SELECT handle, avatar_url, status_text, color, spotify_track FROM user_profiles")
     res = {}
     for row in cursor.fetchall():
         res[row["handle"]] = {
             "avatar_url": row["avatar_url"] or "",
             "status_text": row["status_text"] or "Müsait",
             "color": row["color"] or "#10b981",
+            "spotify_track": parse_spotify_track(row["spotify_track"]),
         }
     conn.close()
     return res
+
+def format_watch_stream_row(row) -> dict:
+    playing = bool(row["playing"])
+    elapsed = float(row["playback_time"] or 0.0)
+    if playing and row["updated_at"]:
+        elapsed += max(0.0, time.time() - float(row["updated_at"]))
+    host_handle = row["host_handle"] or ""
+    host_name = host_handle.split("#")[0] if host_handle else "Kullanıcı"
+    return {
+        "stream_id": row["stream_id"],
+        "room_id": row["room_id"],
+        "host_handle": host_handle,
+        "host_name": host_name,
+        "active": True,
+        "video_id": row["video_id"] or "",
+        "url": row["url"] or "",
+        "title": row["title"] or f"{host_name} Yayını",
+        "playing": playing,
+        "current_time": round(elapsed, 2),
+        "controller": host_handle,
+    }
+
+def get_room_watches_db(room_id: str) -> list:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM watch_streams WHERE room_id = ? ORDER BY updated_at DESC", (room_id,))
+    rows = cursor.fetchall()
+    conn.close()
+    return [format_watch_stream_row(r) for r in rows]
+
+def get_room_name_db(room_id: str) -> str:
+    if not room_id:
+        return "Genel Sohbet"
+    if room_id.startswith("dm_"):
+        return "Özel Sohbet"
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT name FROM rooms WHERE id = ?", (room_id,))
+    row = cursor.fetchone()
+    conn.close()
+    return row[0] if row and row[0] else room_id
 
 def get_room_state_db(room_id: str) -> dict:
     conn = sqlite3.connect(DB_PATH)
@@ -294,34 +389,21 @@ def get_room_state_db(room_id: str) -> dict:
     cursor.execute("SELECT room_id, msg_id, sender, preview_text, pinned_by FROM pinned_messages WHERE room_id = ?", (room_id,))
     pin_row = cursor.fetchone()
     pinned = dict(pin_row) if pin_row else None
-
-    cursor.execute("SELECT * FROM watch_rooms WHERE room_id = ?", (room_id,))
-    w_row = cursor.fetchone()
-    watch = None
-    if w_row and w_row["active"]:
-        playing = bool(w_row["playing"])
-        elapsed = float(w_row["playback_time"] or 0.0)
-        if playing and w_row["updated_at"]:
-            elapsed += max(0.0, time.time() - float(w_row["updated_at"]))
-        watch = {
-            "active": True,
-            "video_id": w_row["video_id"],
-            "url": w_row["url"],
-            "title": w_row["title"],
-            "playing": playing,
-            "current_time": round(elapsed, 2),
-            "controller": w_row["controller"],
-        }
-
     conn.close()
-    return {"pinned": pinned, "watch": watch}
+
+    watches = get_room_watches_db(room_id)
+    return {
+        "pinned": pinned,
+        "watches": watches,
+        "watch": watches[0] if watches else None,
+    }
 
 # ----------------- Connection Manager -----------------
 class ConnectionManager:
     def __init__(self):
         # room_id -> set of WebSockets
         self.room_connections: Dict[str, Set[WebSocket]] = {}
-        # websocket -> {"username": username, "tag": tag, "handle": handle, "avatar_url": ..., "status_text": ..., "color": ...}
+        # websocket -> {"username": username, "tag": tag, "handle": handle, "avatar_url": ..., "status_text": ..., "color": ..., "spotify_track": ...}
         self.user_info: Dict[WebSocket, dict] = {}
         # handle -> set of active websockets
         self.online_users: Dict[str, Set[WebSocket]] = {}
@@ -334,7 +416,8 @@ class ConnectionManager:
         final_status = status_text.strip() if status_text.strip() else stored["status_text"]
         final_color = color.strip() if color.strip() else stored["color"]
         final_avatar = stored["avatar_url"]
-        upsert_profile_db(handle, username, tag, avatar_url=final_avatar, status_text=final_status, color=final_color)
+        final_spotify = stored["spotify_track"]
+        upsert_profile_db(handle, username, tag, avatar_url=final_avatar, status_text=final_status, color=final_color, spotify_track=final_spotify)
 
         info = {
             "username": username,
@@ -343,6 +426,7 @@ class ConnectionManager:
             "avatar_url": final_avatar,
             "status_text": final_status,
             "color": final_color,
+            "spotify_track": final_spotify,
         }
         self.user_info[websocket] = info
 
@@ -381,6 +465,7 @@ class ConnectionManager:
                 info["avatar_url"] = profile.get("avatar_url", "")
                 info["status_text"] = profile.get("status_text", "Müsait")
                 info["color"] = profile.get("color", "#10b981")
+                info["spotify_track"] = parse_spotify_track(profile.get("spotify_track"))
 
     def disconnect(self, websocket: WebSocket):
         info = self.user_info.pop(websocket, None)
@@ -547,6 +632,37 @@ async def upload_profile_avatar(
         "profile": profile
     })
     return {"avatar_url": avatar_url, "profile": profile}
+
+@app.get("/api/spotify/resolve")
+def resolve_spotify_track(url: str = ""):
+    clean_url = (url or "").strip()
+    if not clean_url or not (clean_url.startswith("https://open.spotify.com/") or clean_url.startswith("http://open.spotify.com/")):
+        return {"ok": False, "error": "Geçerli bir Spotify linki girin (open.spotify.com/...)."}
+    try:
+        import urllib.request
+        import urllib.parse
+        oembed_url = f"https://open.spotify.com/oembed?url={urllib.parse.quote(clean_url, safe='')}"
+        req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        raw_title = str(data.get("title", "") or "").strip()
+        raw_artist = str(data.get("author_name", "") or "").strip()
+        thumb = str(data.get("thumbnail_url", "") or "").strip()
+        if not raw_artist and " - " in raw_title:
+            parts = raw_title.split(" - ", 1)
+            raw_title = parts[0].strip()
+            raw_artist = parts[1].strip()
+        if not raw_title:
+            return {"ok": False, "error": "Spotify bilgisi otomatik alınamadı, şarkı adını elle yazabilirsiniz."}
+        return {
+            "ok": True,
+            "title": raw_title[:120],
+            "artist": raw_artist[:100],
+            "url": clean_url[:300],
+            "thumbnail": thumb[:300],
+        }
+    except Exception:
+        return {"ok": False, "error": "Spotify bilgisi otomatik alınamadı, şarkı adını elle yazabilirsiniz."}
 
 @app.get("/api/room_state")
 @app.get("/api/room_state/{room_id}")
@@ -1012,13 +1128,15 @@ async def websocket_endpoint(websocket: WebSocket):
                 new_status = payload.get("status_text")
                 new_color = payload.get("color")
                 new_avatar = payload.get("avatar_url")
+                new_spotify = payload.get("spotify_track") if "spotify_track" in payload else None
                 profile = upsert_profile_db(
                     handle,
                     username=username,
                     tag=tag,
                     avatar_url=new_avatar,
                     status_text=new_status,
-                    color=new_color
+                    color=new_color,
+                    spotify_track=new_spotify
                 )
                 manager.update_user_profile_in_memory(handle, profile)
                 await manager.broadcast_user_list()
@@ -1365,69 +1483,158 @@ async def websocket_endpoint(websocket: WebSocket):
                 event = payload.get("event", "")
                 if room_id:
                     now_ts = time.time()
+                    own_stream_id = f"{room_id}::{handle.lower()}"
+                    stream_id = own_stream_id if event == "load" else (payload.get("stream_id") or own_stream_id)
+
                     conn = sqlite3.connect(DB_PATH)
                     conn.row_factory = sqlite3.Row
                     cursor = conn.cursor()
-                    cursor.execute("SELECT * FROM watch_rooms WHERE room_id = ?", (room_id,))
+                    cursor.execute("SELECT * FROM watch_streams WHERE stream_id = ?", (stream_id,))
                     existing = cursor.fetchone()
 
-                    if event == "close":
-                        cursor.execute("DELETE FROM watch_rooms WHERE room_id = ?", (room_id,))
-                        conn.commit()
-                        conn.close()
-                        await manager.broadcast_to_room(room_id, {
-                            "type": "watch_sync",
-                            "room_id": room_id,
-                            "sender": handle,
-                            "event": "close",
-                            "watch": {"active": False}
-                        })
-                    else:
+                    if event == "load":
                         video_id = payload.get("video_id") or (existing["video_id"] if existing else "")
                         url = payload.get("url") or (existing["url"] if existing else "")
-                        title = payload.get("title") or (existing["title"] if existing else "Birlikte İzle")
+                        title = payload.get("title") or f"{username} Yayını"
                         cur_time = float(payload.get("current_time", 0.0) or 0.0)
-                        if event == "load":
-                            playing = 1
-                            cur_time = float(payload.get("current_time", 0.0) or 0.0)
-                        elif event == "play":
-                            playing = 1
-                        elif event == "pause":
-                            playing = 0
-                        else:
-                            playing = 1 if payload.get("playing", existing["playing"] if existing else 0) else 0
+                        playing = 1 if payload.get("playing", True) else 0
 
                         cursor.execute("""
-                            INSERT INTO watch_rooms (room_id, active, video_id, url, title, playing, playback_time, updated_at, controller)
-                            VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)
-                            ON CONFLICT(room_id) DO UPDATE SET
-                                active = 1,
+                            INSERT INTO watch_streams (stream_id, room_id, host_handle, video_id, url, title, playing, playback_time, updated_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(stream_id) DO UPDATE SET
+                                room_id = excluded.room_id,
+                                host_handle = excluded.host_handle,
                                 video_id = excluded.video_id,
                                 url = excluded.url,
                                 title = excluded.title,
                                 playing = excluded.playing,
                                 playback_time = excluded.playback_time,
-                                updated_at = excluded.updated_at,
-                                controller = excluded.controller
-                        """, (room_id, video_id, url, title, playing, cur_time, now_ts, handle))
+                                updated_at = excluded.updated_at
+                        """, (own_stream_id, room_id, handle, video_id, url, title, playing, cur_time, now_ts))
                         conn.commit()
+                        cursor.execute("SELECT * FROM watch_streams WHERE stream_id = ?", (own_stream_id,))
+                        saved_row = cursor.fetchone()
                         conn.close()
+
+                        all_watches = get_room_watches_db(room_id)
+                        stream_obj = format_watch_stream_row(saved_row) if saved_row else {
+                            "stream_id": own_stream_id,
+                            "room_id": room_id,
+                            "host_handle": handle,
+                            "host_name": username,
+                            "active": True,
+                            "video_id": video_id,
+                            "url": url,
+                            "title": title,
+                            "playing": bool(playing),
+                            "current_time": cur_time,
+                            "controller": handle,
+                        }
 
                         await manager.broadcast_to_room(room_id, {
                             "type": "watch_sync",
                             "room_id": room_id,
+                            "stream_id": own_stream_id,
                             "sender": handle,
-                            "event": event,
-                            "watch": {
-                                "active": True,
-                                "video_id": video_id,
-                                "url": url,
-                                "title": title,
-                                "playing": bool(playing),
-                                "current_time": cur_time,
-                                "controller": handle
-                            }
+                            "event": "load",
+                            "watch": stream_obj,
+                            "watches": all_watches,
                         })
+
+                        # Toplu canlı yayın bildirimi
+                        room_name = get_room_name_db(room_id)
+                        alert_payload = {
+                            "type": "broadcast_alert",
+                            "room_id": room_id,
+                            "room_name": room_name,
+                            "stream_id": own_stream_id,
+                            "host_handle": handle,
+                            "host_name": username,
+                            "video_id": video_id,
+                            "url": url,
+                            "message": f"{username} yayın açtı, gelmiyor musunuz?",
+                            "duration_ms": 8000,
+                        }
+                        if room_id.startswith("dm_"):
+                            parts = room_id.split("__")
+                            if len(parts) == 2:
+                                u1 = parts[0].replace("dm_", "")
+                                u2 = parts[1]
+                                await manager.send_to_user(u1, alert_payload, exclude_ws=websocket)
+                                await manager.send_to_user(u2, alert_payload, exclude_ws=websocket)
+                        else:
+                            await manager.broadcast_all(alert_payload)
+
+                    elif event in ("play", "pause", "seek", "close"):
+                        if not existing:
+                            conn.close()
+                            if event == "close":
+                                all_watches = get_room_watches_db(room_id)
+                                await manager.broadcast_to_room(room_id, {
+                                    "type": "watch_sync",
+                                    "room_id": room_id,
+                                    "stream_id": stream_id,
+                                    "sender": handle,
+                                    "event": "close",
+                                    "watch": {"active": False, "stream_id": stream_id},
+                                    "watches": all_watches,
+                                })
+                        elif (existing["host_handle"] or "").lower() != handle.lower():
+                            conn.close()
+                            await websocket.send_text(json.dumps({
+                                "type": "toast_error",
+                                "message": "Bu yayını sadece yayını açan kişi kontrol edebilir!"
+                            }))
+                        elif event == "close":
+                            cursor.execute("DELETE FROM watch_streams WHERE stream_id = ?", (stream_id,))
+                            conn.commit()
+                            conn.close()
+                            all_watches = get_room_watches_db(room_id)
+                            await manager.broadcast_to_room(room_id, {
+                                "type": "watch_sync",
+                                "room_id": room_id,
+                                "stream_id": stream_id,
+                                "sender": handle,
+                                "event": "close",
+                                "watch": {"active": False, "stream_id": stream_id},
+                                "watches": all_watches,
+                            })
+                        else:
+                            video_id = payload.get("video_id") or existing["video_id"]
+                            url = payload.get("url") or existing["url"]
+                            title = payload.get("title") or existing["title"]
+                            cur_time = float(payload.get("current_time", existing["playback_time"] or 0.0) or 0.0)
+                            if event == "play":
+                                playing = 1
+                            elif event == "pause":
+                                playing = 0
+                            else:
+                                playing = 1 if payload.get("playing", existing["playing"]) else 0
+
+                            cursor.execute("""
+                                UPDATE watch_streams
+                                SET video_id = ?, url = ?, title = ?, playing = ?, playback_time = ?, updated_at = ?
+                                WHERE stream_id = ?
+                            """, (video_id, url, title, playing, cur_time, now_ts, stream_id))
+                            conn.commit()
+                            cursor.execute("SELECT * FROM watch_streams WHERE stream_id = ?", (stream_id,))
+                            saved_row = cursor.fetchone()
+                            conn.close()
+
+                            all_watches = get_room_watches_db(room_id)
+                            stream_obj = format_watch_stream_row(saved_row) if saved_row else {}
+                            await manager.broadcast_to_room(room_id, {
+                                "type": "watch_sync",
+                                "room_id": room_id,
+                                "stream_id": stream_id,
+                                "sender": handle,
+                                "event": event,
+                                "watch": stream_obj,
+                                "watches": all_watches,
+                            })
+                    else:
+                        conn.close()
 
             elif action == "typing":
                 room_id = payload.get("room_id")

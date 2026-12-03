@@ -74,6 +74,12 @@
         <!-- Dynamic Room Icons -->
       </div>
       <div class="rail-spacer"></div>
+      <button type="button" class="rail-action-btn" id="rail-radio-btn" title="Canlı Radyo">
+        <i class="fa-solid fa-radio"></i>
+      </button>
+      <button type="button" class="rail-action-btn spotify-rail-btn" id="rail-spotify-btn" title="Spotify Durumu">
+        <i class="fa-brands fa-spotify"></i>
+      </button>
       <button type="button" class="rail-action-btn" id="rail-theme-btn" title="Tema Seç">
         <i class="fa-solid fa-palette"></i>
       </button>
@@ -91,6 +97,7 @@
               <span class="my-tag-pill" id="my-tag-display" title="ID'yi Kopyala">#4401 <i class="fa-regular fa-copy"></i></span>
             </div>
             <span class="my-status"><span class="status-indicator online" id="my-status-dot"></span> <span id="my-status-text">Müsait</span> <i class="fa-solid fa-pen profile-edit-hint"></i></span>
+            <span class="my-spotify-badge" id="my-spotify-badge" style="display: none;"></span>
           </div>
         </div>
         <div class="sidebar-actions">
@@ -200,6 +207,34 @@
         </button>
       </div>
 
+      <!-- Persistent Radio Mini Player Bar -->
+      <div class="radio-mini-bar" id="radio-mini-bar" style="display: none;">
+        <div class="radio-mini-left">
+          <div class="radio-eq" id="radio-eq">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="radio-mini-meta">
+            <span class="radio-mini-label">CANLI RADYO</span>
+            <strong id="radio-mini-station">İstasyon</strong>
+          </div>
+        </div>
+        <div class="radio-mini-controls">
+          <button type="button" class="radio-ctrl-btn" id="radio-mini-toggle" title="Oynat / Duraklat">
+            <i class="fa-solid fa-pause"></i>
+          </button>
+          <div class="radio-vol-wrap" title="Ses Seviyesi">
+            <i class="fa-solid fa-volume-high"></i>
+            <input type="range" id="radio-volume-slider" min="0" max="1" step="0.05" value="0.7">
+          </div>
+          <button type="button" class="radio-ctrl-btn" id="radio-mini-open" title="Radyo İstasyonları">
+            <i class="fa-solid fa-list"></i>
+          </button>
+          <button type="button" class="radio-ctrl-btn danger" id="radio-mini-stop" title="Radyoyu Kapat">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
       <!-- Watch Together Panel (YouTube / Video Odası) -->
       <div class="watch-together-panel" id="watch-together-panel" style="display: none;">
         <div class="watch-top-bar">
@@ -215,26 +250,33 @@
             <button class="watch-mini-btn" id="watch-minimize-btn" title="Paneli Gizle">
               <i class="fa-solid fa-chevron-up"></i>
             </button>
-            <button class="watch-mini-btn danger" id="watch-close-all-btn" title="Herkes İçin Kapat">
+            <button class="watch-mini-btn danger" id="watch-close-all-btn" title="Yayınımı Kapat">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
         </div>
-        <div class="watch-url-bar">
+        <div class="watch-streams-bar" id="watch-streams-bar">
+          <div class="watch-streams-list" id="watch-streams-list"></div>
+          <button type="button" class="watch-new-stream-btn" id="watch-new-stream-btn" title="Kendi Yayınını Başlat">
+            <i class="fa-solid fa-plus"></i> Yayın Aç
+          </button>
+        </div>
+        <div class="watch-url-bar" id="watch-url-bar">
           <input type="text" id="watch-url-input" placeholder="YouTube veya video linki yapıştır (youtube.com/watch?v=...)">
           <button class="watch-load-btn" id="watch-load-btn">
-            <i class="fa-solid fa-play"></i> Aç
+            <i class="fa-solid fa-play"></i> Yayınla
           </button>
         </div>
         <div class="watch-player-wrap" id="watch-player-wrap">
           <div id="watch-yt-placeholder" class="watch-empty-state">
             <i class="fa-brands fa-youtube"></i>
-            <p>Yukarıya YouTube linki yapıştırıp Aç'a bas; odadaki herkes aynı saniyede izlesin!</p>
+            <p>Yukarıya YouTube linki yapıştırıp Yayınla'ya bas; herkes izleyebilsin ve yayını sadece sen yönet!</p>
           </div>
           <div id="yt-player-container"></div>
-          <video id="watch-direct-video" controls playsinline style="display:none; width:100%; height:100%; background:#000;"></video>
+          <video id="watch-direct-video" playsinline style="display:none; width:100%; height:100%; background:#000;"></video>
+          <div id="watch-viewer-shield" class="watch-viewer-shield" style="display: none;" title="Yayın kontrolü sadece yayını açan kişiye aittir"></div>
         </div>
-        <div class="watch-controls-row">
+        <div class="watch-controls-row" id="watch-host-controls">
           <button class="watch-ctrl-btn" id="watch-back10-btn" title="10 saniye geri">
             <i class="fa-solid fa-rotate-left"></i> 10sn
           </button>
@@ -247,6 +289,20 @@
           <button class="watch-ctrl-btn" id="watch-sync-now-btn" title="Saniyeyi Herkesle Eşitle">
             <i class="fa-solid fa-arrows-rotate"></i> Eşitle
           </button>
+        </div>
+        <div class="watch-viewer-bar" id="watch-viewer-bar" style="display: none;">
+          <span class="watch-viewer-label" id="watch-viewer-label">👁️ İzleyici Modu • Kontrol sadece yayıncıda</span>
+          <div class="watch-viewer-actions">
+            <button type="button" class="watch-ctrl-btn" id="watch-viewer-mute-btn" title="Sesi Aç / Kapat">
+              <i class="fa-solid fa-volume-high"></i> Ses
+            </button>
+            <button type="button" class="watch-ctrl-btn" id="watch-viewer-resync-btn" title="Yayıncının Anlık Saniyesine Eşitle">
+              <i class="fa-solid fa-arrows-rotate"></i> Yayına Eşitle
+            </button>
+            <button type="button" class="watch-ctrl-btn primary" id="watch-viewer-own-btn" title="Kendi Yayınını Başlat">
+              <i class="fa-solid fa-plus"></i> Yayın Aç
+            </button>
+          </div>
         </div>
       </div>
 
@@ -353,6 +409,13 @@
             <small>Senkronize YouTube izle</small>
           </div>
         </button>
+        <button class="tools-menu-item" id="open-radio-menu-btn">
+          <span class="tools-icon radio"><i class="fa-solid fa-radio"></i></span>
+          <div>
+            <strong>Canlı Radyo</strong>
+            <small>Müzik ve radyo istasyonları</small>
+          </div>
+        </button>
         <button class="tools-menu-item" id="share-location-btn">
           <span class="tools-icon location"><i class="fa-solid fa-location-dot"></i></span>
           <div>
@@ -441,9 +504,55 @@
           </div>
         </div>
 
+        <div class="spotify-profile-box" id="spotify-profile-section">
+          <div class="spotify-box-header">
+            <span><i class="fa-brands fa-spotify"></i> Spotify — Şu An Dinliyorum</span>
+            <button type="button" class="spotify-clear-btn" id="clear-spotify-btn" title="Spotify Durumunu Temizle">
+              <i class="fa-solid fa-xmark"></i> Temizle
+            </button>
+          </div>
+          <div class="spotify-link-row">
+            <input type="text" id="profile-spotify-url" class="feature-input" placeholder="Spotify şarkı linki yapıştır (open.spotify.com/track/...)">
+            <button type="button" class="spotify-resolve-btn" id="resolve-spotify-btn">Getir</button>
+          </div>
+          <div class="spotify-manual-row">
+            <input type="text" id="profile-spotify-title" class="feature-input" placeholder="Şarkı adı (ör: Dudu)" maxlength="100">
+            <input type="text" id="profile-spotify-artist" class="feature-input" placeholder="Sanatçı (ör: Tarkan)" maxlength="80">
+          </div>
+          <div class="spotify-preview-chip" id="profile-spotify-preview" style="display: none;"></div>
+        </div>
+
         <button type="button" class="btn-primary w-100" id="save-profile-btn">
           <i class="fa-solid fa-check"></i> Profili Kaydet
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Radio Modal -->
+  <div id="radio-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card radio-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-radio"></i> Canlı Radyo İstasyonları</h3>
+        <button class="icon-btn close-btn-sm" id="close-radio-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="radio-cat-tabs" id="radio-category-tabs">
+        <button type="button" class="radio-cat-btn active" data-radio-cat="all">Tümü</button>
+        <button type="button" class="radio-cat-btn" data-radio-cat="pop">Türkçe Pop</button>
+        <button type="button" class="radio-cat-btn" data-radio-cat="slow">Slow & Damar</button>
+        <button type="button" class="radio-cat-btn" data-radio-cat="chill">Lo-Fi & Chill</button>
+        <button type="button" class="radio-cat-btn" data-radio-cat="rock">Elektronik & Rock</button>
+      </div>
+      <div class="radio-stations-list" id="radio-stations-list"></div>
+      <div class="radio-custom-box">
+        <label>Kendi Radyo Akış Linkini Ekle (MP3 / AAC / HTTPS)</label>
+        <div class="radio-custom-row">
+          <input type="text" id="radio-custom-name" class="feature-input" placeholder="İstasyon adı" maxlength="40">
+          <input type="text" id="radio-custom-url" class="feature-input" placeholder="https://.../stream">
+          <button type="button" class="btn-primary radio-custom-play-btn" id="radio-custom-play-btn">
+            <i class="fa-solid fa-play"></i>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -699,8 +808,10 @@
 
   <!-- Audio Elements & Toast Container -->
   <audio id="remote-audio" autoplay playsinline></audio>
+  <audio id="radio-audio" preload="none"></audio>
   <audio id="audio-notif" preload="auto"></audio>
   <audio id="audio-ringtone" loop preload="auto"></audio>
+  <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
   <script src="/static/app.js"></script>
