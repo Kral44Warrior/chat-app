@@ -674,19 +674,25 @@ manager = ConnectionManager()
 app = FastAPI(title="Chat App")
 
 # Static files & Routes
+NO_CACHE_HEADERS = {
+    "Cache-Control": "no-cache, no-store, must-revalidate",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
+
 @app.get("/")
 def get_index():
-    return FileResponse(find_file("index.html"))
+    return FileResponse(find_file("index.html"), headers=NO_CACHE_HEADERS)
 
 @app.get("/static/style.css")
 @app.get("/style.css")
 def get_css():
-    return FileResponse(find_file("style.css"))
+    return FileResponse(find_file("style.css"), headers=NO_CACHE_HEADERS)
 
 @app.get("/static/app.js")
 @app.get("/app.js")
 def get_js():
-    return FileResponse(find_file("app.js"))
+    return FileResponse(find_file("app.js"), headers=NO_CACHE_HEADERS)
 
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 

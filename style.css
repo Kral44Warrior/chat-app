@@ -5009,10 +5009,10 @@ body.light-theme .nav-footer-actions .icon-btn {
   font-weight: 600;
   cursor: pointer;
   flex-shrink: 0;
-  width: 54px;
+  width: 66px;
 }
 .story-item span {
-  max-width: 54px;
+  max-width: 66px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5306,7 +5306,10 @@ body.light-theme .rpanel-about-card {
   .right-info-panel {
     display: none !important;
   }
-  #toggle-right-panel-btn {
+  #toggle-right-panel-btn,
+  #search-chat-btn,
+  #scroll-bottom-btn,
+  #watch-together-btn {
     display: none !important;
   }
   .mobile-sidebar-top {
@@ -5349,14 +5352,34 @@ body.light-theme .rpanel-about-card {
   .sidebar,
   .chat-area {
     width: 100% !important;
+    flex: 0 0 calc(100vh - 60px) !important;
+    flex: 0 0 calc(100dvh - 60px) !important;
     height: calc(100vh - 60px) !important;
     height: calc(100dvh - 60px) !important;
+    max-height: calc(100vh - 60px) !important;
+    max-height: calc(100dvh - 60px) !important;
     min-width: 0 !important;
+    overflow: hidden;
   }
   .chat-input-bar {
+    flex-shrink: 0 !important;
     margin: 4px 8px 6px !important;
     min-height: 50px !important;
     padding: 4px 8px !important;
+    gap: 4px !important;
+  }
+  .chat-input-bar .icon-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+  .chat-input-bar #gif-btn {
+    display: none !important;
+  }
+  .chat-input-bar .input-wrapper {
+    flex: 1;
+    min-width: 0;
   }
 
   .mobile-bottom-nav {
