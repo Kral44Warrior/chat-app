@@ -583,6 +583,10 @@ let gifBtn, gifPicker, closeGifPickerBtn, gifSearchInput, gifCatChips, gifGrid, 
 let createRoomModal, closeCreateRoomBtn, newRoomIconPicker, newRoomName, newRoomDesc, newRoomPassword, createRoomSubmitBtn;
 let roomPasswordModal, closeRoomPwBtn, roomPwTitle, roomPwInput, roomPwSubmitBtn;
 let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardStatusDot, pcardOnlineLabel, pcardName, pcardTag, pcardStatusText, pcardSpotifyBox, pcardDmBtn, pcardVoiceBtn, pcardVideoBtn, pcardEditSelfBtn;
+let navChatsBtn, navRoomsBtn, navPeopleBtn, navUnreadPill, navOnlinePill, sidebarAddRoomBtn;
+let storiesList, storiesAddStatusBtn, roomsSectionTitle, usersSectionTitle;
+let toggleRightPanelBtn, closeRightPanelBtn, rightInfoPanel, rpanelAvatar, rpanelTitle, rpanelSubtitle, rpanelAction1, rpanelAction2, rpanelAction3, rpanelMediaGrid, rpanelPinnedBox, rpanelAboutText, rpanelSpotifySlot;
+let mobileBottomNav, mobNavHome, mobNavRooms, mobNavRadio, mobNavSearch, mobNavProfile;
 let chatSearch, navTabs, tabContents, roomsList, railRoomsList, usersList, onlineCount;
 let themeModal, openThemeBtn, railThemeBtn, closeThemeModalBtn;
 let activeChatAvatar, activeChatTitle, activeChatStatus, mobileBackBtn, scrollBottomBtn;
@@ -696,6 +700,35 @@ function cacheDomElements() {
   pcardVoiceBtn = document.getElementById('pcard-voice-btn');
   pcardVideoBtn = document.getElementById('pcard-video-btn');
   pcardEditSelfBtn = document.getElementById('pcard-edit-self-btn');
+  navChatsBtn = document.getElementById('nav-chats-btn');
+  navRoomsBtn = document.getElementById('nav-rooms-btn');
+  navPeopleBtn = document.getElementById('nav-people-btn');
+  navUnreadPill = document.getElementById('nav-unread-pill');
+  navOnlinePill = document.getElementById('nav-online-pill');
+  sidebarAddRoomBtn = document.getElementById('sidebar-add-room-btn');
+  storiesList = document.getElementById('stories-list');
+  storiesAddStatusBtn = document.getElementById('stories-add-status-btn');
+  roomsSectionTitle = document.getElementById('rooms-section-title');
+  usersSectionTitle = document.getElementById('users-section-title');
+  toggleRightPanelBtn = document.getElementById('toggle-right-panel-btn');
+  closeRightPanelBtn = document.getElementById('close-right-panel-btn');
+  rightInfoPanel = document.getElementById('right-info-panel');
+  rpanelAvatar = document.getElementById('rpanel-avatar');
+  rpanelTitle = document.getElementById('rpanel-title');
+  rpanelSubtitle = document.getElementById('rpanel-subtitle');
+  rpanelAction1 = document.getElementById('rpanel-action-1');
+  rpanelAction2 = document.getElementById('rpanel-action-2');
+  rpanelAction3 = document.getElementById('rpanel-action-3');
+  rpanelMediaGrid = document.getElementById('rpanel-media-grid');
+  rpanelPinnedBox = document.getElementById('rpanel-pinned-box');
+  rpanelAboutText = document.getElementById('rpanel-about-text');
+  rpanelSpotifySlot = document.getElementById('rpanel-spotify-slot');
+  mobileBottomNav = document.getElementById('mobile-bottom-nav');
+  mobNavHome = document.getElementById('mob-nav-home');
+  mobNavRooms = document.getElementById('mob-nav-rooms');
+  mobNavRadio = document.getElementById('mob-nav-radio');
+  mobNavSearch = document.getElementById('mob-nav-search');
+  mobNavProfile = document.getElementById('mob-nav-profile');
   themeToggle = document.getElementById('theme-toggle');
   logoutBtn = document.getElementById('logout-btn');
   chatSearch = document.getElementById('chat-search');
@@ -1275,13 +1308,14 @@ function renderRoomsList() {
     item.dataset.roomId = r.id;
 
     const unread = unreadCounts[r.id] || 0;
+    const voiceCnt = Array.isArray(voiceRoomsMap[r.id]) ? voiceRoomsMap[r.id].length : 0;
 
     item.innerHTML = `
-      <div class="avatar" style="background: #3b82f6;">${r.icon || '💬'}</div>
+      <div class="avatar" style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">${r.icon || '💬'}</div>
       <div class="chat-item-info">
         <div class="top-row">
-          <span class="name">${escapeHtml(r.name)}</span>
-          <span class="time"></span>
+          <span class="name">${escapeHtml(r.name)} ${r.has_password ? '<i class="fa-solid fa-lock" style="font-size:10px;opacity:0.75;"></i>' : ''}</span>
+          <span class="time">${voiceCnt > 0 ? `<span class="voice-room-pill"><i class="fa-solid fa-volume-high"></i> ${voiceCnt}</span>` : ''}</span>
         </div>
         <div class="bottom-row">
           <span class="preview">${escapeHtml(r.description || '')}</span>
@@ -1295,6 +1329,149 @@ function renderRoomsList() {
   });
 }
 
+function renderStoriesBar() {
+  if (navOnlinePill) navOnlinePill.textContent = onlineUsers.length;
+  if (!storiesList) return;
+  storiesList.innerHTML = '';
+  onlineUsers.forEach(u => {
+    const prof = getProfileFor(u.handle) || {};
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'story-item';
+    btn.title = `${u.username} — ${prof.status_text || 'Çevrimiçi'}`;
+    btn.innerHTML = `
+      <div class="story-ring"><div class="avatar story-avatar"></div><span class="story-online-dot"></span></div>
+      <span>${escapeHtml(u.username)}</span>
+    `;
+    const av = btn.querySelector('.story-avatar');
+    setAvatarElement(av, u.username, prof.color || u.color, prof.avatar_url || u.avatar_url);
+    btn.addEventListener('click', () => {
+      switchChat(getDmRoomId(currentUser.handle, u.handle), u.username, true, u.handle);
+    });
+    storiesList.appendChild(btn);
+  });
+}
+
+function setSidebarFilter(mode = 'all') {
+  if (navChatsBtn) navChatsBtn.classList.toggle('active', mode === 'all');
+  if (navRoomsBtn) navRoomsBtn.classList.toggle('active', mode === 'rooms');
+  if (navPeopleBtn) navPeopleBtn.classList.toggle('active', mode === 'people');
+  if (mobNavHome) mobNavHome.classList.toggle('active', mode === 'all');
+  if (mobNavRooms) mobNavRooms.classList.toggle('active', mode === 'rooms');
+
+  const showRooms = mode === 'all' || mode === 'rooms';
+  const showUsers = mode === 'all' || mode === 'people';
+  if (roomsList) roomsList.style.display = showRooms ? 'flex' : 'none';
+  if (roomsSectionTitle) roomsSectionTitle.style.display = showRooms ? 'flex' : 'none';
+  if (usersList) usersList.style.display = showUsers ? 'flex' : 'none';
+  if (usersSectionTitle) usersSectionTitle.style.display = showUsers ? 'flex' : 'none';
+}
+
+function updateRightInfoPanel() {
+  if (!rightInfoPanel) return;
+
+  if (activeChat.isDirect && activeChat.recipient) {
+    const prof = getProfileFor(activeChat.recipient) || {};
+    const isOnline = onlineUsers.some(u =>
+      u.handle.toLowerCase() === activeChat.recipient.toLowerCase() ||
+      u.username.toLowerCase() === activeChat.recipient.toLowerCase()
+    );
+    if (rpanelAvatar) setAvatarElement(rpanelAvatar, activeChat.name, prof.color, prof.avatar_url);
+    if (rpanelTitle) rpanelTitle.textContent = activeChat.name;
+    if (rpanelSubtitle) rpanelSubtitle.textContent = isOnline ? '🟢 Çevrimiçi' : '⚫ Çevrimdışı';
+    if (rpanelAboutText) rpanelAboutText.textContent = prof.status_text || 'Merhaba, buradayım!';
+
+    const sp = prof.spotify_track && prof.spotify_track.title ? prof.spotify_track : null;
+    if (rpanelSpotifySlot) {
+      if (sp) {
+        rpanelSpotifySlot.style.display = 'flex';
+        rpanelSpotifySlot.className = 'rpanel-spotify-chip';
+        rpanelSpotifySlot.innerHTML = `<i class="fa-brands fa-spotify"></i> <span>${escapeHtml(formatSpotifyLabel(sp))}</span>`;
+      } else {
+        rpanelSpotifySlot.style.display = 'none';
+      }
+    }
+
+    if (rpanelAction1) {
+      rpanelAction1.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-phone"></i></span><small>Ara</small>`;
+      rpanelAction1.onclick = () => startCallTo(activeChat.recipient, false);
+    }
+    if (rpanelAction2) {
+      rpanelAction2.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-video"></i></span><small>Görüntülü</small>`;
+      rpanelAction2.onclick = () => startCallTo(activeChat.recipient, true);
+    }
+    if (rpanelAction3) {
+      rpanelAction3.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-user"></i></span><small>Profil</small>`;
+      rpanelAction3.onclick = () => openUserProfileCard(activeChat.recipient);
+    }
+  } else {
+    const roomObj = rooms.find(r => r.id === activeChat.id);
+    if (rpanelAvatar) {
+      rpanelAvatar.textContent = (roomObj && roomObj.icon) || '💬';
+      rpanelAvatar.style.background = 'linear-gradient(135deg, #6366f1, #8b5cf6)';
+    }
+    if (rpanelTitle) rpanelTitle.textContent = activeChat.name;
+    const voiceCnt = Array.isArray(voiceRoomsMap[activeChat.id]) ? voiceRoomsMap[activeChat.id].length : 0;
+    if (rpanelSubtitle) rpanelSubtitle.textContent = voiceCnt > 0 ? `🔊 ${voiceCnt} kişi sesli odada` : `${onlineUsers.length + 1} çevrimiçi üye`;
+    if (rpanelAboutText) rpanelAboutText.textContent = (roomObj && roomObj.description) || 'Herkes için genel sohbet odası';
+    if (rpanelSpotifySlot) rpanelSpotifySlot.style.display = 'none';
+
+    if (rpanelAction1) {
+      rpanelAction1.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-volume-high"></i></span><small>Sesli</small>`;
+      rpanelAction1.onclick = () => joinVoiceChannel(activeChat.id);
+    }
+    if (rpanelAction2) {
+      rpanelAction2.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-tv"></i></span><small>İzle</small>`;
+      rpanelAction2.onclick = () => { if (watchTogetherBtn) watchTogetherBtn.click(); };
+    }
+    if (rpanelAction3) {
+      rpanelAction3.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-magnifying-glass"></i></span><small>Ara</small>`;
+      rpanelAction3.onclick = () => { if (searchChatBtn) searchChatBtn.click(); };
+    }
+  }
+
+  // Paylaşılan Medyalar (3x2 grid)
+  if (rpanelMediaGrid) {
+    const mediaItems = Object.values(messagesStore)
+      .filter(m => !m.deleted && (m.msg_type === 'image' || m.msg_type === 'gif') && m.file_url)
+      .slice(-6)
+      .reverse();
+    const totalMedia = Object.values(messagesStore).filter(m => !m.deleted && (m.msg_type === 'image' || m.msg_type === 'gif') && m.file_url).length;
+    if (mediaItems.length === 0) {
+      rpanelMediaGrid.innerHTML = '<div class="rpanel-empty-text">Henüz medya paylaşılmadı</div>';
+    } else {
+      rpanelMediaGrid.innerHTML = '';
+      mediaItems.forEach((m, idx) => {
+        const cell = document.createElement('div');
+        cell.className = 'rpanel-media-thumb';
+        cell.innerHTML = `<img src="${escapeHtml(m.file_url)}" loading="lazy" alt="Medya">`;
+        if (idx === 5 && totalMedia > 6) {
+          cell.innerHTML += `<span class="rpanel-media-more">+${totalMedia - 6}</span>`;
+        }
+        cell.addEventListener('click', () => openImageModal(m.file_url));
+        rpanelMediaGrid.appendChild(cell);
+      });
+    }
+  }
+
+  // Sabitlenen Mesajlar
+  if (rpanelPinnedBox) {
+    if (currentPinnedMsg && currentPinnedMsg.msg_id) {
+      const sName = (currentPinnedMsg.sender || '').split('#')[0];
+      rpanelPinnedBox.innerHTML = `
+        <div class="rpanel-pin-card">
+          <strong>📌 ${escapeHtml(sName)}</strong>
+          <p>${escapeHtml(currentPinnedMsg.preview_text || '')}</p>
+        </div>
+      `;
+      rpanelPinnedBox.onclick = () => scrollToMessage(currentPinnedMsg.msg_id);
+    } else {
+      rpanelPinnedBox.innerHTML = '<div class="rpanel-empty-text">Sabitlenmiş mesaj yok</div>';
+      rpanelPinnedBox.onclick = null;
+    }
+  }
+}
+
 function renderUsersList() {
   if (!usersList) return;
   usersList.innerHTML = '';
@@ -1305,6 +1482,7 @@ function renderUsersList() {
         Farklı sekmeden veya telefondan ID ile test edebilirsiniz!
       </div>
     `;
+    renderStoriesBar();
     return;
   }
 
@@ -1378,6 +1556,7 @@ function renderUsersList() {
 
     usersList.appendChild(item);
   });
+  renderStoriesBar();
 }
 
 function updateActiveChatStatus() {
@@ -1399,6 +1578,7 @@ function updateActiveChatStatus() {
         : `<span class="status-indicator"></span> Çevrimdışı${statusText}`) + spHtml;
     }
   }
+  updateRightInfoPanel();
 }
 
 function getDmRoomId(user1Handle, user2Handle) {
@@ -1470,7 +1650,9 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
   }
 
   closeInChatSearchBarFunc();
+  updateRightInfoPanel();
   await Promise.all([loadMessages(roomId), loadRoomState(roomId)]);
+  updateRightInfoPanel();
 
   if (appLayout) {
     appLayout.classList.add('chat-open');
@@ -1510,6 +1692,16 @@ function updateBadge(roomId) {
       badge.remove();
     }
   });
+
+  if (navUnreadPill) {
+    const totalUnread = Object.values(unreadCounts).reduce((sum, n) => sum + (n || 0), 0);
+    if (totalUnread > 0) {
+      navUnreadPill.style.display = 'inline-flex';
+      navUnreadPill.textContent = totalUnread;
+    } else {
+      navUnreadPill.style.display = 'none';
+    }
+  }
 }
 
 // ==================== ROOM STATE (PIN & WATCH TOGETHER) ====================
@@ -1539,15 +1731,17 @@ async function loadRoomState(roomId) {
 
 function renderPinnedBanner(pinned) {
   currentPinnedMsg = pinned;
-  if (!pinnedBanner) return;
-  if (!pinned || !pinned.msg_id) {
-    pinnedBanner.style.display = 'none';
-    return;
+  if (pinnedBanner) {
+    if (!pinned || !pinned.msg_id) {
+      pinnedBanner.style.display = 'none';
+    } else {
+      const senderName = (pinned.sender || '').split('#')[0];
+      if (pinnedSenderLabel) pinnedSenderLabel.textContent = `📌 Sabitlenen Mesaj (${senderName})`;
+      if (pinnedPreviewText) pinnedPreviewText.textContent = pinned.preview_text || '';
+      pinnedBanner.style.display = 'flex';
+    }
   }
-  const senderName = (pinned.sender || '').split('#')[0];
-  if (pinnedSenderLabel) pinnedSenderLabel.textContent = `📌 Sabitlenen Mesaj (${senderName})`;
-  if (pinnedPreviewText) pinnedPreviewText.textContent = pinned.preview_text || '';
-  pinnedBanner.style.display = 'flex';
+  updateRightInfoPanel();
 }
 
 function pinMessage(msgId) {
@@ -1585,9 +1779,10 @@ async function loadMessages(roomId) {
         </div>
       `;
     } else {
-      data.forEach(m => appendMessage(m));
+      data.forEach(m => appendMessage(m, true));
       scrollToBottom();
       markActiveRoomAsRead();
+      updateRightInfoPanel();
     }
   } catch (e) {
     messagesContainer.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">Henüz mesaj yok.</div>';
@@ -2079,7 +2274,7 @@ function bindMessageActions(row, m, displaySender) {
   }
 }
 
-function appendMessage(m) {
+function appendMessage(m, skipPanelRefresh = false) {
   if (!messagesContainer) return;
   const welcome = messagesContainer.querySelector('.welcome-box');
   if (welcome) welcome.remove();
@@ -2131,6 +2326,9 @@ function appendMessage(m) {
   bindInteractiveMessageBody(row, m);
   bindMessageActions(row, m, displaySender);
   renderReactions(row.querySelector('.reactions-container'), (!m.deleted && m.reactions) || {}, m.id);
+  if (!skipPanelRefresh && (m.msg_type === 'image' || m.msg_type === 'gif')) {
+    updateRightInfoPanel();
+  }
 
   // Mobile tap-to-toggle action toolbar on bubble
   const bubbleEl = row.querySelector('.message-bubble');
@@ -5742,6 +5940,65 @@ function setupEventListeners() {
       if (userProfileCardModal) userProfileCardModal.style.display = 'none';
       openProfileModal();
     });
+  }
+
+  // 4-Column Navigation, Right Panel & Mobile 5-Tab Bottom Bar
+  if (navChatsBtn) navChatsBtn.addEventListener('click', () => setSidebarFilter('all'));
+  if (navRoomsBtn) navRoomsBtn.addEventListener('click', () => setSidebarFilter('rooms'));
+  if (navPeopleBtn) navPeopleBtn.addEventListener('click', () => setSidebarFilter('people'));
+  if (sidebarAddRoomBtn && railAddRoomBtn) {
+    sidebarAddRoomBtn.addEventListener('click', () => railAddRoomBtn.click());
+  }
+  if (storiesAddStatusBtn) {
+    storiesAddStatusBtn.addEventListener('click', openProfileModal);
+  }
+  if (toggleRightPanelBtn && appLayout) {
+    toggleRightPanelBtn.addEventListener('click', () => {
+      appLayout.classList.toggle('right-panel-collapsed');
+    });
+  }
+  if (closeRightPanelBtn && appLayout) {
+    closeRightPanelBtn.addEventListener('click', () => {
+      appLayout.classList.add('right-panel-collapsed');
+    });
+  }
+
+  if (mobNavHome) {
+    mobNavHome.addEventListener('click', () => {
+      if (appLayout) {
+        appLayout.classList.remove('chat-open');
+        appLayout.classList.remove('mobile-chat-open');
+      }
+      setSidebarFilter('all');
+    });
+  }
+  if (mobNavRooms) {
+    mobNavRooms.addEventListener('click', () => {
+      if (appLayout) {
+        appLayout.classList.remove('chat-open');
+        appLayout.classList.remove('mobile-chat-open');
+      }
+      setSidebarFilter('rooms');
+    });
+  }
+  if (mobNavRadio) {
+    mobNavRadio.addEventListener('click', () => {
+      if (railRadioBtn) railRadioBtn.click();
+    });
+  }
+  if (mobNavSearch) {
+    mobNavSearch.addEventListener('click', () => {
+      const isChatOpen = appLayout && (appLayout.classList.contains('chat-open') || appLayout.classList.contains('mobile-chat-open'));
+      if (isChatOpen && inChatSearchBar) {
+        inChatSearchBar.style.display = 'flex';
+        if (inChatSearchInput) inChatSearchInput.focus();
+      } else if (chatSearch) {
+        chatSearch.focus();
+      }
+    });
+  }
+  if (mobNavProfile) {
+    mobNavProfile.addEventListener('click', openProfileModal);
   }
 
   if (voiceCallBtn) {

@@ -64,34 +64,54 @@
   <!-- Main Chat Container -->
   <div class="app-layout" id="app-layout" style="display: none;">
 
-    <!-- Far-Left Discord-Style Room Icon Rail -->
-    <nav class="room-rail" id="room-rail" aria-label="Odalar">
-      <div class="rail-brand" title="Anlık Sohbet">
-        <i class="fa-solid fa-comments"></i>
+    <!-- Column 1: Far-Left Modern Navigation Rail -->
+    <nav class="room-rail desktop-nav-sidebar" id="room-rail" aria-label="Ana Menü">
+      <div class="nav-brand-row">
+        <div class="rail-brand" title="Chat">
+          <i class="fa-solid fa-comments"></i>
+        </div>
+        <span class="nav-brand-title">Chat</span>
       </div>
-      <div class="rail-divider"></div>
-      <div class="rail-rooms-list" id="rail-rooms-list">
-        <!-- Dynamic Room Icons -->
-      </div>
-      <button type="button" class="rail-action-btn rail-add-btn" id="rail-add-room-btn" title="Özel Oda Oluştur">
-        <i class="fa-solid fa-plus"></i>
-      </button>
-      <div class="rail-spacer"></div>
-      <button type="button" class="rail-action-btn" id="rail-radio-btn" title="Canlı Radyo">
-        <i class="fa-solid fa-radio"></i>
-      </button>
-      <button type="button" class="rail-action-btn spotify-rail-btn" id="rail-spotify-btn" title="Spotify Durumu">
-        <i class="fa-brands fa-spotify"></i>
-      </button>
-      <button type="button" class="rail-action-btn" id="rail-theme-btn" title="Tema Seç">
-        <i class="fa-solid fa-palette"></i>
-      </button>
-    </nav>
 
-    <!-- Sidebar (Profile & Friends List) -->
-    <aside class="sidebar" id="sidebar">
-      <!-- Sidebar Header -->
-      <div class="sidebar-header">
+      <div class="nav-menu-list">
+        <button type="button" class="nav-menu-btn active" id="nav-chats-btn">
+          <i class="fa-solid fa-message"></i>
+          <span>Sohbetler</span>
+          <span class="nav-pill-badge" id="nav-unread-pill" style="display: none;">0</span>
+        </button>
+        <button type="button" class="nav-menu-btn" id="nav-rooms-btn">
+          <i class="fa-solid fa-user-group"></i>
+          <span>Gruplar</span>
+        </button>
+        <button type="button" class="nav-menu-btn" id="nav-people-btn">
+          <i class="fa-solid fa-users"></i>
+          <span>Kişiler</span>
+          <span class="nav-pill-badge subtle" id="nav-online-pill">0</span>
+        </button>
+        <button type="button" class="rail-action-btn nav-menu-btn" id="rail-radio-btn" title="Canlı Radyo">
+          <i class="fa-solid fa-radio"></i>
+          <span>Radyo</span>
+        </button>
+        <button type="button" class="rail-action-btn spotify-rail-btn nav-menu-btn" id="rail-spotify-btn" title="Spotify Durumu">
+          <i class="fa-brands fa-spotify"></i>
+          <span>Spotify</span>
+        </button>
+        <button type="button" class="rail-action-btn rail-add-btn nav-menu-btn" id="rail-add-room-btn" title="Özel Oda Oluştur">
+          <i class="fa-solid fa-plus"></i>
+          <span>Oda Kur</span>
+        </button>
+        <button type="button" class="rail-action-btn nav-menu-btn" id="rail-theme-btn" title="Tema & Ayarlar">
+          <i class="fa-solid fa-gear"></i>
+          <span>Ayarlar</span>
+        </button>
+      </div>
+
+      <!-- Hidden compatibility container for room icons -->
+      <div class="rail-rooms-list" id="rail-rooms-list" style="display: none;"></div>
+      <div class="rail-spacer"></div>
+
+      <!-- Bottom Pinned User Profile Bar -->
+      <div class="nav-profile-footer">
         <div class="my-profile" id="open-profile-btn" title="Profil Fotoğrafı ve Durumu Düzenle">
           <div class="avatar my-avatar" id="my-avatar">U</div>
           <div class="my-info">
@@ -103,7 +123,7 @@
             <span class="my-spotify-badge" id="my-spotify-badge" style="display: none;"></span>
           </div>
         </div>
-        <div class="sidebar-actions">
+        <div class="sidebar-actions nav-footer-actions">
           <button class="icon-btn" id="edit-profile-btn" title="Profil & Durum Düzenle">
             <i class="fa-solid fa-user-pen"></i>
           </button>
@@ -115,18 +135,51 @@
           </button>
         </div>
       </div>
+    </nav>
+
+    <!-- Column 2: Chat List, Stories & Voice Channel -->
+    <aside class="sidebar" id="sidebar">
+      <div class="mobile-sidebar-top">
+        <div class="mobile-brand-chip">
+          <span class="mobile-brand-icon"><i class="fa-solid fa-comments"></i></span>
+          <strong>Chat</strong>
+        </div>
+        <div class="mobile-top-actions">
+          <button type="button" class="icon-btn" onclick="document.getElementById('theme-toggle').click()" title="Koyu / Açık">
+            <i class="fa-solid fa-circle-half-stroke"></i>
+          </button>
+          <button type="button" class="icon-btn" onclick="document.getElementById('rail-add-room-btn').click()" title="Özel Oda Kur">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+          <button type="button" class="icon-btn" onclick="document.getElementById('logout-btn').click()" title="Çıkış">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
 
       <!-- Search & Theme Bar -->
       <div class="search-box-wrap">
         <div class="search-box-row">
           <div class="search-box" style="flex:1;">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="chat-search" placeholder="İsim veya #ID ile ara...">
+            <input type="text" id="chat-search" placeholder="Sohbet veya kişi ara...">
           </div>
           <button type="button" class="theme-pill-btn" id="open-theme-btn" title="Tema Seç">
-            🎨 <span>Tema</span>
+            <i class="fa-solid fa-sliders"></i>
+          </button>
+          <button type="button" class="theme-pill-btn add-room-mini-btn" id="sidebar-add-room-btn" title="Özel Oda Kur">
+            <i class="fa-solid fa-plus"></i>
           </button>
         </div>
+      </div>
+
+      <!-- Horizontal Stories / Online Circles Strip -->
+      <div class="stories-bar" id="stories-bar">
+        <button type="button" class="story-item add-story" id="stories-add-status-btn" title="Durumunu Güncelle">
+          <div class="story-ring add"><i class="fa-solid fa-plus"></i></div>
+          <span>Durum Ekle</span>
+        </button>
+        <div class="stories-list" id="stories-list"></div>
       </div>
 
       <!-- Discord-Style Voice Channel Box -->
@@ -159,18 +212,21 @@
         </div>
       </div>
 
-      <div class="sidebar-section-title">
-        <span><i class="fa-solid fa-users"></i> Çevrimiçi Kişiler (<span id="online-count">0</span>)</span>
-      </div>
-
-      <!-- Chat Lists -->
+      <!-- Unified Chat List (Rooms + Online Friends) -->
       <div class="sidebar-content">
-        <!-- Online Direct Messages List -->
-        <div class="chat-list tab-content active" id="users-list">
+        <div class="sidebar-section-title" id="rooms-section-title">
+          <span><i class="fa-solid fa-comments"></i> Odalar & Gruplar</span>
+        </div>
+        <div class="chat-list" id="rooms-list">
+          <!-- Dynamic Rooms -->
+        </div>
+
+        <div class="sidebar-section-title" id="users-section-title">
+          <span><i class="fa-solid fa-users"></i> Çevrimiçi Kişiler (<span id="online-count">0</span>)</span>
+        </div>
+        <div class="chat-list" id="users-list">
           <!-- Dynamic Users -->
         </div>
-        <!-- Legacy Rooms container kept hidden for fallback -->
-        <div class="chat-list tab-content" id="rooms-list" style="display:none;"></div>
       </div>
     </aside>
 
@@ -209,6 +265,9 @@
           </button>
           <button class="icon-btn" id="scroll-bottom-btn" title="En Alta Git">
             <i class="fa-solid fa-angles-down"></i>
+          </button>
+          <button class="icon-btn" id="toggle-right-panel-btn" title="Sohbet Detayları & Medya">
+            <i class="fa-solid fa-ellipsis"></i>
           </button>
         </div>
       </header>
@@ -393,29 +452,29 @@
 
       <!-- Input Bar -->
       <footer class="chat-input-bar">
-        <!-- Emoji Button -->
-        <button class="icon-btn" id="emoji-btn" title="Emoji Seç">
-          <i class="fa-regular fa-face-smile"></i>
-        </button>
-
-        <!-- GIF Picker Button -->
-        <button type="button" class="icon-btn gif-btn-pill" id="gif-btn" title="GIF Gönder">GIF</button>
-
-        <!-- Plus Tools Menu Button (Poll, Games, Watch Together) -->
-        <button class="icon-btn" id="tools-btn" title="Anket, Mini Oyun, Birlikte İzle">
+        <!-- Plus Tools Menu Button -->
+        <button class="icon-btn" id="tools-btn" title="Anket, Mini Oyun, Birlikte İzle, Konum">
           <i class="fa-solid fa-circle-plus"></i>
         </button>
 
         <!-- Attachment Button -->
-        <button class="icon-btn" id="attach-btn" title="Dosya / Resim Gönder">
-          <i class="fa-solid fa-paperclip"></i>
+        <button class="icon-btn" id="attach-btn" title="Fotoğraf / Dosya Gönder">
+          <i class="fa-regular fa-image"></i>
         </button>
         <input type="file" id="file-input" style="display:none;" accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.txt,.zip,.rar">
 
+        <!-- GIF Picker Button -->
+        <button type="button" class="icon-btn gif-btn-pill" id="gif-btn" title="GIF Gönder">GIF</button>
+
         <!-- Message Textarea -->
         <div class="input-wrapper">
-          <textarea id="message-input" rows="1" placeholder="Bir mesaj yazın..." maxlength="2000"></textarea>
+          <textarea id="message-input" rows="1" placeholder="Mesaj yazın..." maxlength="2000"></textarea>
         </div>
+
+        <!-- Emoji Button -->
+        <button class="icon-btn" id="emoji-btn" title="Emoji Seç">
+          <i class="fa-regular fa-face-smile"></i>
+        </button>
 
         <!-- Voice Record Button -->
         <button class="icon-btn voice-btn" id="voice-btn" title="Ses Kaydı Gönder">
@@ -525,6 +584,86 @@
         </div>
       </div>
     </main>
+
+    <!-- Column 4: Right Details & Shared Media Panel (Desktop) -->
+    <aside class="right-info-panel" id="right-info-panel">
+      <div class="rpanel-top">
+        <button type="button" class="icon-btn close-btn-sm" id="close-right-panel-btn" title="Paneli Gizle">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="rpanel-profile-hero">
+        <div class="avatar rpanel-avatar" id="rpanel-avatar">💬</div>
+        <h3 id="rpanel-title">Genel Sohbet</h3>
+        <span class="rpanel-subtitle" id="rpanel-subtitle">Herkes için sohbet odası</span>
+        <div class="rpanel-quick-actions">
+          <button type="button" class="rpanel-action-btn" id="rpanel-action-1">
+            <span class="rpanel-action-circle"><i class="fa-solid fa-phone"></i></span>
+            <small>Ara</small>
+          </button>
+          <button type="button" class="rpanel-action-btn" id="rpanel-action-2">
+            <span class="rpanel-action-circle"><i class="fa-solid fa-video"></i></span>
+            <small>Görüntülü</small>
+          </button>
+          <button type="button" class="rpanel-action-btn" id="rpanel-action-3">
+            <span class="rpanel-action-circle"><i class="fa-solid fa-user"></i></span>
+            <small>Profil</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="rpanel-section">
+        <div class="rpanel-sec-header">
+          <span>Paylaşılan Medyalar</span>
+        </div>
+        <div class="rpanel-media-grid" id="rpanel-media-grid">
+          <div class="rpanel-empty-text">Henüz medya paylaşılmadı</div>
+        </div>
+      </div>
+
+      <div class="rpanel-section">
+        <div class="rpanel-sec-header">
+          <span>Sabitlenen Mesajlar</span>
+        </div>
+        <div class="rpanel-pinned-box" id="rpanel-pinned-box">
+          <div class="rpanel-empty-text">Sabitlenmiş mesaj yok</div>
+        </div>
+      </div>
+
+      <div class="rpanel-section">
+        <div class="rpanel-sec-header">
+          <span>Hakkında</span>
+        </div>
+        <div class="rpanel-about-card">
+          <p id="rpanel-about-text">Herkes için genel sohbet ve muhabbet odası</p>
+          <div id="rpanel-spotify-slot" style="display: none;"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Bottom 5-Tab Bar -->
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobil Menü">
+      <button type="button" class="mob-nav-btn active" id="mob-nav-home">
+        <i class="fa-solid fa-house"></i>
+        <span>Ana Sayfa</span>
+      </button>
+      <button type="button" class="mob-nav-btn" id="mob-nav-rooms">
+        <i class="fa-solid fa-user-group"></i>
+        <span>Gruplar</span>
+      </button>
+      <button type="button" class="mob-nav-btn" id="mob-nav-radio">
+        <i class="fa-solid fa-radio"></i>
+        <span>Radyo</span>
+      </button>
+      <button type="button" class="mob-nav-btn" id="mob-nav-search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <span>Ara</span>
+      </button>
+      <button type="button" class="mob-nav-btn" id="mob-nav-profile">
+        <i class="fa-solid fa-user"></i>
+        <span>Profil</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Profile & Status Modal -->
