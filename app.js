@@ -279,6 +279,21 @@ let pendingJumpStreamId = null;
 let currentRadioStation = null;
 let radioIsPlaying = false;
 let activeRadioCategory = 'all';
+let unlockedRoomIds = new Set();
+let pendingPasswordRoom = null;
+let selectedCreateRoomIcon = '🔥';
+let voiceRoomsMap = {};
+let currentVoiceRoomId = null;
+let voiceLocalStream = null;
+let voicePeers = {};
+let voiceIceQueues = {};
+let voiceMuted = false;
+let voiceDeafened = false;
+let voiceSpeaking = false;
+let voiceAnalyserInterval = null;
+let activeGifCategory = 'populer';
+let gifSearchTimer = null;
+let activeProfileCardHandle = null;
 let mediaRecorder = null;
 let audioChunks = [];
 let recTimerInterval = null;
@@ -562,6 +577,12 @@ let profileSpotifyUrl, resolveSpotifyBtn, profileSpotifyTitle, profileSpotifyArt
 let radioModal, closeRadioModalBtn, radioCategoryTabs, radioStationsList, radioCustomName, radioCustomUrl, radioCustomPlayBtn;
 let radioMiniBar, radioMiniStation, radioMiniToggle, radioVolumeSlider, radioMiniOpen, radioMiniStop, radioAudio, radioEq;
 let broadcastAlertContainer;
+let railAddRoomBtn, deleteRoomBtn, headerVoiceBtn;
+let voiceChannelBox, voiceChannelTitle, voiceChannelCount, voiceChannelMembers, voiceJoinBtn, voiceActiveControls, voiceMuteBtn, voiceDeafenBtn, voiceLeaveBtn, voiceRemoteAudios;
+let gifBtn, gifPicker, closeGifPickerBtn, gifSearchInput, gifCatChips, gifGrid, gifCustomUrl, gifCustomSendBtn;
+let createRoomModal, closeCreateRoomBtn, newRoomIconPicker, newRoomName, newRoomDesc, newRoomPassword, createRoomSubmitBtn;
+let roomPasswordModal, closeRoomPwBtn, roomPwTitle, roomPwInput, roomPwSubmitBtn;
+let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardStatusDot, pcardOnlineLabel, pcardName, pcardTag, pcardStatusText, pcardSpotifyBox, pcardDmBtn, pcardVoiceBtn, pcardVideoBtn, pcardEditSelfBtn;
 let chatSearch, navTabs, tabContents, roomsList, railRoomsList, usersList, onlineCount;
 let themeModal, openThemeBtn, railThemeBtn, closeThemeModalBtn;
 let activeChatAvatar, activeChatTitle, activeChatStatus, mobileBackBtn, scrollBottomBtn;
@@ -628,6 +649,53 @@ function cacheDomElements() {
   radioAudio = document.getElementById('radio-audio');
   radioEq = document.getElementById('radio-eq');
   broadcastAlertContainer = document.getElementById('broadcast-alert-container');
+  railAddRoomBtn = document.getElementById('rail-add-room-btn');
+  deleteRoomBtn = document.getElementById('delete-room-btn');
+  headerVoiceBtn = document.getElementById('header-voice-btn');
+  voiceChannelBox = document.getElementById('voice-channel-box');
+  voiceChannelTitle = document.getElementById('voice-channel-title');
+  voiceChannelCount = document.getElementById('voice-channel-count');
+  voiceChannelMembers = document.getElementById('voice-channel-members');
+  voiceJoinBtn = document.getElementById('voice-join-btn');
+  voiceActiveControls = document.getElementById('voice-active-controls');
+  voiceMuteBtn = document.getElementById('voice-mute-btn');
+  voiceDeafenBtn = document.getElementById('voice-deafen-btn');
+  voiceLeaveBtn = document.getElementById('voice-leave-btn');
+  voiceRemoteAudios = document.getElementById('voice-remote-audios');
+  gifBtn = document.getElementById('gif-btn');
+  gifPicker = document.getElementById('gif-picker');
+  closeGifPickerBtn = document.getElementById('close-gif-picker-btn');
+  gifSearchInput = document.getElementById('gif-search-input');
+  gifCatChips = document.getElementById('gif-cat-chips');
+  gifGrid = document.getElementById('gif-grid');
+  gifCustomUrl = document.getElementById('gif-custom-url');
+  gifCustomSendBtn = document.getElementById('gif-custom-send-btn');
+  createRoomModal = document.getElementById('create-room-modal');
+  closeCreateRoomBtn = document.getElementById('close-create-room-btn');
+  newRoomIconPicker = document.getElementById('new-room-icon-picker');
+  newRoomName = document.getElementById('new-room-name');
+  newRoomDesc = document.getElementById('new-room-desc');
+  newRoomPassword = document.getElementById('new-room-password');
+  createRoomSubmitBtn = document.getElementById('create-room-submit-btn');
+  roomPasswordModal = document.getElementById('room-password-modal');
+  closeRoomPwBtn = document.getElementById('close-room-pw-btn');
+  roomPwTitle = document.getElementById('room-pw-title');
+  roomPwInput = document.getElementById('room-pw-input');
+  roomPwSubmitBtn = document.getElementById('room-pw-submit-btn');
+  userProfileCardModal = document.getElementById('user-profile-card-modal');
+  closeProfileCardBtn = document.getElementById('close-profile-card-btn');
+  pcardBanner = document.getElementById('pcard-banner');
+  pcardAvatar = document.getElementById('pcard-avatar');
+  pcardStatusDot = document.getElementById('pcard-status-dot');
+  pcardOnlineLabel = document.getElementById('pcard-online-label');
+  pcardName = document.getElementById('pcard-name');
+  pcardTag = document.getElementById('pcard-tag');
+  pcardStatusText = document.getElementById('pcard-status-text');
+  pcardSpotifyBox = document.getElementById('pcard-spotify-box');
+  pcardDmBtn = document.getElementById('pcard-dm-btn');
+  pcardVoiceBtn = document.getElementById('pcard-voice-btn');
+  pcardVideoBtn = document.getElementById('pcard-video-btn');
+  pcardEditSelfBtn = document.getElementById('pcard-edit-self-btn');
   themeToggle = document.getElementById('theme-toggle');
   logoutBtn = document.getElementById('logout-btn');
   chatSearch = document.getElementById('chat-search');
@@ -1094,6 +1162,28 @@ function handleSocketMessage(data) {
     } else {
       showBroadcastAlert(data);
     }
+  } else if (data.type === 'rooms_updated') {
+    if (Array.isArray(data.rooms)) {
+      rooms = data.rooms;
+      renderRoomsList();
+    }
+  } else if (data.type === 'room_deleted') {
+    if (data.room_id && activeChat.id === data.room_id) {
+      showToast('Bu özel oda kurucusu tarafından silindi, Genel Sohbete geçiliyor.');
+      switchChat('genel', 'Genel Sohbet', false);
+    }
+  } else if (data.type === 'voice_rooms_update') {
+    voiceRoomsMap = data.voice_rooms || {};
+    renderVoiceChannelBox();
+    renderRoomsList();
+  } else if (data.type === 'voice_joined') {
+    handleVoiceJoined(data);
+  } else if (data.type === 'voice_peer_joined') {
+    handleVoicePeerJoined(data);
+  } else if (data.type === 'voice_peer_left') {
+    handleVoicePeerLeft(data);
+  } else if (data.type === 'voice_signal') {
+    handleVoiceSignal(data);
   } else if (data.type === 'toast_error') {
     showToast(data.message || 'İşlem gerçekleştirilemedi.');
   } else if (data.type === 'user_typing') {
@@ -1163,11 +1253,14 @@ function renderRoomsList() {
       btn.type = 'button';
       btn.className = `rail-room-btn ${r.id === activeChat.id ? 'active' : ''}`;
       btn.dataset.roomId = r.id;
-      btn.title = `${r.name}${r.description ? ' — ' + r.description : ''}`;
+      btn.title = `${r.name}${r.has_password ? ' 🔒' : ''}${r.description ? ' — ' + r.description : ''}`;
       const unread = unreadCounts[r.id] || 0;
+      const hasVoice = Array.isArray(voiceRoomsMap[r.id]) && voiceRoomsMap[r.id].length > 0;
       btn.innerHTML = `
         <span>${r.icon || '💬'}</span>
         ${unread > 0 ? `<span class="rail-badge">${unread}</span>` : ''}
+        ${r.has_password ? '<span class="rail-lock-dot" title="Şifreli Özel Oda"><i class="fa-solid fa-lock"></i></span>' : ''}
+        ${hasVoice ? '<span class="rail-voice-dot" title="Aktif Sesli Sohbet"><i class="fa-solid fa-volume-high"></i></span>' : ''}
       `;
       btn.addEventListener('click', () => switchChat(r.id, r.name, false));
       railRoomsList.appendChild(btn);
@@ -1249,6 +1342,13 @@ function renderUsersList() {
 
     const avatarEl = item.querySelector('.user-list-avatar');
     setAvatarElement(avatarEl, u.username, prof.color || u.color, prof.avatar_url || u.avatar_url);
+    if (avatarEl) {
+      avatarEl.title = 'Profil Kartını Aç';
+      avatarEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openUserProfileCard(u.handle);
+      });
+    }
 
     const spEl = item.querySelector('.spotify-now-playing');
     if (spEl && spotifyUrl) {
@@ -1307,6 +1407,19 @@ function getDmRoomId(user1Handle, user2Handle) {
 }
 
 async function switchChat(roomId, name, isDirect = false, recipient = '') {
+  if (!isDirect) {
+    const targetRoom = rooms.find(r => r.id === roomId);
+    const isCreator = targetRoom && targetRoom.created_by && targetRoom.created_by.toLowerCase() === currentUser.handle.toLowerCase();
+    if (targetRoom && targetRoom.has_password && !unlockedRoomIds.has(roomId) && !isCreator) {
+      pendingPasswordRoom = targetRoom;
+      if (roomPwTitle) roomPwTitle.innerHTML = `<i class="fa-solid fa-lock"></i> ${escapeHtml(targetRoom.name)}`;
+      if (roomPwInput) roomPwInput.value = '';
+      if (roomPasswordModal) roomPasswordModal.style.display = 'flex';
+      setTimeout(() => { if (roomPwInput) roomPwInput.focus(); }, 60);
+      return;
+    }
+  }
+
   activeChat.id = roomId;
   activeChat.name = name;
   activeChat.isDirect = isDirect;
@@ -1320,6 +1433,12 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
   updateBadge(roomId);
 
   if (activeChatTitle) activeChatTitle.textContent = name;
+  if (deleteRoomBtn) {
+    const roomObj = !isDirect ? rooms.find(r => r.id === roomId) : null;
+    const isDefault = ['genel', 'teknoloji', 'oyun', 'muzik'].includes(roomId);
+    const canDelete = !!(roomObj && !isDefault && roomObj.created_by && roomObj.created_by.toLowerCase() === currentUser.handle.toLowerCase());
+    deleteRoomBtn.style.display = canDelete ? 'inline-flex' : 'none';
+  }
   if (isDirect) {
     const prof = getProfileFor(recipient || name);
     if (activeChatAvatar) {
@@ -1332,8 +1451,12 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
       activeChatAvatar.textContent = (roomObj && roomObj.icon) || '💬';
       activeChatAvatar.style.background = '#3b82f6';
     }
-    if (activeChatStatus) activeChatStatus.textContent = (roomObj && roomObj.description) || 'Herkes için sohbet odası';
+    if (activeChatStatus) {
+      const lockTxt = (roomObj && roomObj.has_password) ? '🔒 Özel Oda • ' : '';
+      activeChatStatus.textContent = lockTxt + ((roomObj && roomObj.description) || 'Herkes için sohbet odası');
+    }
   }
+  renderVoiceChannelBox();
 
   document.querySelectorAll('.chat-item').forEach(el => {
     el.classList.toggle('active', el.dataset.roomId === roomId);
@@ -1500,6 +1623,7 @@ function getMessagePreviewLabel(m) {
   if (m.msg_type === 'poll') return `📊 ${(m.extra_data && m.extra_data.question) || 'Anket'}`;
   if (m.msg_type === 'game') return m.content || '🎮 Mini Oyun';
   if (m.msg_type === 'location') return '📍 Konum Paylaşımı';
+  if (m.msg_type === 'gif') return '🎞️ GIF';
   return m.content || '';
 }
 
@@ -1757,6 +1881,14 @@ function buildMessageBodyHTML(m) {
   if (m.msg_type === 'location') {
     return buildLocationBodyHTML(m);
   }
+  if (m.msg_type === 'gif' && m.file_url) {
+    return `
+      <div class="msg-gif-wrap">
+        <img src="${escapeHtml(m.file_url)}" class="msg-gif-img" onclick="openImageModal('${escapeHtml(m.file_url)}')" loading="lazy" alt="${escapeHtml(m.content || 'GIF')}">
+        <span class="msg-gif-badge">GIF</span>
+      </div>
+    `;
+  }
   if (m.msg_type === 'image' && m.file_url) {
     return `
       <img src="${m.file_url}" class="msg-image" onclick="openImageModal('${m.file_url}')" alt="Resim" />
@@ -1975,7 +2107,7 @@ function appendMessage(m) {
 
   row.innerHTML = `
     <div class="message-bubble bubble">
-      ${!isMe && !activeChat.isDirect ? `<span class="sender-name" ${senderTitle} style="color: ${stringToColor(displaySender)}">${escapeHtml(displaySender)}</span>` : ''}
+      ${!isMe && !activeChat.isDirect ? `<span class="sender-name clickable-sender" ${senderTitle} style="color: ${stringToColor(displaySender)}">${escapeHtml(displaySender)}</span>` : ''}
       ${replyHTML}
       <div class="bubble-body">${buildMessageBodyHTML(m)}</div>
       <div class="bubble-meta">
@@ -1989,6 +2121,13 @@ function appendMessage(m) {
   `;
 
   messagesContainer.appendChild(row);
+  const senderLabelEl = row.querySelector('.sender-name.clickable-sender');
+  if (senderLabelEl && m.sender) {
+    senderLabelEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openUserProfileCard(m.sender);
+    });
+  }
   bindInteractiveMessageBody(row, m);
   bindMessageActions(row, m, displaySender);
   renderReactions(row.querySelector('.reactions-container'), (!m.deleted && m.reactions) || {}, m.id);
@@ -2875,6 +3014,447 @@ function showBroadcastAlert(data) {
   playNotificationSound();
   sendSystemNotification('📺 Canlı Yayın Başladı!', msgText, `broadcast-${data.stream_id || Date.now()}`);
   setTimeout(closeCard, durationMs);
+}
+
+// ==================== DISCORD TARZI SESLİ KANALLAR ====================
+function renderVoiceChannelBox() {
+  if (!voiceChannelBox) return;
+  const targetRoomId = currentVoiceRoomId || (activeChat.isDirect ? 'genel' : activeChat.id);
+  const roomObj = rooms.find(r => r.id === targetRoomId);
+  const roomLabel = roomObj ? roomObj.name : (targetRoomId === 'genel' ? 'Genel Sohbet' : targetRoomId);
+  const members = Array.isArray(voiceRoomsMap[targetRoomId]) ? voiceRoomsMap[targetRoomId] : [];
+  const inThisRoom = currentVoiceRoomId === targetRoomId;
+
+  if (voiceChannelTitle) voiceChannelTitle.textContent = `Sesli Kanal — ${roomLabel}`;
+  if (voiceChannelCount) voiceChannelCount.textContent = `${members.length} kişi`;
+
+  if (voiceChannelMembers) {
+    voiceChannelMembers.innerHTML = '';
+    if (members.length === 0) {
+      voiceChannelMembers.innerHTML = '<span class="voice-empty-hint">Sesli odada kimse yok, ilk sen katıl!</span>';
+    } else {
+      members.forEach(m => {
+        const row = document.createElement('div');
+        row.className = 'voice-member-row';
+        const avDiv = document.createElement('div');
+        avDiv.className = `avatar voice-member-avatar ${m.speaking && !m.muted ? 'speaking' : ''}`;
+        setAvatarElement(avDiv, m.username || m.handle, m.color, m.avatar_url);
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'voice-member-name';
+        nameSpan.textContent = m.username || (m.handle || '').split('#')[0];
+
+        const iconsSpan = document.createElement('span');
+        iconsSpan.className = 'voice-member-icons';
+        iconsSpan.innerHTML = `
+          ${m.muted ? '<i class="fa-solid fa-microphone-slash text-danger" title="Mikrofon Kapalı"></i>' : ''}
+          ${m.deafened ? '<i class="fa-solid fa-ear-deaf text-danger" title="Kulaklık Kapalı"></i>' : ''}
+        `;
+
+        row.appendChild(avDiv);
+        row.appendChild(nameSpan);
+        row.appendChild(iconsSpan);
+        row.title = 'Profil Kartını Aç';
+        row.addEventListener('click', () => openUserProfileCard(m.handle));
+        voiceChannelMembers.appendChild(row);
+      });
+    }
+  }
+
+  if (voiceJoinBtn) {
+    voiceJoinBtn.style.display = currentVoiceRoomId ? 'none' : 'flex';
+  }
+  if (voiceActiveControls) {
+    voiceActiveControls.style.display = currentVoiceRoomId ? 'flex' : 'none';
+  }
+  if (headerVoiceBtn) {
+    headerVoiceBtn.classList.toggle('voice-connected-btn', !!currentVoiceRoomId);
+    headerVoiceBtn.title = inThisRoom ? 'Sesli Kanaldan Ayrıl' : 'Sesli Kanala Katıl';
+  }
+  if (voiceMuteBtn) {
+    voiceMuteBtn.classList.toggle('active-off', voiceMuted);
+    voiceMuteBtn.innerHTML = voiceMuted ? '<i class="fa-solid fa-microphone-slash"></i>' : '<i class="fa-solid fa-microphone"></i>';
+  }
+  if (voiceDeafenBtn) {
+    voiceDeafenBtn.classList.toggle('active-off', voiceDeafened);
+    voiceDeafenBtn.innerHTML = voiceDeafened ? '<i class="fa-solid fa-ear-deaf"></i>' : '<i class="fa-solid fa-headphones"></i>';
+  }
+}
+
+function stopVoiceSpeakingDetector() {
+  if (voiceAnalyserInterval) {
+    clearInterval(voiceAnalyserInterval);
+    voiceAnalyserInterval = null;
+  }
+  voiceSpeaking = false;
+}
+
+function startVoiceSpeakingDetector(stream) {
+  stopVoiceSpeakingDetector();
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!globalAudioCtx) globalAudioCtx = new AudioCtx();
+    if (globalAudioCtx.state === 'suspended') globalAudioCtx.resume().catch(() => {});
+    const src = globalAudioCtx.createMediaStreamSource(stream);
+    const analyser = globalAudioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    const buf = new Uint8Array(analyser.frequencyBinCount);
+
+    voiceAnalyserInterval = setInterval(() => {
+      if (!currentVoiceRoomId || voiceMuted) {
+        if (voiceSpeaking) {
+          voiceSpeaking = false;
+          if (socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ action: 'voice_state', room_id: currentVoiceRoomId, speaking: false }));
+          }
+        }
+        return;
+      }
+      analyser.getByteFrequencyData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i];
+      const avg = sum / buf.length;
+      const nowSpeaking = avg > 14;
+      if (nowSpeaking !== voiceSpeaking) {
+        voiceSpeaking = nowSpeaking;
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify({ action: 'voice_state', room_id: currentVoiceRoomId, speaking: nowSpeaking }));
+        }
+      }
+    }, 280);
+  } catch (e) {}
+}
+
+function createVoicePeerConnection(peerHandle, isInitiator, roomId) {
+  const key = (peerHandle || '').toLowerCase();
+  if (voicePeers[key]) {
+    try { voicePeers[key].close(); } catch (e) {}
+    delete voicePeers[key];
+  }
+  const pc = new RTCPeerConnection(RTC_CONFIG);
+  voicePeers[key] = pc;
+  voiceIceQueues[key] = [];
+
+  if (voiceLocalStream) {
+    voiceLocalStream.getTracks().forEach(t => pc.addTrack(t, voiceLocalStream));
+  }
+
+  pc.ontrack = (ev) => {
+    if (!voiceRemoteAudios) return;
+    const safeId = 'voice-audio-' + key.replace(/[^a-z0-9]/g, '_');
+    let audioEl = document.getElementById(safeId);
+    if (!audioEl) {
+      audioEl = document.createElement('audio');
+      audioEl.id = safeId;
+      audioEl.autoplay = true;
+      audioEl.playsInline = true;
+      voiceRemoteAudios.appendChild(audioEl);
+    }
+    audioEl.srcObject = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+    audioEl.muted = !!voiceDeafened;
+    audioEl.play().catch(() => {});
+  };
+
+  pc.onicecandidate = (ev) => {
+    if (ev.candidate && socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({
+        action: 'voice_signal',
+        room_id: roomId,
+        target_user: peerHandle,
+        signal: { type: 'candidate', candidate: ev.candidate }
+      }));
+    }
+  };
+
+  if (isInitiator) {
+    pc.createOffer().then(offer => {
+      return pc.setLocalDescription(offer).then(() => {
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify({
+            action: 'voice_signal',
+            room_id: roomId,
+            target_user: peerHandle,
+            signal: { type: 'offer', sdp: offer.sdp }
+          }));
+        }
+      });
+    }).catch(() => {});
+  }
+
+  return pc;
+}
+
+async function joinVoiceChannel(roomId) {
+  const targetRid = roomId || (activeChat.isDirect ? 'genel' : activeChat.id);
+  if (currentVoiceRoomId === targetRid) return;
+  if (currentVoiceRoomId) leaveVoiceChannel();
+
+  pauseRadioForCall();
+  try {
+    voiceLocalStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false
+    });
+  } catch (err) {
+    showToast('Sesli odaya katılmak için mikrofon izni vermelisiniz.');
+    return;
+  }
+
+  currentVoiceRoomId = targetRid;
+  voiceMuted = false;
+  voiceDeafened = false;
+  startVoiceSpeakingDetector(voiceLocalStream);
+
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({
+      action: 'voice_join',
+      room_id: targetRid,
+      muted: false,
+      deafened: false
+    }));
+  }
+  renderVoiceChannelBox();
+  showToast('🎙️ Sesli kanala bağlanıldı!');
+}
+
+function leaveVoiceChannel() {
+  const wasIn = !!currentVoiceRoomId;
+  stopVoiceSpeakingDetector();
+  Object.keys(voicePeers).forEach(k => {
+    try { voicePeers[k].close(); } catch (e) {}
+    delete voicePeers[k];
+  });
+  voiceIceQueues = {};
+  if (voiceRemoteAudios) voiceRemoteAudios.innerHTML = '';
+  if (voiceLocalStream) {
+    voiceLocalStream.getTracks().forEach(t => t.stop());
+    voiceLocalStream = null;
+  }
+  currentVoiceRoomId = null;
+  voiceMuted = false;
+  voiceDeafened = false;
+
+  if (wasIn && socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({ action: 'voice_leave' }));
+  }
+  renderVoiceChannelBox();
+  if (wasIn) showToast('Sesli kanaldan ayrıldın.');
+}
+
+function handleVoiceJoined(data) {
+  const rid = data.room_id;
+  const peers = Array.isArray(data.peers) ? data.peers : [];
+  peers.forEach(p => {
+    if (p.handle && p.handle.toLowerCase() !== currentUser.handle.toLowerCase()) {
+      createVoicePeerConnection(p.handle, true, rid);
+    }
+  });
+  renderVoiceChannelBox();
+}
+
+function handleVoicePeerJoined(data) {
+  if (data.peer && data.room_id === currentVoiceRoomId) {
+    showToast(`🎧 ${data.peer.username || data.peer.handle.split('#')[0]} sesli odaya katıldı`);
+  }
+}
+
+function handleVoicePeerLeft(data) {
+  const key = (data.handle || '').toLowerCase();
+  if (voicePeers[key]) {
+    try { voicePeers[key].close(); } catch (e) {}
+    delete voicePeers[key];
+  }
+  const safeId = 'voice-audio-' + key.replace(/[^a-z0-9]/g, '_');
+  const el = document.getElementById(safeId);
+  if (el) el.remove();
+}
+
+async function handleVoiceSignal(data) {
+  if (!currentVoiceRoomId || data.room_id !== currentVoiceRoomId) return;
+  const sender = data.sender;
+  const key = (sender || '').toLowerCase();
+  const sig = data.signal || {};
+
+  try {
+    if (sig.type === 'offer') {
+      const pc = createVoicePeerConnection(sender, false, data.room_id);
+      await pc.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: sig.sdp }));
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({
+          action: 'voice_signal',
+          room_id: data.room_id,
+          target_user: sender,
+          signal: { type: 'answer', sdp: ans.sdp }
+        }));
+      }
+      const q = voiceIceQueues[key] || [];
+      while (q.length) {
+        await safelyAddIceCandidate(pc, q.shift());
+      }
+    } else if (sig.type === 'answer') {
+      const pc = voicePeers[key];
+      if (pc) {
+        await pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: sig.sdp }));
+        const q = voiceIceQueues[key] || [];
+        while (q.length) {
+          await safelyAddIceCandidate(pc, q.shift());
+        }
+      }
+    } else if (sig.type === 'candidate' && sig.candidate) {
+      const pc = voicePeers[key];
+      if (pc && pc.remoteDescription) {
+        await safelyAddIceCandidate(pc, sig.candidate);
+      } else {
+        voiceIceQueues[key] = voiceIceQueues[key] || [];
+        voiceIceQueues[key].push(sig.candidate);
+      }
+    }
+  } catch (e) {}
+}
+
+function toggleVoiceMute() {
+  if (!currentVoiceRoomId) return;
+  voiceMuted = !voiceMuted;
+  if (voiceLocalStream) {
+    voiceLocalStream.getAudioTracks().forEach(t => { t.enabled = !voiceMuted; });
+  }
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({
+      action: 'voice_state',
+      room_id: currentVoiceRoomId,
+      muted: voiceMuted,
+      speaking: false
+    }));
+  }
+  renderVoiceChannelBox();
+}
+
+function toggleVoiceDeafen() {
+  if (!currentVoiceRoomId) return;
+  voiceDeafened = !voiceDeafened;
+  if (voiceRemoteAudios) {
+    voiceRemoteAudios.querySelectorAll('audio').forEach(a => { a.muted = voiceDeafened; });
+  }
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({
+      action: 'voice_state',
+      room_id: currentVoiceRoomId,
+      deafened: voiceDeafened
+    }));
+  }
+  renderVoiceChannelBox();
+}
+
+// ==================== TIKLANABİLİR PROFİL KARTI ====================
+function openUserProfileCard(handleOrName) {
+  if (!userProfileCardModal || !handleOrName) return;
+  const isSelf = handleOrName.toLowerCase() === currentUser.handle.toLowerCase() || handleOrName.toLowerCase() === currentUser.username.toLowerCase();
+  const prof = isSelf ? {
+    handle: currentUser.handle,
+    avatar_url: currentUser.avatar_url,
+    status_text: currentUser.status_text,
+    color: currentUser.color,
+    spotify_track: currentUser.spotify_track
+  } : (getProfileFor(handleOrName) || {});
+
+  const fullHandle = prof.handle || handleOrName;
+  const parts = fullHandle.split('#');
+  const displayName = parts[0] || handleOrName;
+  const tagNum = parts[1] ? `#${parts[1]}` : '';
+  const color = prof.color || stringToColor(displayName);
+  const isOnline = isSelf || onlineUsers.some(u => u.handle.toLowerCase() === fullHandle.toLowerCase() || u.username.toLowerCase() === displayName.toLowerCase());
+
+  activeProfileCardHandle = fullHandle;
+
+  if (pcardBanner) pcardBanner.style.background = `linear-gradient(135deg, ${color}, #3b82f6)`;
+  if (pcardAvatar) setAvatarElement(pcardAvatar, displayName, color, prof.avatar_url);
+  if (pcardStatusDot) {
+    pcardStatusDot.className = `pcard-status-dot ${isOnline ? 'online' : 'offline'}`;
+  }
+  if (pcardOnlineLabel) {
+    pcardOnlineLabel.textContent = isOnline ? '🟢 Çevrimiçi' : '⚫ Çevrimdışı';
+  }
+  if (pcardName) pcardName.textContent = displayName;
+  if (pcardTag) pcardTag.textContent = tagNum || '#0000';
+  if (pcardStatusText) pcardStatusText.textContent = prof.status_text || '🟢 Müsait';
+
+  const sp = prof.spotify_track && prof.spotify_track.title ? prof.spotify_track : null;
+  if (pcardSpotifyBox) {
+    if (sp) {
+      const spLabel = formatSpotifyLabel(sp);
+      pcardSpotifyBox.style.display = 'flex';
+      pcardSpotifyBox.innerHTML = `
+        ${sp.thumbnail ? `<img src="${escapeHtml(sp.thumbnail)}" alt="Spotify">` : '<span class="pcard-sp-icon"><i class="fa-brands fa-spotify"></i></span>'}
+        <div class="pcard-sp-info">
+          <span class="pcard-section-label">SPOTİFY'DA DİNLİYOR</span>
+          <strong>${escapeHtml(spLabel)}</strong>
+        </div>
+        ${sp.url ? `<a href="${escapeHtml(sp.url)}" target="_blank" rel="noopener" class="pcard-sp-link"><i class="fa-solid fa-up-right-from-square"></i></a>` : ''}
+      `;
+    } else {
+      pcardSpotifyBox.style.display = 'none';
+      pcardSpotifyBox.innerHTML = '';
+    }
+  }
+
+  if (pcardDmBtn) pcardDmBtn.style.display = isSelf ? 'none' : 'inline-flex';
+  if (pcardVoiceBtn) pcardVoiceBtn.style.display = isSelf ? 'none' : 'inline-flex';
+  if (pcardVideoBtn) pcardVideoBtn.style.display = isSelf ? 'none' : 'inline-flex';
+  if (pcardEditSelfBtn) pcardEditSelfBtn.style.display = isSelf ? 'inline-flex' : 'none';
+
+  userProfileCardModal.style.display = 'flex';
+}
+
+// ==================== GIF ARAMA & GÖNDERME ====================
+async function fetchAndRenderGifs(query = '', category = 'populer') {
+  if (!gifGrid) return;
+  gifGrid.innerHTML = '<div class="gif-loading">GIFler yükleniyor...</div>';
+  try {
+    const res = await fetch(`/api/gifs/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}`);
+    const data = await res.json();
+    const list = Array.isArray(data.gifs) ? data.gifs : [];
+    gifGrid.innerHTML = '';
+    if (list.length === 0) {
+      gifGrid.innerHTML = '<div class="gif-loading">Sonuç bulunamadı, başka kelime dene veya URL yapıştır.</div>';
+      return;
+    }
+    list.forEach(g => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gif-card-item';
+      btn.title = g.title || 'GIF Gönder';
+      btn.innerHTML = `<img src="${escapeHtml(g.url)}" loading="lazy" alt="${escapeHtml(g.title || 'GIF')}"><span>${escapeHtml(g.title || '')}</span>`;
+      btn.addEventListener('click', () => sendGifMessage(g.url, g.title || 'GIF'));
+      gifGrid.appendChild(btn);
+    });
+  } catch (e) {
+    gifGrid.innerHTML = '<div class="gif-loading">GIFler yüklenemedi.</div>';
+  }
+}
+
+function sendGifMessage(url, title = 'GIF') {
+  if (!url || !/^https?:\/\/.+/i.test(url)) {
+    showToast('Geçerli bir GIF linki girin (https://...).');
+    return;
+  }
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    showToast('Sunucu bağlantısı yok.');
+    return;
+  }
+  socket.send(JSON.stringify({
+    action: 'send_message',
+    room_id: activeChat.id,
+    content: '',
+    msg_type: 'gif',
+    file_url: url,
+    file_name: title
+  }));
+  if (gifPicker) gifPicker.style.display = 'none';
+  if (gifCustomUrl) gifCustomUrl.value = '';
 }
 
 // ==================== FILE & VOICE UPLOAD ====================
@@ -4500,6 +5080,7 @@ function setupEventListeners() {
     toolsBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (emojiPicker) emojiPicker.style.display = 'none';
+      if (gifPicker) gifPicker.style.display = 'none';
       toolsMenu.style.display = toolsMenu.style.display === 'none' ? 'flex' : 'none';
     });
     document.addEventListener('click', (e) => {
@@ -4915,12 +5496,251 @@ function setupEventListeners() {
     emojiBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (toolsMenu) toolsMenu.style.display = 'none';
+      if (gifPicker) gifPicker.style.display = 'none';
       emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'flex' : 'none';
     });
     document.addEventListener('click', (e) => {
       if (!emojiPicker.contains(e.target) && e.target !== emojiBtn) {
         emojiPicker.style.display = 'none';
       }
+    });
+  }
+
+  // GIF Picker
+  const openGifMenuBtn = document.getElementById('open-gif-menu-btn');
+  const openGifPickerFn = (e) => {
+    if (e) e.stopPropagation();
+    if (toolsMenu) toolsMenu.style.display = 'none';
+    if (emojiPicker) emojiPicker.style.display = 'none';
+    if (!gifPicker) return;
+    const isVis = gifPicker.style.display === 'flex';
+    gifPicker.style.display = isVis ? 'none' : 'flex';
+    if (!isVis) {
+      fetchAndRenderGifs(gifSearchInput ? gifSearchInput.value.trim() : '', activeGifCategory);
+      if (gifSearchInput) gifSearchInput.focus();
+    }
+  };
+  if (gifBtn) gifBtn.addEventListener('click', openGifPickerFn);
+  if (openGifMenuBtn) openGifMenuBtn.addEventListener('click', openGifPickerFn);
+  if (closeGifPickerBtn && gifPicker) {
+    closeGifPickerBtn.addEventListener('click', () => { gifPicker.style.display = 'none'; });
+  }
+  if (gifPicker) {
+    document.addEventListener('click', (e) => {
+      if (!gifPicker.contains(e.target) && e.target !== gifBtn && e.target !== openGifMenuBtn) {
+        gifPicker.style.display = 'none';
+      }
+    });
+  }
+  if (gifCatChips) {
+    gifCatChips.addEventListener('click', (e) => {
+      const btn = e.target.closest('.gif-cat-btn');
+      if (!btn) return;
+      document.querySelectorAll('.gif-cat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeGifCategory = btn.dataset.gifCat || 'populer';
+      if (gifSearchInput) gifSearchInput.value = '';
+      fetchAndRenderGifs('', activeGifCategory);
+    });
+  }
+  if (gifSearchInput) {
+    gifSearchInput.addEventListener('input', () => {
+      clearTimeout(gifSearchTimer);
+      gifSearchTimer = setTimeout(() => {
+        fetchAndRenderGifs(gifSearchInput.value.trim(), activeGifCategory);
+      }, 250);
+    });
+  }
+  if (gifCustomSendBtn && gifCustomUrl) {
+    gifCustomSendBtn.addEventListener('click', () => {
+      sendGifMessage(gifCustomUrl.value.trim(), 'Özel GIF');
+    });
+  }
+
+  // Voice Channel Listeners
+  if (voiceJoinBtn) voiceJoinBtn.addEventListener('click', () => joinVoiceChannel());
+  if (voiceLeaveBtn) voiceLeaveBtn.addEventListener('click', leaveVoiceChannel);
+  if (voiceMuteBtn) voiceMuteBtn.addEventListener('click', toggleVoiceMute);
+  if (voiceDeafenBtn) voiceDeafenBtn.addEventListener('click', toggleVoiceDeafen);
+  if (headerVoiceBtn) {
+    headerVoiceBtn.addEventListener('click', () => {
+      const targetRid = activeChat.isDirect ? 'genel' : activeChat.id;
+      if (currentVoiceRoomId === targetRid) {
+        leaveVoiceChannel();
+      } else {
+        joinVoiceChannel(targetRid);
+      }
+    });
+  }
+
+  // Custom Private Rooms Listeners
+  if (railAddRoomBtn && createRoomModal) {
+    railAddRoomBtn.addEventListener('click', () => {
+      if (newRoomName) newRoomName.value = '';
+      if (newRoomDesc) newRoomDesc.value = '';
+      if (newRoomPassword) newRoomPassword.value = '';
+      createRoomModal.style.display = 'flex';
+      setTimeout(() => { if (newRoomName) newRoomName.focus(); }, 60);
+    });
+  }
+  if (closeCreateRoomBtn && createRoomModal) {
+    closeCreateRoomBtn.addEventListener('click', () => { createRoomModal.style.display = 'none'; });
+  }
+  if (newRoomIconPicker) {
+    newRoomIconPicker.addEventListener('click', (e) => {
+      const opt = e.target.closest('.room-icon-opt');
+      if (!opt) return;
+      document.querySelectorAll('.room-icon-opt').forEach(b => b.classList.remove('active'));
+      opt.classList.add('active');
+      selectedCreateRoomIcon = opt.dataset.roomIcon || '🔥';
+    });
+  }
+  if (createRoomSubmitBtn) {
+    createRoomSubmitBtn.addEventListener('click', async () => {
+      const rName = newRoomName ? newRoomName.value.trim() : '';
+      const rDesc = newRoomDesc ? newRoomDesc.value.trim() : '';
+      const rPass = newRoomPassword ? newRoomPassword.value.trim() : '';
+      if (rName.length < 2) {
+        showToast('Oda adı en az 2 karakter olmalıdır.');
+        return;
+      }
+      createRoomSubmitBtn.disabled = true;
+      try {
+        const res = await fetch('/api/rooms/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: rName,
+            description: rDesc,
+            icon: selectedCreateRoomIcon,
+            password: rPass,
+            created_by: currentUser.handle
+          })
+        });
+        const data = await res.json();
+        if (data.ok && data.room) {
+          unlockedRoomIds.add(data.room.id);
+          if (Array.isArray(data.rooms)) rooms = data.rooms;
+          renderRoomsList();
+          if (createRoomModal) createRoomModal.style.display = 'none';
+          showToast(`${data.room.icon} "${data.room.name}" odası oluşturuldu!`);
+          await switchChat(data.room.id, data.room.name, false);
+        } else {
+          showToast(data.error || 'Oda oluşturulamadı.');
+        }
+      } catch (e) {
+        showToast('Oda oluşturulurken bağlantı hatası oluştu.');
+      } finally {
+        createRoomSubmitBtn.disabled = false;
+      }
+    });
+  }
+  if (closeRoomPwBtn && roomPasswordModal) {
+    closeRoomPwBtn.addEventListener('click', () => {
+      pendingPasswordRoom = null;
+      roomPasswordModal.style.display = 'none';
+    });
+  }
+  if (roomPwSubmitBtn && roomPwInput) {
+    const verifyPwFn = async () => {
+      if (!pendingPasswordRoom) return;
+      const pw = roomPwInput.value.trim();
+      try {
+        const res = await fetch('/api/rooms/verify_password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room_id: pendingPasswordRoom.id, password: pw })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          const target = pendingPasswordRoom;
+          unlockedRoomIds.add(target.id);
+          pendingPasswordRoom = null;
+          if (roomPasswordModal) roomPasswordModal.style.display = 'none';
+          await switchChat(target.id, target.name, false);
+        } else {
+          showToast(data.error || 'Oda şifresi hatalı!');
+        }
+      } catch (e) {
+        showToast('Şifre doğrulanamadı.');
+      }
+    };
+    roomPwSubmitBtn.addEventListener('click', verifyPwFn);
+    roomPwInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); verifyPwFn(); }
+    });
+  }
+  if (deleteRoomBtn) {
+    deleteRoomBtn.addEventListener('click', async () => {
+      if (activeChat.isDirect) return;
+      if (!confirm(`"${activeChat.name}" özel odasını silmek istediğine emin misin?`)) return;
+      try {
+        const res = await fetch(`/api/rooms/${encodeURIComponent(activeChat.id)}?handle=${encodeURIComponent(currentUser.handle)}`, {
+          method: 'DELETE'
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showToast('Özel oda silindi.');
+          await switchChat('genel', 'Genel Sohbet', false);
+        } else {
+          showToast(data.error || 'Oda silinemedi.');
+        }
+      } catch (e) {
+        showToast('Oda silinirken hata oluştu.');
+      }
+    });
+  }
+
+  // Clickable Profile Card Listeners
+  const activeChatInfoEl = document.querySelector('.active-chat-info');
+  if (activeChatInfoEl) {
+    activeChatInfoEl.addEventListener('click', () => {
+      if (activeChat.isDirect && activeChat.recipient) {
+        openUserProfileCard(activeChat.recipient);
+      }
+    });
+  }
+  if (closeProfileCardBtn && userProfileCardModal) {
+    closeProfileCardBtn.addEventListener('click', () => { userProfileCardModal.style.display = 'none'; });
+  }
+  if (pcardTag) {
+    pcardTag.addEventListener('click', () => {
+      if (activeProfileCardHandle) {
+        navigator.clipboard.writeText(activeProfileCardHandle).then(() => {
+          showToast(`ID Kopyalandı: ${activeProfileCardHandle}`);
+        }).catch(() => showToast(activeProfileCardHandle));
+      }
+    });
+  }
+  if (pcardDmBtn) {
+    pcardDmBtn.addEventListener('click', () => {
+      if (!activeProfileCardHandle) return;
+      const target = activeProfileCardHandle;
+      const name = target.split('#')[0];
+      if (userProfileCardModal) userProfileCardModal.style.display = 'none';
+      switchChat(getDmRoomId(currentUser.handle, target), name, true, target);
+    });
+  }
+  if (pcardVoiceBtn) {
+    pcardVoiceBtn.addEventListener('click', () => {
+      if (!activeProfileCardHandle) return;
+      const target = activeProfileCardHandle;
+      if (userProfileCardModal) userProfileCardModal.style.display = 'none';
+      startCallTo(target, false);
+    });
+  }
+  if (pcardVideoBtn) {
+    pcardVideoBtn.addEventListener('click', () => {
+      if (!activeProfileCardHandle) return;
+      const target = activeProfileCardHandle;
+      if (userProfileCardModal) userProfileCardModal.style.display = 'none';
+      startCallTo(target, true);
+    });
+  }
+  if (pcardEditSelfBtn) {
+    pcardEditSelfBtn.addEventListener('click', () => {
+      if (userProfileCardModal) userProfileCardModal.style.display = 'none';
+      openProfileModal();
     });
   }
 

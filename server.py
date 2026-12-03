@@ -14,7 +14,7 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, Body
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 import uvicorn
@@ -136,9 +136,19 @@ def init_db():
             description TEXT,
             icon TEXT,
             is_direct INTEGER DEFAULT 0,
+            password TEXT DEFAULT '',
+            created_by TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    for room_col in [
+        "ALTER TABLE rooms ADD COLUMN password TEXT DEFAULT ''",
+        "ALTER TABLE rooms ADD COLUMN created_by TEXT DEFAULT ''",
+    ]:
+        try:
+            cursor.execute(room_col)
+        except Exception:
+            pass
 
     # Mesajlar tablosu
     cursor.execute("""
@@ -399,6 +409,58 @@ def get_room_state_db(room_id: str) -> dict:
     }
 
 # ----------------- Connection Manager -----------------
+DEFAULT_ROOM_IDS = {"genel", "teknoloji", "oyun", "muzik"}
+
+CURATED_GIFS = [
+    {"id": "g1", "title": "Kahkaha Kriz", "category": "kahkaha", "tags": "kahkaha gulmek lol haha komik populer", "url": "https://media.giphy.com/media/10JhviFuU2gWD6/giphy.gif"},
+    {"id": "g2", "title": "Çok Komik", "category": "kahkaha", "tags": "lol komik gulme haha rofl", "url": "https://media.giphy.com/media/ZqlvCTNHpqrio/giphy.gif"},
+    {"id": "g3", "title": "Kedi Kahkaha", "category": "kahkaha", "tags": "kedi lol haha gulmek", "url": "https://media.giphy.com/media/CoDp6NnPlI4aQ/giphy.gif"},
+    {"id": "g4", "title": "Alaycı Gülüş", "category": "kahkaha", "tags": "siritma kahkaha meme komik", "url": "https://media.giphy.com/media/11mwI67GLeMvgA/giphy.gif"},
+    {"id": "g5", "title": "Efsane Alkış", "category": "alkis", "tags": "alkis bravo tebrik harika populer", "url": "https://media.giphy.com/media/l3q2XhfQ8oCkm1Ts4/giphy.gif"},
+    {"id": "g6", "title": "Ayakta Alkış", "category": "alkis", "tags": "alkis bravo respect clap", "url": "https://media.giphy.com/media/nbvFVPiEiJH6JOGIok/giphy.gif"},
+    {"id": "g7", "title": "Başparmak Onay", "category": "alkis", "tags": "onay tamam ok super bravo populer", "url": "https://media.giphy.com/media/111ebonMs90YLu/giphy.gif"},
+    {"id": "g8", "title": "Süper İş", "category": "alkis", "tags": "super harika mukemmel thumbs up", "url": "https://media.giphy.com/media/XreQmk7ETCak0/giphy.gif"},
+    {"id": "g9", "title": "Parti Dansı", "category": "dans", "tags": "dans parti eglence kutlama populer", "url": "https://media.giphy.com/media/blSTtZehjAZ8I/giphy.gif"},
+    {"id": "g10", "title": "Mutlu Dans", "category": "dans", "tags": "dans mutlu sevinç vibe", "url": "https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif"},
+    {"id": "g11", "title": "Kedi Vibe", "category": "dans", "tags": "kedi dans muzik ritim populer", "url": "https://media.giphy.com/media/jpbnoe3UIa8TU8LM13/giphy.gif"},
+    {"id": "g12", "title": "Kutlama Konfeti", "category": "dans", "tags": "kutlama parti konfeti dans", "url": "https://media.giphy.com/media/26tOZ42Mg6pbTUPHW/giphy.gif"},
+    {"id": "g13", "title": "Sevimli Kedi", "category": "kedi", "tags": "kedi tatli sevimli cat populer", "url": "https://media.giphy.com/media/mlvseq9yvZhba/giphy.gif"},
+    {"id": "g14", "title": "Hızlı Yazıyor", "category": "kedi", "tags": "kedi klavye yaziyor kod", "url": "https://media.giphy.com/media/o0vwzuFwCGAFO/giphy.gif"},
+    {"id": "g15", "title": "Kedi Şaşkın", "category": "kedi", "tags": "kedi saskin sok bakis", "url": "https://media.giphy.com/media/BzyTuYCmvSORqs1ABM/giphy.gif"},
+    {"id": "g16", "title": "Tatlı Kedi Bakışı", "category": "kedi", "tags": "kedi yavru gozler tatli", "url": "https://media.giphy.com/media/MDJ9IbxxvDUQM/giphy.gif"},
+    {"id": "g17", "title": "Mind Blown", "category": "saskin", "tags": "saskin sok beyin patlamasi wow populer", "url": "https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/giphy.gif"},
+    {"id": "g18", "title": "Pikachu Şok", "category": "saskin", "tags": "pikachu sok saskin meme", "url": "https://media.giphy.com/media/6nWhy3ulBL7GSCvKw6/giphy.gif"},
+    {"id": "g19", "title": "Neler Oluyor", "category": "saskin", "tags": "ne saskin kafa karisik", "url": "https://media.giphy.com/media/3o7btPCcdNniyf0ArS/giphy.gif"},
+    {"id": "g20", "title": "Popcorn İzliyor", "category": "saskin", "tags": "popcorn izle drama film", "url": "https://media.giphy.com/media/tyqcJoNjNv0Fq/giphy.gif"},
+    {"id": "g21", "title": "Kalp Yağmuru", "category": "ask", "tags": "kalp ask sevgi opucuk populer", "url": "https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif"},
+    {"id": "g22", "title": "Sarılma", "category": "ask", "tags": "sarilma hug ask sevgi dost", "url": "https://media.giphy.com/media/3M4NpbLCTxBqU/giphy.gif"},
+    {"id": "g23", "title": "Kalpli Gözler", "category": "ask", "tags": "ask kalp begeni tatli", "url": "https://media.giphy.com/media/c76IJLufpNwSULPk77/giphy.gif"},
+    {"id": "g24", "title": "Öpücük", "category": "ask", "tags": "opucuk ask kalp gonder", "url": "https://media.giphy.com/media/Vi0Ws3t4JSLOgdkaBq/giphy.gif"},
+    {"id": "g25", "title": "GG Kazandık", "category": "oyun", "tags": "gg win oyun zafer valorant pubg populer", "url": "https://media.giphy.com/media/3o6fJ1BM7R2EBRDnxK/giphy.gif"},
+    {"id": "g26", "title": "Oyun Modu", "category": "oyun", "tags": "oyun gamer klavye kontrol", "url": "https://media.giphy.com/media/13HgwGsXF0aiGY/giphy.gif"},
+    {"id": "g27", "title": "Çay / Kahve Keyfi", "category": "oyun", "tags": "kahve cay mola rahat", "url": "https://media.giphy.com/media/3oriO04qxVReM5rJEA/giphy.gif"},
+    {"id": "g28", "title": "Selam Millet", "category": "populer", "tags": "selam merhaba hey populer el salla", "url": "https://media.giphy.com/media/ASd0Ukj0y3qMM/giphy.gif"},
+]
+
+def get_rooms_list_db() -> list:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name, description, icon, is_direct, password, created_by FROM rooms WHERE is_direct = 0 ORDER BY created_at ASC")
+    res = []
+    for row in cursor.fetchall():
+        res.append({
+            "id": row["id"],
+            "name": row["name"],
+            "description": row["description"] or "",
+            "icon": row["icon"] or "💬",
+            "is_direct": row["is_direct"],
+            "has_password": bool((row["password"] or "").strip()),
+            "created_by": row["created_by"] or "",
+        })
+    conn.close()
+    return res
+
 class ConnectionManager:
     def __init__(self):
         # room_id -> set of WebSockets
@@ -409,6 +471,32 @@ class ConnectionManager:
         self.online_users: Dict[str, Set[WebSocket]] = {}
         # websocket -> active room_id
         self.socket_rooms: Dict[WebSocket, str] = {}
+        # room_id -> { handle_lower: member_dict }
+        self.voice_rooms: Dict[str, Dict[str, dict]] = {}
+
+    def get_voice_rooms_snapshot(self) -> dict:
+        return {
+            rid: list(members.values())
+            for rid, members in self.voice_rooms.items()
+            if members
+        }
+
+    def leave_all_voice_rooms(self, handle: str) -> list:
+        key = (handle or "").lower()
+        left_rooms = []
+        for rid in list(self.voice_rooms.keys()):
+            if key in self.voice_rooms[rid]:
+                del self.voice_rooms[rid][key]
+                left_rooms.append(rid)
+                if not self.voice_rooms[rid]:
+                    del self.voice_rooms[rid]
+        return left_rooms
+
+    async def broadcast_voice_rooms(self):
+        await self.broadcast_all({
+            "type": "voice_rooms_update",
+            "voice_rooms": self.get_voice_rooms_snapshot()
+        })
 
     async def connect(self, websocket: WebSocket, username: str, tag: str, handle: str, status_text: str = "", color: str = ""):
         await websocket.accept()
@@ -435,6 +523,13 @@ class ConnectionManager:
         self.online_users[handle].add(websocket)
 
         await self.broadcast_user_list()
+        try:
+            await websocket.send_text(json.dumps({
+                "type": "voice_rooms_update",
+                "voice_rooms": self.get_voice_rooms_snapshot()
+            }))
+        except Exception:
+            pass
 
         # Karşı taraf internete bağlandığı için gönderilen 'sent' mesajları 'delivered' (2 beyaz tik) yap
         try:
@@ -467,18 +562,21 @@ class ConnectionManager:
                 info["color"] = profile.get("color", "#10b981")
                 info["spotify_track"] = parse_spotify_track(profile.get("spotify_track"))
 
-    def disconnect(self, websocket: WebSocket):
+    def disconnect(self, websocket: WebSocket) -> list:
         info = self.user_info.pop(websocket, None)
+        left_voice = []
         if info:
             handle = info["handle"]
             if handle in self.online_users:
                 self.online_users[handle].discard(websocket)
                 if not self.online_users[handle]:
                     del self.online_users[handle]
+                    left_voice = self.leave_all_voice_rooms(handle)
 
         old_room = self.socket_rooms.pop(websocket, None)
         if old_room and old_room in self.room_connections:
             self.room_connections[old_room].discard(websocket)
+        return left_voice
 
     async def join_room(self, websocket: WebSocket, room_id: str):
         old_room = self.socket_rooms.get(websocket)
@@ -594,13 +692,123 @@ app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 @app.get("/api/rooms")
 def get_rooms():
+    return get_rooms_list_db()
+
+@app.post("/api/rooms/create")
+async def create_custom_room(payload: dict = Body(...)):
+    name = str(payload.get("name", "") or "").strip()[:36]
+    description = str(payload.get("description", "") or "").strip()[:90]
+    icon = str(payload.get("icon", "🔥") or "🔥").strip()[:8]
+    password = str(payload.get("password", "") or "").strip()[:32]
+    created_by = str(payload.get("created_by", "") or "").strip()[:60]
+
+    if len(name) < 2:
+        return {"ok": False, "error": "Oda adı en az 2 karakter olmalıdır."}
+
+    room_id = f"room_{uuid.uuid4().hex[:8]}"
     conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    cursor.execute("SELECT id, name, description, icon, is_direct FROM rooms WHERE is_direct = 0")
-    rooms = [dict(row) for row in cursor.fetchall()]
+    cursor.execute("""
+        INSERT INTO rooms (id, name, description, icon, is_direct, password, created_by)
+        VALUES (?, ?, ?, ?, 0, ?, ?)
+    """, (room_id, name, description or "Özel sohbet odası", icon, password, created_by))
+    conn.commit()
     conn.close()
-    return rooms
+
+    rooms_list = get_rooms_list_db()
+    created_room = next((r for r in rooms_list if r["id"] == room_id), {
+        "id": room_id, "name": name, "description": description, "icon": icon,
+        "is_direct": 0, "has_password": bool(password), "created_by": created_by
+    })
+    await manager.broadcast_all({"type": "rooms_updated", "rooms": rooms_list})
+    return {"ok": True, "room": created_room, "rooms": rooms_list}
+
+@app.post("/api/rooms/verify_password")
+def verify_room_password(payload: dict = Body(...)):
+    room_id = str(payload.get("room_id", "") or "").strip()
+    password = str(payload.get("password", "") or "").strip()
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT password FROM rooms WHERE id = ? AND is_direct = 0", (room_id,))
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return {"ok": False, "error": "Oda bulunamadı."}
+    stored_pw = (row[0] or "").strip()
+    if not stored_pw or password == stored_pw:
+        return {"ok": True}
+    return {"ok": False, "error": "Oda şifresi hatalı!"}
+
+@app.delete("/api/rooms/{room_id}")
+async def delete_custom_room(room_id: str, handle: str = ""):
+    if room_id in DEFAULT_ROOM_IDS:
+        return {"ok": False, "error": "Varsayılan odalar silinemez."}
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT created_by FROM rooms WHERE id = ? AND is_direct = 0", (room_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return {"ok": False, "error": "Oda bulunamadı."}
+    owner = (row[0] or "").strip()
+    if owner and handle.strip().lower() != owner.lower():
+        conn.close()
+        return {"ok": False, "error": "Bu odayı sadece kurucusu silebilir!"}
+    cursor.execute("DELETE FROM rooms WHERE id = ?", (room_id,))
+    cursor.execute("DELETE FROM watch_streams WHERE room_id = ?", (room_id,))
+    cursor.execute("DELETE FROM pinned_messages WHERE room_id = ?", (room_id,))
+    conn.commit()
+    conn.close()
+
+    if room_id in manager.voice_rooms:
+        del manager.voice_rooms[room_id]
+        await manager.broadcast_voice_rooms()
+
+    rooms_list = get_rooms_list_db()
+    await manager.broadcast_all({"type": "rooms_updated", "rooms": rooms_list})
+    await manager.broadcast_all({"type": "room_deleted", "room_id": room_id})
+    return {"ok": True, "rooms": rooms_list}
+
+@app.get("/api/voice_rooms")
+def get_voice_rooms():
+    return manager.get_voice_rooms_snapshot()
+
+@app.get("/api/gifs/search")
+def search_gifs(q: str = "", category: str = ""):
+    query = (q or "").strip().lower()
+    cat = (category or "").strip().lower()
+
+    giphy_key = os.environ.get("GIPHY_API_KEY", "").strip()
+    if giphy_key and query:
+        try:
+            import urllib.request
+            import urllib.parse
+            api_url = f"https://api.giphy.com/v1/gifs/search?api_key={urllib.parse.quote(giphy_key)}&q={urllib.parse.quote(query)}&limit=20&rating=pg-13"
+            req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            items = []
+            for g in data.get("data", []):
+                url = g.get("images", {}).get("fixed_height", {}).get("url") or g.get("images", {}).get("original", {}).get("url")
+                if url:
+                    items.append({"id": g.get("id", ""), "title": g.get("title", "GIF"), "category": "search", "url": url})
+            if items:
+                return {"ok": True, "gifs": items}
+        except Exception:
+            pass
+
+    results = []
+    for g in CURATED_GIFS:
+        if query:
+            hay = f"{g['title']} {g['category']} {g['tags']}".lower()
+            if query in hay:
+                results.append(g)
+        elif cat and cat != "populer":
+            if g["category"] == cat:
+                results.append(g)
+        else:
+            results.append(g)
+    return {"ok": True, "gifs": results}
 
 @app.get("/api/profiles")
 def get_profiles():
@@ -1285,6 +1493,8 @@ async def websocket_endpoint(websocket: WebSocket):
                             preview = "🎮 Mini Oyun"
                         elif m_row["msg_type"] == "location":
                             preview = "📍 Konum Paylaşımı"
+                        elif m_row["msg_type"] == "gif":
+                            preview = "🎞️ GIF"
                         preview = preview[:120]
 
                         cursor.execute("""
@@ -1718,6 +1928,82 @@ async def websocket_endpoint(websocket: WebSocket):
                     "signal": signal
                 }, exclude_ws=websocket)
 
+            elif action == "voice_join":
+                room_id = payload.get("room_id") or "genel"
+                prev_left = manager.leave_all_voice_rooms(handle)
+                for old_rid in prev_left:
+                    if old_rid != room_id:
+                        for m_key in list(manager.voice_rooms.get(old_rid, {}).keys()):
+                            await manager.send_to_user(m_key, {
+                                "type": "voice_peer_left",
+                                "room_id": old_rid,
+                                "handle": handle
+                            })
+
+                prof_now = get_profile_db(handle)
+                member_obj = {
+                    "handle": handle,
+                    "username": username,
+                    "tag": tag,
+                    "avatar_url": prof_now.get("avatar_url", ""),
+                    "color": prof_now.get("color", "#10b981"),
+                    "muted": bool(payload.get("muted", False)),
+                    "deafened": bool(payload.get("deafened", False)),
+                    "speaking": False,
+                }
+                room_bucket = manager.voice_rooms.setdefault(room_id, {})
+                existing_peers = [m for k, m in room_bucket.items() if k != handle.lower()]
+                room_bucket[handle.lower()] = member_obj
+
+                for peer in existing_peers:
+                    await manager.send_to_user(peer["handle"], {
+                        "type": "voice_peer_joined",
+                        "room_id": room_id,
+                        "peer": member_obj
+                    }, exclude_ws=websocket)
+
+                await websocket.send_text(json.dumps({
+                    "type": "voice_joined",
+                    "room_id": room_id,
+                    "peers": existing_peers
+                }))
+                await manager.broadcast_voice_rooms()
+
+            elif action == "voice_leave":
+                left_rooms = manager.leave_all_voice_rooms(handle)
+                for rid in left_rooms:
+                    for peer in list(manager.voice_rooms.get(rid, {}).values()):
+                        await manager.send_to_user(peer["handle"], {
+                            "type": "voice_peer_left",
+                            "room_id": rid,
+                            "handle": handle
+                        })
+                await manager.broadcast_voice_rooms()
+
+            elif action == "voice_state":
+                room_id = payload.get("room_id")
+                if room_id and room_id in manager.voice_rooms and handle.lower() in manager.voice_rooms[room_id]:
+                    entry = manager.voice_rooms[room_id][handle.lower()]
+                    if "muted" in payload:
+                        entry["muted"] = bool(payload.get("muted"))
+                    if "deafened" in payload:
+                        entry["deafened"] = bool(payload.get("deafened"))
+                    if "speaking" in payload:
+                        entry["speaking"] = bool(payload.get("speaking"))
+                    await manager.broadcast_voice_rooms()
+
+            elif action == "voice_signal":
+                target_user = payload.get("target_user")
+                room_id = payload.get("room_id")
+                signal = payload.get("signal")
+                if target_user and signal:
+                    await manager.send_to_user(target_user, {
+                        "type": "voice_signal",
+                        "room_id": room_id,
+                        "sender": handle,
+                        "signal": signal
+                    }, exclude_ws=websocket)
+
             elif action == "end_call":
                 target_user = payload.get("target_user")
                 if target_user:
@@ -1727,11 +2013,29 @@ async def websocket_endpoint(websocket: WebSocket):
                     }, exclude_ws=websocket)
 
     except WebSocketDisconnect:
-        manager.disconnect(websocket)
+        left_voice = manager.disconnect(websocket)
+        for rid in left_voice:
+            for peer in list(manager.voice_rooms.get(rid, {}).values()):
+                await manager.send_to_user(peer["handle"], {
+                    "type": "voice_peer_left",
+                    "room_id": rid,
+                    "handle": handle
+                })
         await manager.broadcast_user_list()
+        if left_voice:
+            await manager.broadcast_voice_rooms()
     except Exception:
-        manager.disconnect(websocket)
+        left_voice = manager.disconnect(websocket)
+        for rid in left_voice:
+            for peer in list(manager.voice_rooms.get(rid, {}).values()):
+                await manager.send_to_user(peer["handle"], {
+                    "type": "voice_peer_left",
+                    "room_id": rid,
+                    "handle": handle
+                })
         await manager.broadcast_user_list()
+        if left_voice:
+            await manager.broadcast_voice_rooms()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))

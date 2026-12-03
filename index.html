@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body class="dark-theme">
@@ -73,6 +73,9 @@
       <div class="rail-rooms-list" id="rail-rooms-list">
         <!-- Dynamic Room Icons -->
       </div>
+      <button type="button" class="rail-action-btn rail-add-btn" id="rail-add-room-btn" title="Özel Oda Oluştur">
+        <i class="fa-solid fa-plus"></i>
+      </button>
       <div class="rail-spacer"></div>
       <button type="button" class="rail-action-btn" id="rail-radio-btn" title="Canlı Radyo">
         <i class="fa-solid fa-radio"></i>
@@ -126,6 +129,36 @@
         </div>
       </div>
 
+      <!-- Discord-Style Voice Channel Box -->
+      <div class="voice-channel-box" id="voice-channel-box">
+        <div class="voice-channel-header">
+          <div class="voice-channel-title-wrap">
+            <i class="fa-solid fa-volume-high"></i>
+            <span id="voice-channel-title">Sesli Kanal — Genel</span>
+          </div>
+          <span class="voice-channel-count" id="voice-channel-count">0 kişi</span>
+        </div>
+        <div class="voice-channel-members" id="voice-channel-members">
+          <span class="voice-empty-hint">Sesli odada kimse yok, ilk sen katıl!</span>
+        </div>
+        <div class="voice-channel-actions">
+          <button type="button" class="voice-join-btn" id="voice-join-btn">
+            <i class="fa-solid fa-headphones"></i> Sesliye Katıl
+          </button>
+          <div class="voice-active-controls" id="voice-active-controls" style="display: none;">
+            <button type="button" class="voice-ctrl-icon-btn" id="voice-mute-btn" title="Mikrofonu Kapat / Aç">
+              <i class="fa-solid fa-microphone"></i>
+            </button>
+            <button type="button" class="voice-ctrl-icon-btn" id="voice-deafen-btn" title="Sesi Kapat / Aç (Sağırlaştır)">
+              <i class="fa-solid fa-headphones"></i>
+            </button>
+            <button type="button" class="voice-ctrl-icon-btn danger" id="voice-leave-btn" title="Sesli Kanaldan Ayrıl">
+              <i class="fa-solid fa-phone-slash"></i> Ayrıl
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="sidebar-section-title">
         <span><i class="fa-solid fa-users"></i> Çevrimiçi Kişiler (<span id="online-count">0</span>)</span>
       </div>
@@ -156,6 +189,12 @@
           </div>
         </div>
         <div class="chat-header-actions">
+          <button class="icon-btn danger-header-btn" id="delete-room-btn" title="Özel Odayı Sil" style="display: none;">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+          <button class="icon-btn" id="header-voice-btn" title="Sesli Kanala Katıl">
+            <i class="fa-solid fa-volume-high"></i>
+          </button>
           <button class="icon-btn" id="watch-together-btn" title="Birlikte İzle (YouTube / Video Odası)">
             <i class="fa-solid fa-tv"></i>
           </button>
@@ -359,6 +398,9 @@
           <i class="fa-regular fa-face-smile"></i>
         </button>
 
+        <!-- GIF Picker Button -->
+        <button type="button" class="icon-btn gif-btn-pill" id="gif-btn" title="GIF Gönder">GIF</button>
+
         <!-- Plus Tools Menu Button (Poll, Games, Watch Together) -->
         <button class="icon-btn" id="tools-btn" title="Anket, Mini Oyun, Birlikte İzle">
           <i class="fa-solid fa-circle-plus"></i>
@@ -416,6 +458,13 @@
             <small>Müzik ve radyo istasyonları</small>
           </div>
         </button>
+        <button class="tools-menu-item" id="open-gif-menu-btn">
+          <span class="tools-icon gif"><i class="fa-solid fa-photo-film"></i></span>
+          <div>
+            <strong>GIF Gönder</strong>
+            <small>Eğlenceli animasyonlar</small>
+          </div>
+        </button>
         <button class="tools-menu-item" id="share-location-btn">
           <span class="tools-icon location"><i class="fa-solid fa-location-dot"></i></span>
           <div>
@@ -451,6 +500,30 @@
         <div class="emoji-nav-tabs" id="emoji-nav-tabs"></div>
         <div class="emoji-scroll-content" id="emoji-scroll-content"></div>
       </div>
+
+      <!-- GIF Picker Popover -->
+      <div class="gif-picker-container" id="gif-picker" style="display: none;">
+        <div class="gif-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="gif-search-input" placeholder="GIF ara (kahkaha, dans, oyun...)">
+          <button type="button" class="icon-btn close-btn-sm" id="close-gif-picker-btn" title="Kapat"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="gif-cat-chips" id="gif-cat-chips">
+          <button type="button" class="gif-cat-btn active" data-gif-cat="populer">Popüler</button>
+          <button type="button" class="gif-cat-btn" data-gif-cat="kahkaha">Kahkaha</button>
+          <button type="button" class="gif-cat-btn" data-gif-cat="alkis">Alkış</button>
+          <button type="button" class="gif-cat-btn" data-gif-cat="dans">Dans</button>
+          <button type="button" class="gif-cat-btn" data-gif-cat="kedi">Kedi</button>
+          <button type="button" class="gif-cat-btn" data-gif-cat="saskin">Şaşkın</button>
+          <button type="button" class="gif-cat-btn" data-gif-cat="ask">Aşk</button>
+          <button type="button" class="gif-cat-btn" data-gif-cat="oyun">Oyun</button>
+        </div>
+        <div class="gif-grid" id="gif-grid"></div>
+        <div class="gif-custom-row">
+          <input type="text" id="gif-custom-url" class="feature-input" placeholder="Özel GIF URL yapıştır (https://...gif)">
+          <button type="button" class="gif-custom-send-btn" id="gif-custom-send-btn">Gönder</button>
+        </div>
+      </div>
     </main>
   </div>
 
@@ -484,6 +557,11 @@
             <button type="button" class="status-preset-chip" data-status="🎧 Müzik Dinliyor">🎧 Müzik Dinliyor</button>
             <button type="button" class="status-preset-chip" data-status="🍿 Film İzliyor">🍿 Film İzliyor</button>
             <button type="button" class="status-preset-chip" data-status="☕ Molada">☕ Molada</button>
+            <button type="button" class="status-preset-chip" data-status="🎮 Valorant Oynuyor">🎮 Valorant Oynuyor</button>
+            <button type="button" class="status-preset-chip" data-status="🎮 PUBG Oynuyor">🎮 PUBG Oynuyor</button>
+            <button type="button" class="status-preset-chip" data-status="🎮 CS2 Oynuyor">🎮 CS2 Oynuyor</button>
+            <button type="button" class="status-preset-chip" data-status="🎮 LoL Oynuyor">🎮 LoL Oynuyor</button>
+            <button type="button" class="status-preset-chip" data-status="📺 YouTube İzliyor">📺 YouTube İzliyor</button>
           </div>
         </div>
 
@@ -806,11 +884,116 @@
     </div>
   </div>
 
+  <!-- Create Custom Room Modal -->
+  <div id="create-room-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card create-room-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-door-open"></i> Özel Oda Oluştur</h3>
+        <button class="icon-btn close-btn-sm" id="close-create-room-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div class="form-group">
+          <label>Oda İkonu Seç</label>
+          <div class="room-icon-picker" id="new-room-icon-picker">
+            <button type="button" class="room-icon-opt active" data-room-icon="🔥">🔥</button>
+            <button type="button" class="room-icon-opt" data-room-icon="🎮">🎮</button>
+            <button type="button" class="room-icon-opt" data-room-icon="🎧">🎧</button>
+            <button type="button" class="room-icon-opt" data-room-icon="🎬">🎬</button>
+            <button type="button" class="room-icon-opt" data-room-icon="☕">☕</button>
+            <button type="button" class="room-icon-opt" data-room-icon="🚀">🚀</button>
+            <button type="button" class="room-icon-opt" data-room-icon="👑">👑</button>
+            <button type="button" class="room-icon-opt" data-room-icon="⚽">⚽</button>
+            <button type="button" class="room-icon-opt" data-room-icon="🌙">🌙</button>
+            <button type="button" class="room-icon-opt" data-room-icon="🔒">🔒</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="new-room-name">Oda Adı</label>
+          <input type="text" id="new-room-name" class="feature-input" placeholder="Örn: Gece Tayfası, Valorant Ekibi..." maxlength="36">
+        </div>
+        <div class="form-group">
+          <label for="new-room-desc">Açıklama (İsteğe bağlı)</label>
+          <input type="text" id="new-room-desc" class="feature-input" placeholder="Oda hakkında kısa açıklama" maxlength="90">
+        </div>
+        <div class="form-group">
+          <label for="new-room-password">Oda Şifresi (İsteğe bağlı — Boş bırakırsan herkese açık)</label>
+          <input type="password" id="new-room-password" class="feature-input" placeholder="Şifreli özel oda için şifre belirle" maxlength="32">
+        </div>
+        <button type="button" class="btn-primary w-100" id="create-room-submit-btn">
+          <i class="fa-solid fa-plus"></i> Odayı Oluştur
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room Password Prompt Modal -->
+  <div id="room-password-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card" style="max-width: 380px;">
+      <div class="call-picker-header">
+        <h3 id="room-pw-title"><i class="fa-solid fa-lock"></i> Kilitli Oda</h3>
+        <button class="icon-btn close-btn-sm" id="close-room-pw-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">
+          Bu özel odaya girmek için oda şifresini girin:
+        </p>
+        <input type="password" id="room-pw-input" class="feature-input" placeholder="Oda şifresi...">
+        <button type="button" class="btn-primary w-100" id="room-pw-submit-btn" style="margin-top: 10px;">
+          <i class="fa-solid fa-key"></i> Odaya Gir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clickable User Profile Card Modal -->
+  <div id="user-profile-card-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card profile-card-modal">
+      <div class="pcard-banner" id="pcard-banner">
+        <button type="button" class="icon-btn close-btn-sm pcard-close-btn" id="close-profile-card-btn">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="pcard-body">
+        <div class="pcard-avatar-row">
+          <div class="pcard-avatar-wrap">
+            <div class="avatar pcard-avatar" id="pcard-avatar">U</div>
+            <span class="pcard-status-dot" id="pcard-status-dot"></span>
+          </div>
+          <span class="pcard-online-pill" id="pcard-online-label">Çevrimiçi</span>
+        </div>
+        <div class="pcard-identity">
+          <h3 id="pcard-name">Kullanıcı</h3>
+          <span class="pcard-tag-pill" id="pcard-tag" title="ID'yi Kopyala">#0000</span>
+        </div>
+        <div class="pcard-status-box">
+          <span class="pcard-section-label">DURUM & AKTİVİTE</span>
+          <p id="pcard-status-text">🟢 Müsait</p>
+        </div>
+        <div class="pcard-spotify-box" id="pcard-spotify-box" style="display: none;"></div>
+        <div class="pcard-actions" id="pcard-actions">
+          <button type="button" class="pcard-action-btn primary" id="pcard-dm-btn">
+            <i class="fa-solid fa-message"></i> Mesaj At
+          </button>
+          <button type="button" class="pcard-action-btn" id="pcard-voice-btn">
+            <i class="fa-solid fa-phone"></i> Sesli Ara
+          </button>
+          <button type="button" class="pcard-action-btn" id="pcard-video-btn">
+            <i class="fa-solid fa-video"></i> Görüntülü
+          </button>
+          <button type="button" class="pcard-action-btn primary w-100" id="pcard-edit-self-btn" style="display: none;">
+            <i class="fa-solid fa-user-pen"></i> Profilimi Düzenle
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Audio Elements & Toast Container -->
   <audio id="remote-audio" autoplay playsinline></audio>
   <audio id="radio-audio" preload="none"></audio>
   <audio id="audio-notif" preload="auto"></audio>
   <audio id="audio-ringtone" loop preload="auto"></audio>
+  <div id="voice-remote-audios" style="display: none;"></div>
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
