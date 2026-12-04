@@ -5581,6 +5581,19 @@ body.light-theme .lang-option-card.active {
   flex-shrink: 0;
 }
 
+.lang-code-badge {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  min-width: 30px;
+  text-align: center;
+  color: #e2e8f0;
+}
+
+body.light-theme .lang-code-badge {
+  color: #1e293b;
+}
+
 .lang-names {
   display: flex;
   flex-direction: column;
@@ -5759,4 +5772,298 @@ html[dir="rtl"] .lang-close-btn {
     min-width: 28px;
     font-size: 11px;
   }
+}
+
+/* ===== YouTube Profile Integration (mirrors Spotify) ===== */
+.room-rail .nav-menu-btn.youtube-rail-btn i {
+  color: #ff0000;
+}
+
+.my-youtube-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 0, 0, 0.14);
+  color: #ff6b6b;
+  font-size: 10.5px;
+  font-weight: 600;
+  max-width: 100%;
+  overflow: hidden;
+  cursor: pointer;
+}
+.my-youtube-badge span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.youtube-now-playing {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #ff6b6b;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.youtube-now-playing span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-youtube-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 0, 0, 0.16);
+  color: #ff6b6b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.youtube-profile-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 0, 0, 0.28);
+  background: rgba(255, 0, 0, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.youtube-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ff6b6b;
+}
+
+.youtube-clear-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.youtube-clear-btn:hover {
+  color: #ef4444;
+}
+
+.youtube-link-row,
+.youtube-manual-row {
+  display: flex;
+  gap: 7px;
+}
+
+.youtube-resolve-btn {
+  padding: 0 14px;
+  border-radius: 10px;
+  border: none;
+  background: #ff0000;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.youtube-resolve-btn:hover {
+  background: #cc0000;
+}
+
+.youtube-preview-chip,
+.rpanel-youtube-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 0, 0, 0.14);
+  color: #fca5a5;
+  font-size: 12px;
+  font-weight: 600;
+}
+.youtube-preview-chip img {
+  width: 34px;
+  height: 24px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+.pcard-youtube-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  background: rgba(255, 0, 0, 0.1);
+  border: 1px solid rgba(255, 0, 0, 0.25);
+  border-radius: 12px;
+  padding: 9px 11px;
+}
+.pcard-youtube-box img {
+  width: 44px;
+  height: 32px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.pcard-yt-icon {
+  font-size: 24px;
+  color: #ff0000;
+}
+.pcard-yt-link {
+  color: #ff4d4d;
+  font-size: 14px;
+}
+
+/* ===== WhatsApp Web / Desktop Aesthetic Redesign ===== */
+body.dark-theme.theme-midnight,
+body.dark-theme:not(.theme-cyberpunk):not(.theme-ocean) {
+  --accent: #00a884;
+  --accent-hover: #029070;
+  --bg-app: #0b141a;
+  --bg-nav: #111b21;
+  --bg-sidebar: #111b21;
+  --bg-chat: #0b141a;
+  --bg-header: #202c33;
+  --bg-card: #202c33;
+  --bg-input: #2a3942;
+  --bg-hover: #202c33;
+  --bubble-me: #005c4b;
+  --bubble-me-text: #e9edef;
+  --bubble-other: #202c33;
+  --bubble-other-text: #e9edef;
+  --text-main: #e9edef;
+  --text-muted: #8696a0;
+  --border-color: rgba(134, 150, 160, 0.16);
+}
+
+body.light-theme {
+  --accent: #00a884;
+  --accent-hover: #008069;
+  --bg-app: #eae6df;
+  --bg-nav: #f0f2f5;
+  --bg-sidebar: #ffffff;
+  --bg-chat: #efeae2;
+  --bg-header: #f0f2f5;
+  --bg-card: #ffffff;
+  --bg-input: #ffffff;
+  --bg-hover: #f5f6f6;
+  --bubble-me: #d9fdd3;
+  --bubble-me-text: #111b21;
+  --bubble-other: #ffffff;
+  --bubble-other-text: #111b21;
+  --text-main: #111b21;
+  --text-muted: #667781;
+  --border-color: rgba(17, 27, 33, 0.09);
+}
+
+.chat-area {
+  background-color: var(--bg-chat);
+  background-image:
+    radial-gradient(rgba(134, 150, 160, 0.06) 1px, transparent 1px),
+    radial-gradient(rgba(0, 168, 132, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+body.light-theme .chat-area {
+  background-image:
+    radial-gradient(rgba(17, 27, 33, 0.055) 1px, transparent 1px),
+    radial-gradient(rgba(0, 128, 105, 0.035) 1px, transparent 1px);
+}
+
+.nav-brand-row .rail-brand,
+.mobile-brand-icon {
+  background: #00a884 !important;
+  box-shadow: 0 4px 14px rgba(0, 168, 132, 0.35) !important;
+}
+
+.room-rail .nav-menu-btn.active {
+  background: rgba(0, 168, 132, 0.16) !important;
+  color: #00a884 !important;
+  border-color: rgba(0, 168, 132, 0.32) !important;
+  box-shadow: none !important;
+}
+
+body.light-theme .room-rail .nav-menu-btn.active {
+  background: rgba(0, 168, 132, 0.14) !important;
+  color: #008069 !important;
+}
+
+.chat-item {
+  border-radius: 10px;
+}
+
+.chat-item.active {
+  background: #2a3942 !important;
+  border-color: transparent !important;
+}
+
+body.light-theme .chat-item.active {
+  background: #f0f2f5 !important;
+}
+
+.unread-badge,
+.nav-pill-badge {
+  background: #00a884 !important;
+  color: #111b21 !important;
+  font-weight: 700;
+}
+
+.message-row.me .message-bubble.bubble {
+  background: var(--bubble-me) !important;
+  color: var(--bubble-me-text) !important;
+  border-radius: 10px !important;
+  border-top-right-radius: 2px !important;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.15) !important;
+}
+
+.message-row.other .message-bubble.bubble {
+  background: var(--bubble-other) !important;
+  color: var(--bubble-other-text) !important;
+  border-radius: 10px !important;
+  border-top-left-radius: 2px !important;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.14) !important;
+}
+
+body.light-theme .message-row.me .msg-time,
+body.light-theme .message-row.me .msg-edited-badge {
+  color: #667781 !important;
+}
+
+.send-btn {
+  background: #00a884 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 10px rgba(0, 168, 132, 0.32) !important;
+}
+
+.chat-header,
+.chat-input-bar {
+  background: var(--bg-header) !important;
+}
+
+.story-ring {
+  background: linear-gradient(135deg, #00a884, #25d366) !important;
+}
+
+.mob-nav-btn.active {
+  color: #00a884 !important;
+}
+
+body.light-theme .mob-nav-btn.active {
+  color: #008069 !important;
 }

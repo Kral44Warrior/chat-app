@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20260407">
+  <link rel="stylesheet" href="/static/style.css?v=20260409">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -57,8 +57,16 @@
           <div class="lang-names"><strong>हिन्दी</strong><small>Hindi</small></div>
         </button>
         <button type="button" class="lang-option-card" data-lang="ku">
-          <span class="lang-flag">☀️</span>
-          <div class="lang-names"><strong>Kurdî</strong><small>Kurdish</small></div>
+          <span class="lang-flag lang-code-badge">KU</span>
+          <div class="lang-names"><strong>Kurmancî</strong><small>Kurmanji</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="ckb">
+          <span class="lang-flag lang-code-badge">CKB</span>
+          <div class="lang-names"><strong>سۆرانی</strong><small>Sorani</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="zza">
+          <span class="lang-flag lang-code-badge">ZZA</span>
+          <div class="lang-names"><strong>Zazakî</strong><small>Zazaki</small></div>
         </button>
         <button type="button" class="lang-option-card" data-lang="pt">
           <span class="lang-flag">🇵🇹</span>
@@ -155,9 +163,9 @@
           <span data-i18n="nav_people">Kişiler</span>
           <span class="nav-pill-badge subtle" id="nav-online-pill">0</span>
         </button>
-        <button type="button" class="rail-action-btn nav-menu-btn" id="rail-radio-btn" title="Canlı Radyo">
-          <i class="fa-solid fa-radio"></i>
-          <span data-i18n="nav_radio">Radyo</span>
+        <button type="button" class="rail-action-btn youtube-rail-btn nav-menu-btn" id="rail-youtube-btn" title="YouTube Durumu">
+          <i class="fa-brands fa-youtube"></i>
+          <span data-i18n="nav_youtube">YouTube</span>
         </button>
         <button type="button" class="rail-action-btn spotify-rail-btn nav-menu-btn" id="rail-spotify-btn" title="Spotify Durumu">
           <i class="fa-brands fa-spotify"></i>
@@ -188,6 +196,7 @@
             </div>
             <span class="my-status"><span class="status-indicator online" id="my-status-dot"></span> <span id="my-status-text">Müsait</span> <i class="fa-solid fa-pen profile-edit-hint"></i></span>
             <span class="my-spotify-badge" id="my-spotify-badge" style="display: none;"></span>
+            <span class="my-youtube-badge" id="my-youtube-badge" style="display: none;"></span>
           </div>
         </div>
         <div class="sidebar-actions nav-footer-actions">
@@ -372,34 +381,6 @@
         </button>
       </div>
 
-      <!-- Persistent Radio Mini Player Bar -->
-      <div class="radio-mini-bar" id="radio-mini-bar" style="display: none;">
-        <div class="radio-mini-left">
-          <div class="radio-eq" id="radio-eq">
-            <span></span><span></span><span></span>
-          </div>
-          <div class="radio-mini-meta">
-            <span class="radio-mini-label">CANLI RADYO</span>
-            <strong id="radio-mini-station">İstasyon</strong>
-          </div>
-        </div>
-        <div class="radio-mini-controls">
-          <button type="button" class="radio-ctrl-btn" id="radio-mini-toggle" title="Oynat / Duraklat">
-            <i class="fa-solid fa-pause"></i>
-          </button>
-          <div class="radio-vol-wrap" title="Ses Seviyesi">
-            <i class="fa-solid fa-volume-high"></i>
-            <input type="range" id="radio-volume-slider" min="0" max="1" step="0.05" value="0.7">
-          </div>
-          <button type="button" class="radio-ctrl-btn" id="radio-mini-open" title="Radyo İstasyonları">
-            <i class="fa-solid fa-list"></i>
-          </button>
-          <button type="button" class="radio-ctrl-btn danger" id="radio-mini-stop" title="Radyoyu Kapat">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-      </div>
-
       <!-- Watch Together Panel (YouTube / Video Odası) -->
       <div class="watch-together-panel" id="watch-together-panel" style="display: none;">
         <div class="watch-top-bar">
@@ -577,13 +558,6 @@
             <small data-i18n="tool_watch_sub">Senkronize YouTube izle</small>
           </div>
         </button>
-        <button class="tools-menu-item" id="open-radio-menu-btn">
-          <span class="tools-icon radio"><i class="fa-solid fa-radio"></i></span>
-          <div>
-            <strong data-i18n="tool_radio">Canlı Radyo</strong>
-            <small data-i18n="tool_radio_sub">Müzik ve radyo istasyonları</small>
-          </div>
-        </button>
         <button class="tools-menu-item" id="open-gif-menu-btn">
           <span class="tools-icon gif"><i class="fa-solid fa-photo-film"></i></span>
           <div>
@@ -704,6 +678,7 @@
         <div class="rpanel-about-card">
           <p id="rpanel-about-text">Herkes için genel sohbet ve muhabbet odası</p>
           <div id="rpanel-spotify-slot" style="display: none;"></div>
+          <div id="rpanel-youtube-slot" style="display: none;"></div>
         </div>
       </div>
     </aside>
@@ -718,9 +693,9 @@
         <i class="fa-solid fa-user-group"></i>
         <span data-i18n="mob_groups">Gruplar</span>
       </button>
-      <button type="button" class="mob-nav-btn" id="mob-nav-radio">
-        <i class="fa-solid fa-radio"></i>
-        <span data-i18n="mob_radio">Radyo</span>
+      <button type="button" class="mob-nav-btn" id="mob-nav-youtube">
+        <i class="fa-brands fa-youtube"></i>
+        <span data-i18n="mob_youtube">YouTube</span>
       </button>
       <button type="button" class="mob-nav-btn" id="mob-nav-search">
         <i class="fa-solid fa-magnifying-glass"></i>
@@ -763,11 +738,6 @@
             <button type="button" class="status-preset-chip" data-status="🎧 Müzik Dinliyor">🎧 Müzik Dinliyor</button>
             <button type="button" class="status-preset-chip" data-status="🍿 Film İzliyor">🍿 Film İzliyor</button>
             <button type="button" class="status-preset-chip" data-status="☕ Molada">☕ Molada</button>
-            <button type="button" class="status-preset-chip" data-status="🎮 Valorant Oynuyor">🎮 Valorant Oynuyor</button>
-            <button type="button" class="status-preset-chip" data-status="🎮 PUBG Oynuyor">🎮 PUBG Oynuyor</button>
-            <button type="button" class="status-preset-chip" data-status="🎮 CS2 Oynuyor">🎮 CS2 Oynuyor</button>
-            <button type="button" class="status-preset-chip" data-status="🎮 LoL Oynuyor">🎮 LoL Oynuyor</button>
-            <button type="button" class="status-preset-chip" data-status="📺 YouTube İzliyor">📺 YouTube İzliyor</button>
           </div>
         </div>
 
@@ -806,37 +776,27 @@
           <div class="spotify-preview-chip" id="profile-spotify-preview" style="display: none;"></div>
         </div>
 
+        <div class="youtube-profile-box" id="youtube-profile-section">
+          <div class="youtube-box-header">
+            <span><i class="fa-brands fa-youtube"></i> YouTube — Şu An İzliyorum</span>
+            <button type="button" class="youtube-clear-btn" id="clear-youtube-btn" title="YouTube Durumunu Temizle">
+              <i class="fa-solid fa-xmark"></i> Temizle
+            </button>
+          </div>
+          <div class="youtube-link-row">
+            <input type="text" id="profile-youtube-url" class="feature-input" placeholder="YouTube video linki yapıştır (youtube.com/watch?v=... veya youtu.be/...)">
+            <button type="button" class="youtube-resolve-btn" id="resolve-youtube-btn">Getir</button>
+          </div>
+          <div class="youtube-manual-row">
+            <input type="text" id="profile-youtube-title" class="feature-input" placeholder="Video adı (ör: Müzik Klibi)" maxlength="100">
+            <input type="text" id="profile-youtube-channel" class="feature-input" placeholder="Kanal (ör: Netd Müzik)" maxlength="80">
+          </div>
+          <div class="youtube-preview-chip" id="profile-youtube-preview" style="display: none;"></div>
+        </div>
+
         <button type="button" class="btn-primary w-100" id="save-profile-btn">
           <i class="fa-solid fa-check"></i> <span data-i18n="save_profile_btn">Profili Kaydet</span>
         </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Radio Modal -->
-  <div id="radio-modal" class="modal-overlay" style="display: none;">
-    <div class="call-card feature-modal-card radio-modal-card">
-      <div class="call-picker-header">
-        <h3><i class="fa-solid fa-radio"></i> <span data-i18n="radio_modal_title">Canlı Radyo İstasyonları</span></h3>
-        <button class="icon-btn close-btn-sm" id="close-radio-modal-btn"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="radio-cat-tabs" id="radio-category-tabs">
-        <button type="button" class="radio-cat-btn active" data-radio-cat="all">Tümü</button>
-        <button type="button" class="radio-cat-btn" data-radio-cat="pop">Türkçe Pop</button>
-        <button type="button" class="radio-cat-btn" data-radio-cat="slow">Slow & Damar</button>
-        <button type="button" class="radio-cat-btn" data-radio-cat="chill">Lo-Fi & Chill</button>
-        <button type="button" class="radio-cat-btn" data-radio-cat="rock">Elektronik & Rock</button>
-      </div>
-      <div class="radio-stations-list" id="radio-stations-list"></div>
-      <div class="radio-custom-box">
-        <label>Kendi Radyo Akış Linkini Ekle (MP3 / AAC / HTTPS)</label>
-        <div class="radio-custom-row">
-          <input type="text" id="radio-custom-name" class="feature-input" placeholder="İstasyon adı" maxlength="40">
-          <input type="text" id="radio-custom-url" class="feature-input" placeholder="https://.../stream">
-          <button type="button" class="btn-primary radio-custom-play-btn" id="radio-custom-play-btn">
-            <i class="fa-solid fa-play"></i>
-          </button>
-        </div>
       </div>
     </div>
   </div>
@@ -1185,6 +1145,7 @@
           <p id="pcard-status-text">🟢 Müsait</p>
         </div>
         <div class="pcard-spotify-box" id="pcard-spotify-box" style="display: none;"></div>
+        <div class="pcard-youtube-box" id="pcard-youtube-box" style="display: none;"></div>
         <div class="pcard-actions" id="pcard-actions">
           <button type="button" class="pcard-action-btn primary" id="pcard-dm-btn">
             <i class="fa-solid fa-message"></i> Mesaj At
@@ -1205,13 +1166,12 @@
 
   <!-- Audio Elements & Toast Container -->
   <audio id="remote-audio" autoplay playsinline></audio>
-  <audio id="radio-audio" preload="none"></audio>
   <audio id="audio-notif" preload="auto"></audio>
   <audio id="audio-ringtone" loop preload="auto"></audio>
   <div id="voice-remote-audios" style="display: none;"></div>
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/app.js?v=20260407"></script>
+  <script src="/static/app.js?v=20260409"></script>
 </body>
 </html>

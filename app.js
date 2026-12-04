@@ -13,12 +13,14 @@ const SUPPORTED_LANGUAGES = {
   fr: { label: '🇫🇷 Français', name: 'Français' },
   zh: { label: '🇨🇳 中文', name: '中文' },
   hi: { label: '🇮🇳 हिन्दी', name: 'हिन्दी' },
-  ku: { label: '☀️ Kurdî', name: 'Kurdî' },
+  ku: { label: 'KU Kurmancî', name: 'Kurmancî' },
+  ckb: { label: 'CKB سۆرانی', name: 'سۆرانی (Soranî)' },
+  zza: { label: 'ZZA Zazakî', name: 'Zazakî' },
   pt: { label: '🇵🇹 Português', name: 'Português' },
   es: { label: '🇪🇸 Español', name: 'Español' },
   ru: { label: '🇷🇺 Русский', name: 'Русский' }
 };
-const RTL_LANGUAGES = new Set(['ar', 'fa']);
+const RTL_LANGUAGES = new Set(['ar', 'fa', 'ckb']);
 
 const I18N_DICT = {
   en: {
@@ -714,6 +716,160 @@ const I18N_DICT = {
     action_search: 'Lêgerîn',
     confirm_logout: 'Tu piştrast î ku dixwazî derkevî?'
   },
+  ckb: {
+    lang_short: 'زمان',
+    login_title: 'بەخێربێیت بۆ Chat',
+    login_subtitle: 'گفتوگۆی ڕاستەوخۆ، پەیوەندی دەنگی و ڤیدیۆیی',
+    login_username_label: 'ناوی بەکارهێنەر و ناسنامە',
+    login_username_placeholder: 'نموونە: ئاراس، فەرهاد، هێرۆ...',
+    login_id_hint: 'هەر بەکارهێنەرێک ناسنامەیەکی وەک #1042 وەردەگرێت تا هاوڕێکانت بدۆزنەوە.',
+    login_color_label: 'ڕەنگی ئەڤاتار هەڵبژێرە',
+    login_start_btn: 'دەست پێبکە بە گفتوگۆ',
+    nav_chats: 'گفتوگۆکان',
+    nav_groups: 'گرووپەکان',
+    nav_people: 'کەسەکان',
+    nav_radio: 'ڕادیۆ',
+    nav_spotify: 'Spotify',
+    nav_create_room: 'ژووری نوێ',
+    nav_settings: 'ڕێکخستنەکان',
+    search_placeholder: 'گەڕان لە گفتوگۆ یان کەسەکان...',
+    add_status: 'دۆخ زیادبکە',
+    voice_join: 'بچۆرە ناو دەنگ',
+    voice_leave: 'دەرچوون',
+    voice_empty: 'هێشتا کەس لە ژووری دەنگی نییە، یەکەم کەس بە!',
+    voice_channel_prefix: 'کەناڵی دەنگی',
+    people_unit: 'کەس',
+    rooms_groups: 'ژوور و گرووپەکان',
+    online_people: 'کەسانی سەرهێڵ',
+    notif_banner_text: 'ئاگادارکردنەوەکان چالاک بکە بۆ پەیام و پەیوەندییەکان.',
+    notif_enable_btn: 'ئاگادارکردنەوەکان بکەرەوە',
+    search_in_chat: 'گەڕان لەم گفتوگۆیەدا...',
+    type_message: 'پەیامێک بنووسە...',
+    tool_poll: 'ڕاپرسی دروست بکە',
+    tool_poll_sub: 'دەنگدان لە ژوورەکە دەست پێبکە',
+    tool_games: 'یارییە بچووکەکان',
+    tool_games_sub: 'XOX، بەرد-کاغەز-مەقەست، وشە',
+    tool_watch: 'پێکەوە سەیرکردن',
+    tool_watch_sub: 'YouTubeی هاوکاتکراو',
+    tool_radio: 'ڕادیۆی ڕاستەوخۆ',
+    tool_radio_sub: 'وێستگەکانی مۆسیقا',
+    tool_gif: 'ناردنی GIF',
+    tool_gif_sub: 'وێنەی جوڵاو',
+    tool_location: 'هاوبەشکردنی شوێن',
+    tool_location_sub: 'شوێنی ئێستات بنێرە',
+    shared_media: 'میدیای هاوبەشکراو',
+    pinned_messages: 'پەیامە جێگیرکراوەکان',
+    about: 'دەربارە',
+    no_media: 'هێشتا هیچ میدیایەک هاوبەش نەکراوە',
+    no_pinned: 'هیچ پەیامێکی جێگیرکراو نییە',
+    mob_home: 'سەرەکی',
+    mob_groups: 'گرووپ',
+    mob_radio: 'ڕادیۆ',
+    mob_search: 'گەڕان',
+    mob_profile: 'پرۆفایل',
+    profile_modal_title: 'پرۆفایل و دۆخ',
+    save_profile_btn: 'پاشەکەوتکردنی پرۆفایل',
+    radio_modal_title: 'وێستگەکانی ڕادیۆ',
+    theme_modal_title: 'ڕووکار و ڕێکخستنەکان',
+    theme_modal_sub: 'ڕووکاری گفتوگۆ هەڵبژێرە:',
+    wallpaper_label: 'پاشبنەمای گفتوگۆ',
+    language_label: 'زمان / Language',
+    change_lang_btn: 'گۆڕینی زمان',
+    create_room_title: 'ژووری تایبەت دروست بکە',
+    create_room_icon: 'ئایکۆنی ژوور',
+    create_room_name: 'ناوی ژوور',
+    create_room_desc: 'وەسف (ئارەزوومەندانە)',
+    create_room_pw: 'وشەی نهێنی ژوور (ئارەزوومەندانە)',
+    create_room_btn: 'ژوور دروست بکە',
+    online: 'سەرهێڵ',
+    offline: 'دەرەوەی هێڵ',
+    no_online_friends: 'لە ئێستادا هاوڕێیەکی تر سەرهێڵ نییە.',
+    welcome_empty_chat: 'هێشتا پەیام نییە. یەکەم پەیام بنێرە!',
+    action_call: 'پەیوەندی',
+    action_video: 'ڤیدیۆ',
+    action_profile: 'پرۆفایل',
+    action_voice: 'دەنگی',
+    action_watch: 'سەیرکردن',
+    action_search: 'گەڕان',
+    confirm_logout: 'دڵنیایت دەتەوێت بچیتە دەرەوە؟'
+  },
+  zza: {
+    lang_short: 'Ziwan',
+    login_title: 'Şima xeyr amey Chat',
+    login_subtitle: 'Sohbeto zindî, veng û vîdeo',
+    login_username_label: 'Nameyê Karberî & ID',
+    login_username_placeholder: 'Mîsal: Baran, Furkan, Rojen...',
+    login_id_hint: 'Her karber IDyêk sey #1042 gêno ke embazî to bivînê.',
+    login_color_label: 'Rengê Avatarî Weçîne',
+    login_start_btn: 'Dest pê Sohbetî Bike',
+    nav_chats: 'Sohbetî',
+    nav_groups: 'Grûbî',
+    nav_people: 'Kesî',
+    nav_radio: 'Radyo',
+    nav_spotify: 'Spotify',
+    nav_create_room: 'Oda Ake',
+    nav_settings: 'Eyarî',
+    search_placeholder: 'Sohbet ya kesî bigeyre...',
+    add_status: 'Rewşe Zêde',
+    voice_join: 'Bikewe Vengî',
+    voice_leave: 'Vecîye',
+    voice_empty: 'Odaya vengî de kes çin o, ti verên be!',
+    voice_channel_prefix: 'Kanalê Vengî',
+    people_unit: 'kesî',
+    rooms_groups: 'Oda & Grûbî',
+    online_people: 'Kesê Girêdayî',
+    notif_banner_text: 'Seba xeberdarîya mesajan û vengdayîşan destûr bide.',
+    notif_enable_btn: 'Xeberdarîyan Ake',
+    search_in_chat: 'Nê sohbetî de bigeyre...',
+    type_message: 'Mesajêk binuse...',
+    tool_poll: 'Anket Viraşe',
+    tool_poll_sub: 'Oda de reydayîş dest pê bike',
+    tool_games: 'Kayê Qijekî',
+    tool_games_sub: 'XOX, Kerr-Kaxit-Meqes, Çekuye',
+    tool_watch: 'Pîya Temaşe',
+    tool_watch_sub: 'YouTube pîya',
+    tool_radio: 'Radyoyo Zindî',
+    tool_radio_sub: 'Îstasyonê muzîkî',
+    tool_gif: 'GIF Bişawe',
+    tool_gif_sub: 'Anîmasyonê keyfî',
+    tool_location: 'Ca Pare Bike',
+    tool_location_sub: 'Cayê xo yo nika bişawe',
+    shared_media: 'Medyaya Parekerdî',
+    pinned_messages: 'Mesajê Sabîtkerdî',
+    about: 'Derheqê',
+    no_media: 'Hema medya pare nêbîya',
+    no_pinned: 'Mesajo sabîtkerde çin o',
+    mob_home: 'Sereke',
+    mob_groups: 'Grûbî',
+    mob_radio: 'Radyo',
+    mob_search: 'Geyrayîş',
+    mob_profile: 'Profîl',
+    profile_modal_title: 'Profîl & Rewşe',
+    save_profile_btn: 'Profîlî Qeyd Bike',
+    radio_modal_title: 'Îstasyonê Radyoyî',
+    theme_modal_title: 'Tema & Eyarî',
+    theme_modal_sub: 'Asayîşê sohbetî weçîne:',
+    wallpaper_label: 'Rîyê Peyê Sohbetî',
+    language_label: 'Ziwan / Language',
+    change_lang_btn: 'Ziwanî Bivurne',
+    create_room_title: 'Odaya Taybete Viraşe',
+    create_room_icon: 'Îkona Odaye',
+    create_room_name: 'Nameyê Odaye',
+    create_room_desc: 'Şîrove (Vebijarkî)',
+    create_room_pw: 'Parolaya Odaye (Vebijarkî)',
+    create_room_btn: 'Oda Viraşe',
+    online: 'Girêdayî',
+    offline: 'Nêgirêdayî',
+    no_online_friends: 'Nika embazê bînî girêdayî nîyê.',
+    welcome_empty_chat: 'Hema mesaj çin o. Mesajo verên ti bişawe!',
+    action_call: 'Veng de',
+    action_video: 'Vîdeo',
+    action_profile: 'Profîl',
+    action_voice: 'Vengî',
+    action_watch: 'Temaşe',
+    action_search: 'Bigeyre',
+    confirm_logout: 'Ti raşt wazenî vecîyê?'
+  },
   pt: {
     lang_short: 'Idioma',
     login_title: 'Bem-vindo ao Chat',
@@ -1004,79 +1160,6 @@ const DEFAULT_ROOMS = [
   { id: 'muzik', name: 'Müzik & Sanat', description: 'Favori şarkılar, çalma listeleri ve sanat', icon: '🎵' }
 ];
 
-const RADIO_STATIONS = [
-  {
-    id: 'powerturk',
-    name: 'PowerTürk FM',
-    genre: 'Türkçe Pop • Canlı',
-    category: 'pop',
-    url: 'https://listen.powerapp.com.tr/powerturk/mpeg/icecast.audio'
-  },
-  {
-    id: 'kralpop',
-    name: 'Kral Pop Radyo',
-    genre: 'Türkçe Hit Pop • Canlı',
-    category: 'pop',
-    url: 'https://ssldyg.radyotvonline.com/kralpop/smil:kralpop.smil/playlist.m3u8'
-  },
-  {
-    id: 'fenomen',
-    name: 'Radyo Fenomen',
-    genre: 'Pop & Dans • Canlı',
-    category: 'pop',
-    url: 'https://live.radyofenomen.com/fenomen/128/icecast.audio'
-  },
-  {
-    id: 'fenomenturk',
-    name: 'Fenomen Türkçe',
-    genre: 'Türkçe Pop Mix • Canlı',
-    category: 'pop',
-    url: 'https://live.radyofenomen.com/fenomenturk/128/icecast.audio'
-  },
-  {
-    id: 'slowturk',
-    name: 'PowerTürk Akustik / Slow',
-    genre: 'Slow & Duygusal • Canlı',
-    category: 'slow',
-    url: 'https://listen.powerapp.com.tr/powerturkakustik/mpeg/icecast.audio'
-  },
-  {
-    id: 'kralfm',
-    name: 'Radyo D',
-    genre: 'Türkçe Karışık • Canlı',
-    category: 'slow',
-    url: 'https://moondigitaledge.radyotvonline.net/radyod/playlist.m3u8'
-  },
-  {
-    id: 'somagroove',
-    name: 'SomaFM Groove Salad',
-    genre: 'Ambient & Chillout • HD',
-    category: 'chill',
-    url: 'https://ice2.somafm.com/groovesalad-128-mp3'
-  },
-  {
-    id: 'somalush',
-    name: 'SomaFM Lush',
-    genre: 'Lo-Fi & Dreamy Vocals • HD',
-    category: 'chill',
-    url: 'https://ice2.somafm.com/lush-128-mp3'
-  },
-  {
-    id: 'nightride',
-    name: 'Nightride FM',
-    genre: 'Synthwave & Retrowave • HD',
-    category: 'rock',
-    url: 'https://stream.nightride.fm/nightride.mp3'
-  },
-  {
-    id: 'radioparadise',
-    name: 'Radio Paradise Rock',
-    genre: 'Eclectic Rock Mix • HD',
-    category: 'rock',
-    url: 'https://stream.radioparadise.com/rock-128'
-  }
-];
-
 const EMOJI_CATEGORIES = [
   {
     id: 'faces',
@@ -1235,6 +1318,17 @@ function getStoredSpotifyTrack() {
   }
 }
 
+function getStoredYoutubeTrack() {
+  try {
+    const raw = localStorage.getItem('chat_youtube_track');
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
 let currentUser = {
   username: localStorage.getItem('chat_username') || '',
   tag: getStoredTag(),
@@ -1244,7 +1338,8 @@ let currentUser = {
   color: localStorage.getItem('chat_color') || '#10b981',
   status_text: localStorage.getItem('chat_status_text') || '🟢 Müsait',
   avatar_url: localStorage.getItem('chat_avatar_url') || '',
-  spotify_track: getStoredSpotifyTrack()
+  spotify_track: getStoredSpotifyTrack(),
+  youtube_track: getStoredYoutubeTrack()
 };
 
 let activeChat = {
@@ -1269,9 +1364,6 @@ let selectedWatchStreamId = null;
 let watchComposeMode = false;
 let watchStreamReceivedAt = {};
 let pendingJumpStreamId = null;
-let currentRadioStation = null;
-let radioIsPlaying = false;
-let activeRadioCategory = 'all';
 let unlockedRoomIds = new Set();
 let pendingPasswordRoom = null;
 let selectedCreateRoomIcon = '🔥';
@@ -1566,21 +1658,20 @@ let loginModal, loginForm, usernameInput, userTagInput, randomTagBtn, avatarColo
 let appLayout, myAvatar, myNameDisplay, myTagDisplay, myStatusText, themeToggle, logoutBtn;
 let openProfileBtn, editProfileBtn, profileModal, closeProfileModalBtn, profilePreviewAvatar;
 let profileAvatarInput, removeAvatarBtn, statusPresetsEl, profileStatusInput, profileAvatarColors, saveProfileBtn;
-let mySpotifyBadge, railRadioBtn, railSpotifyBtn;
+let mySpotifyBadge, myYoutubeBadge, railYoutubeBtn, railSpotifyBtn;
 let profileSpotifyUrl, resolveSpotifyBtn, profileSpotifyTitle, profileSpotifyArtist, profileSpotifyPreview, clearSpotifyBtn;
-let radioModal, closeRadioModalBtn, radioCategoryTabs, radioStationsList, radioCustomName, radioCustomUrl, radioCustomPlayBtn;
-let radioMiniBar, radioMiniStation, radioMiniToggle, radioVolumeSlider, radioMiniOpen, radioMiniStop, radioAudio, radioEq;
+let profileYoutubeUrl, resolveYoutubeBtn, profileYoutubeTitle, profileYoutubeChannel, profileYoutubePreview, clearYoutubeBtn;
 let broadcastAlertContainer;
 let railAddRoomBtn, deleteRoomBtn, headerVoiceBtn;
 let voiceChannelBox, voiceChannelTitle, voiceChannelCount, voiceChannelMembers, voiceJoinBtn, voiceActiveControls, voiceMuteBtn, voiceDeafenBtn, voiceLeaveBtn, voiceRemoteAudios;
 let gifBtn, gifPicker, closeGifPickerBtn, gifSearchInput, gifCatChips, gifGrid, gifCustomUrl, gifCustomSendBtn;
 let createRoomModal, closeCreateRoomBtn, newRoomIconPicker, newRoomName, newRoomDesc, newRoomPassword, createRoomSubmitBtn;
 let roomPasswordModal, closeRoomPwBtn, roomPwTitle, roomPwInput, roomPwSubmitBtn;
-let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardStatusDot, pcardOnlineLabel, pcardName, pcardTag, pcardStatusText, pcardSpotifyBox, pcardDmBtn, pcardVoiceBtn, pcardVideoBtn, pcardEditSelfBtn;
+let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardStatusDot, pcardOnlineLabel, pcardName, pcardTag, pcardStatusText, pcardSpotifyBox, pcardYoutubeBox, pcardDmBtn, pcardVoiceBtn, pcardVideoBtn, pcardEditSelfBtn;
 let navChatsBtn, navRoomsBtn, navPeopleBtn, navUnreadPill, navOnlinePill, sidebarAddRoomBtn;
 let storiesList, storiesAddStatusBtn, roomsSectionTitle, usersSectionTitle;
-let toggleRightPanelBtn, closeRightPanelBtn, rightInfoPanel, rpanelAvatar, rpanelTitle, rpanelSubtitle, rpanelAction1, rpanelAction2, rpanelAction3, rpanelMediaGrid, rpanelPinnedBox, rpanelAboutText, rpanelSpotifySlot;
-let mobileBottomNav, mobNavHome, mobNavRooms, mobNavRadio, mobNavSearch, mobNavProfile;
+let toggleRightPanelBtn, closeRightPanelBtn, rightInfoPanel, rpanelAvatar, rpanelTitle, rpanelSubtitle, rpanelAction1, rpanelAction2, rpanelAction3, rpanelMediaGrid, rpanelPinnedBox, rpanelAboutText, rpanelSpotifySlot, rpanelYoutubeSlot;
+let mobileBottomNav, mobNavHome, mobNavRooms, mobNavYoutube, mobNavSearch, mobNavProfile;
 let chatSearch, navTabs, tabContents, roomsList, railRoomsList, usersList, onlineCount;
 let themeModal, openThemeBtn, railThemeBtn, closeThemeModalBtn;
 let activeChatAvatar, activeChatTitle, activeChatStatus, mobileBackBtn, scrollBottomBtn;
@@ -1618,7 +1709,8 @@ function cacheDomElements() {
   myTagDisplay = document.getElementById('my-tag-display');
   myStatusText = document.getElementById('my-status-text');
   mySpotifyBadge = document.getElementById('my-spotify-badge');
-  railRadioBtn = document.getElementById('rail-radio-btn');
+  myYoutubeBadge = document.getElementById('my-youtube-badge');
+  railYoutubeBtn = document.getElementById('rail-youtube-btn');
   railSpotifyBtn = document.getElementById('rail-spotify-btn');
   openProfileBtn = document.getElementById('open-profile-btn');
   editProfileBtn = document.getElementById('edit-profile-btn');
@@ -1636,22 +1728,13 @@ function cacheDomElements() {
   profileSpotifyArtist = document.getElementById('profile-spotify-artist');
   profileSpotifyPreview = document.getElementById('profile-spotify-preview');
   clearSpotifyBtn = document.getElementById('clear-spotify-btn');
+  profileYoutubeUrl = document.getElementById('profile-youtube-url');
+  resolveYoutubeBtn = document.getElementById('resolve-youtube-btn');
+  profileYoutubeTitle = document.getElementById('profile-youtube-title');
+  profileYoutubeChannel = document.getElementById('profile-youtube-channel');
+  profileYoutubePreview = document.getElementById('profile-youtube-preview');
+  clearYoutubeBtn = document.getElementById('clear-youtube-btn');
   saveProfileBtn = document.getElementById('save-profile-btn');
-  radioModal = document.getElementById('radio-modal');
-  closeRadioModalBtn = document.getElementById('close-radio-modal-btn');
-  radioCategoryTabs = document.getElementById('radio-category-tabs');
-  radioStationsList = document.getElementById('radio-stations-list');
-  radioCustomName = document.getElementById('radio-custom-name');
-  radioCustomUrl = document.getElementById('radio-custom-url');
-  radioCustomPlayBtn = document.getElementById('radio-custom-play-btn');
-  radioMiniBar = document.getElementById('radio-mini-bar');
-  radioMiniStation = document.getElementById('radio-mini-station');
-  radioMiniToggle = document.getElementById('radio-mini-toggle');
-  radioVolumeSlider = document.getElementById('radio-volume-slider');
-  radioMiniOpen = document.getElementById('radio-mini-open');
-  radioMiniStop = document.getElementById('radio-mini-stop');
-  radioAudio = document.getElementById('radio-audio');
-  radioEq = document.getElementById('radio-eq');
   broadcastAlertContainer = document.getElementById('broadcast-alert-container');
   railAddRoomBtn = document.getElementById('rail-add-room-btn');
   deleteRoomBtn = document.getElementById('delete-room-btn');
@@ -1696,6 +1779,7 @@ function cacheDomElements() {
   pcardTag = document.getElementById('pcard-tag');
   pcardStatusText = document.getElementById('pcard-status-text');
   pcardSpotifyBox = document.getElementById('pcard-spotify-box');
+  pcardYoutubeBox = document.getElementById('pcard-youtube-box');
   pcardDmBtn = document.getElementById('pcard-dm-btn');
   pcardVoiceBtn = document.getElementById('pcard-voice-btn');
   pcardVideoBtn = document.getElementById('pcard-video-btn');
@@ -1723,10 +1807,11 @@ function cacheDomElements() {
   rpanelPinnedBox = document.getElementById('rpanel-pinned-box');
   rpanelAboutText = document.getElementById('rpanel-about-text');
   rpanelSpotifySlot = document.getElementById('rpanel-spotify-slot');
+  rpanelYoutubeSlot = document.getElementById('rpanel-youtube-slot');
   mobileBottomNav = document.getElementById('mobile-bottom-nav');
   mobNavHome = document.getElementById('mob-nav-home');
   mobNavRooms = document.getElementById('mob-nav-rooms');
-  mobNavRadio = document.getElementById('mob-nav-radio');
+  mobNavYoutube = document.getElementById('mob-nav-youtube');
   mobNavSearch = document.getElementById('mob-nav-search');
   mobNavProfile = document.getElementById('mob-nav-profile');
   themeToggle = document.getElementById('theme-toggle');
@@ -1836,6 +1921,11 @@ function formatSpotifyLabel(sp) {
   return sp.artist ? `${sp.title} — ${sp.artist}` : sp.title;
 }
 
+function formatYoutubeLabel(yt) {
+  if (!yt || !yt.title) return '';
+  return yt.channel ? `${yt.title} — ${yt.channel}` : yt.title;
+}
+
 function getProfileFor(handleOrName) {
   if (!handleOrName) return null;
   const key = handleOrName.toLowerCase();
@@ -1846,7 +1936,8 @@ function getProfileFor(handleOrName) {
       avatar_url: exactOnline.avatar_url || '',
       status_text: exactOnline.status_text || '🟢 Müsait',
       color: exactOnline.color || stringToColor(exactOnline.username),
-      spotify_track: exactOnline.spotify_track || {}
+      spotify_track: exactOnline.spotify_track || {},
+      youtube_track: exactOnline.youtube_track || {}
     };
   }
   const byName = Object.values(profilesMap).find(p => p.handle && p.handle.split('#')[0].toLowerCase() === key.split('#')[0]);
@@ -1877,6 +1968,17 @@ function refreshMyProfileUI() {
     } else {
       mySpotifyBadge.style.display = 'none';
       mySpotifyBadge.innerHTML = '';
+    }
+  }
+  if (myYoutubeBadge) {
+    const ytLabel = formatYoutubeLabel(currentUser.youtube_track);
+    if (ytLabel) {
+      myYoutubeBadge.style.display = 'inline-flex';
+      myYoutubeBadge.innerHTML = `<i class="fa-brands fa-youtube"></i> <span>${escapeHtml(ytLabel)}</span>`;
+      myYoutubeBadge.title = `YouTube: ${ytLabel}`;
+    } else {
+      myYoutubeBadge.style.display = 'none';
+      myYoutubeBadge.innerHTML = '';
     }
   }
 }
@@ -1918,6 +2020,10 @@ async function loadProfiles() {
           if (p.spotify_track && p.spotify_track.title) {
             currentUser.spotify_track = p.spotify_track;
             localStorage.setItem('chat_spotify_track', JSON.stringify(p.spotify_track));
+          }
+          if (p.youtube_track && p.youtube_track.title) {
+            currentUser.youtube_track = p.youtube_track;
+            localStorage.setItem('chat_youtube_track', JSON.stringify(p.youtube_track));
           }
         }
       });
@@ -2105,12 +2211,13 @@ function connectWebSocket() {
     if (activeChat.id) {
       socket.send(JSON.stringify({ action: 'join_room', room_id: activeChat.id }));
     }
-    if (currentUser.spotify_track && currentUser.spotify_track.title) {
+    if ((currentUser.spotify_track && currentUser.spotify_track.title) || (currentUser.youtube_track && currentUser.youtube_track.title)) {
       socket.send(JSON.stringify({
         action: 'update_profile',
         status_text: currentUser.status_text,
         color: currentUser.color,
-        spotify_track: currentUser.spotify_track
+        spotify_track: currentUser.spotify_track,
+        youtube_track: currentUser.youtube_track
       }));
     }
   };
@@ -2140,7 +2247,8 @@ function handleSocketMessage(data) {
           avatar_url: u.avatar_url || '',
           status_text: u.status_text || '🟢 Müsait',
           color: u.color || stringToColor(u.username),
-          spotify_track: u.spotify_track || {}
+          spotify_track: u.spotify_track || {},
+          youtube_track: u.youtube_track || {}
         };
       }
     });
@@ -2161,10 +2269,12 @@ function handleSocketMessage(data) {
         currentUser.status_text = data.profile.status_text || '🟢 Müsait';
         currentUser.color = data.profile.color || currentUser.color;
         currentUser.spotify_track = data.profile.spotify_track || {};
+        currentUser.youtube_track = data.profile.youtube_track || {};
         localStorage.setItem('chat_avatar_url', currentUser.avatar_url);
         localStorage.setItem('chat_status_text', currentUser.status_text);
         localStorage.setItem('chat_color', currentUser.color);
         localStorage.setItem('chat_spotify_track', JSON.stringify(currentUser.spotify_track));
+        localStorage.setItem('chat_youtube_track', JSON.stringify(currentUser.youtube_track));
         refreshMyProfileUI();
       }
       renderUsersList();
@@ -2416,6 +2526,16 @@ function updateRightInfoPanel() {
         rpanelSpotifySlot.style.display = 'none';
       }
     }
+    const yt = prof.youtube_track && prof.youtube_track.title ? prof.youtube_track : null;
+    if (rpanelYoutubeSlot) {
+      if (yt) {
+        rpanelYoutubeSlot.style.display = 'flex';
+        rpanelYoutubeSlot.className = 'rpanel-youtube-chip';
+        rpanelYoutubeSlot.innerHTML = `<i class="fa-brands fa-youtube"></i> <span>${escapeHtml(formatYoutubeLabel(yt))}</span>`;
+      } else {
+        rpanelYoutubeSlot.style.display = 'none';
+      }
+    }
 
     if (rpanelAction1) {
       rpanelAction1.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-phone"></i></span><small>${escapeHtml(t('action_call', 'Ara'))}</small>`;
@@ -2522,6 +2642,9 @@ function renderUsersList() {
     const spotifyObj = (prof.spotify_track && prof.spotify_track.title) ? prof.spotify_track : (u.spotify_track || {});
     const spotifyLabel = formatSpotifyLabel(spotifyObj);
     const spotifyUrl = spotifyObj.url || '';
+    const youtubeObj = (prof.youtube_track && prof.youtube_track.title) ? prof.youtube_track : (u.youtube_track || {});
+    const youtubeLabel = formatYoutubeLabel(youtubeObj);
+    const youtubeUrl = youtubeObj.url || '';
 
     item.innerHTML = `
       <div class="avatar user-list-avatar"></div>
@@ -2535,6 +2658,7 @@ function renderUsersList() {
           ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
         </div>
         ${spotifyLabel ? `<div class="spotify-now-playing" data-spotify-url="${escapeHtml(spotifyUrl)}" title="Spotify'da Dinliyor: ${escapeHtml(spotifyLabel)}"><i class="fa-brands fa-spotify"></i> <span>${escapeHtml(spotifyLabel)}</span></div>` : ''}
+        ${youtubeLabel ? `<div class="youtube-now-playing" data-youtube-url="${escapeHtml(youtubeUrl)}" title="YouTube'da İzliyor: ${escapeHtml(youtubeLabel)}"><i class="fa-brands fa-youtube"></i> <span>${escapeHtml(youtubeLabel)}</span></div>` : ''}
       </div>
       <div class="user-row-actions">
         <button class="user-action-btn voice" title="Sesli Ara"><i class="fa-solid fa-phone"></i></button>
@@ -2557,6 +2681,13 @@ function renderUsersList() {
       spEl.addEventListener('click', (e) => {
         e.stopPropagation();
         window.open(spotifyUrl, '_blank', 'noopener');
+      });
+    }
+    const ytEl = item.querySelector('.youtube-now-playing');
+    if (ytEl && youtubeUrl) {
+      ytEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.open(youtubeUrl, '_blank', 'noopener');
       });
     }
 
@@ -2597,9 +2728,11 @@ function updateActiveChatStatus() {
       const statusText = prof && prof.status_text ? ` • ${escapeHtml(prof.status_text)}` : '';
       const spLabel = formatSpotifyLabel(prof && prof.spotify_track);
       const spHtml = spLabel ? ` <span class="header-spotify-tag"><i class="fa-brands fa-spotify"></i> ${escapeHtml(spLabel)}</span>` : '';
+      const ytLabel = formatYoutubeLabel(prof && prof.youtube_track);
+      const ytHtml = ytLabel ? ` <span class="header-youtube-tag"><i class="fa-brands fa-youtube"></i> ${escapeHtml(ytLabel)}</span>` : '';
       activeChatStatus.innerHTML = (isOnline
         ? `<span class="status-indicator online"></span> ${escapeHtml(t('online', 'Çevrimiçi'))}${statusText}`
-        : `<span class="status-indicator"></span> ${escapeHtml(t('offline', 'Çevrimdışı'))}${statusText}`) + spHtml;
+        : `<span class="status-indicator"></span> ${escapeHtml(t('offline', 'Çevrimdışı'))}${statusText}`) + spHtml + ytHtml;
     }
   }
   updateRightInfoPanel();
@@ -4074,115 +4207,6 @@ async function handleIncomingWatchSync(data) {
   setTimeout(() => { isApplyingRemoteWatch = false; }, 900);
 }
 
-// ==================== CANLI RADYO ====================
-function renderRadioStations(category = 'all') {
-  if (!radioStationsList) return;
-  activeRadioCategory = category;
-  radioStationsList.innerHTML = '';
-
-  const filtered = category === 'all'
-    ? RADIO_STATIONS
-    : RADIO_STATIONS.filter(st => st.category === category);
-
-  filtered.forEach(st => {
-    const isCurrent = currentRadioStation && currentRadioStation.id === st.id;
-    const isPlayingThis = isCurrent && radioIsPlaying;
-    const card = document.createElement('div');
-    card.className = `radio-station-card ${isCurrent ? 'active' : ''}`;
-    card.innerHTML = `
-      <div class="radio-station-icon">${isPlayingThis ? '<i class="fa-solid fa-volume-high"></i>' : '<i class="fa-solid fa-radio"></i>'}</div>
-      <div class="radio-station-info">
-        <strong>${escapeHtml(st.name)}</strong>
-        <span>${escapeHtml(st.genre)}</span>
-      </div>
-      <button type="button" class="radio-play-pill">${isPlayingThis ? '<i class="fa-solid fa-pause"></i> Çalıyor' : '<i class="fa-solid fa-play"></i> Dinle'}</button>
-    `;
-    card.addEventListener('click', () => {
-      if (isPlayingThis) {
-        toggleRadioPlayPause();
-      } else {
-        playRadioStation(st);
-      }
-    });
-    radioStationsList.appendChild(card);
-  });
-}
-
-function updateRadioMiniUI() {
-  if (radioMiniBar) {
-    radioMiniBar.style.display = currentRadioStation ? 'flex' : 'none';
-  }
-  if (radioMiniStation && currentRadioStation) {
-    radioMiniStation.textContent = currentRadioStation.name;
-  }
-  if (radioMiniToggle) {
-    radioMiniToggle.innerHTML = radioIsPlaying
-      ? '<i class="fa-solid fa-pause"></i>'
-      : '<i class="fa-solid fa-play"></i>';
-  }
-  if (radioEq) {
-    radioEq.classList.toggle('paused', !radioIsPlaying);
-  }
-  if (railRadioBtn) {
-    railRadioBtn.classList.toggle('radio-playing', !!radioIsPlaying);
-  }
-  renderRadioStations(activeRadioCategory);
-}
-
-function playRadioStation(station) {
-  if (!radioAudio || !station || !station.url) return;
-  currentRadioStation = station;
-  radioAudio.src = station.url;
-  radioAudio.volume = radioVolumeSlider ? parseFloat(radioVolumeSlider.value || '0.7') : 0.7;
-  radioIsPlaying = true;
-  updateRadioMiniUI();
-
-  radioAudio.play().then(() => {
-    radioIsPlaying = true;
-    updateRadioMiniUI();
-    showToast(`📻 ${station.name} çalıyor`);
-  }).catch(() => {
-    radioIsPlaying = false;
-    updateRadioMiniUI();
-    showToast('Bu radyo istasyonuna şu an bağlanılamadı, başka istasyon veya özel link deneyin.');
-  });
-}
-
-function toggleRadioPlayPause() {
-  if (!radioAudio || !currentRadioStation) return;
-  if (radioIsPlaying) {
-    radioAudio.pause();
-    radioIsPlaying = false;
-    updateRadioMiniUI();
-  } else {
-    radioAudio.play().then(() => {
-      radioIsPlaying = true;
-      updateRadioMiniUI();
-    }).catch(() => {
-      showToast('Radyo akışı başlatılamadı.');
-    });
-  }
-}
-
-function stopRadio() {
-  if (radioAudio) {
-    radioAudio.pause();
-    radioAudio.removeAttribute('src');
-    radioAudio.load();
-  }
-  currentRadioStation = null;
-  radioIsPlaying = false;
-  updateRadioMiniUI();
-}
-
-function pauseRadioForCall() {
-  if (radioIsPlaying && radioAudio) {
-    radioAudio.pause();
-    radioIsPlaying = false;
-    updateRadioMiniUI();
-  }
-}
-
 // ==================== TOPLU CANLI YAYIN BİLDİRİMİ ====================
 function showBroadcastAlert(data) {
   if (!broadcastAlertContainer || !data) return;
@@ -4426,7 +4450,6 @@ async function joinVoiceChannel(roomId) {
   if (currentVoiceRoomId === targetRid) return;
   if (currentVoiceRoomId) leaveVoiceChannel();
 
-  pauseRadioForCall();
   try {
     voiceLocalStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -4593,7 +4616,8 @@ function openUserProfileCard(handleOrName) {
     avatar_url: currentUser.avatar_url,
     status_text: currentUser.status_text,
     color: currentUser.color,
-    spotify_track: currentUser.spotify_track
+    spotify_track: currentUser.spotify_track,
+    youtube_track: currentUser.youtube_track
   } : (getProfileFor(handleOrName) || {});
 
   const fullHandle = prof.handle || handleOrName;
@@ -4633,6 +4657,25 @@ function openUserProfileCard(handleOrName) {
     } else {
       pcardSpotifyBox.style.display = 'none';
       pcardSpotifyBox.innerHTML = '';
+    }
+  }
+
+  const yt = prof.youtube_track && prof.youtube_track.title ? prof.youtube_track : null;
+  if (pcardYoutubeBox) {
+    if (yt) {
+      const ytLabel = formatYoutubeLabel(yt);
+      pcardYoutubeBox.style.display = 'flex';
+      pcardYoutubeBox.innerHTML = `
+        ${yt.thumbnail ? `<img src="${escapeHtml(yt.thumbnail)}" alt="YouTube">` : '<span class="pcard-yt-icon"><i class="fa-brands fa-youtube"></i></span>'}
+        <div class="pcard-sp-info">
+          <span class="pcard-section-label">YOUTUBE'DA İZLİYOR</span>
+          <strong>${escapeHtml(ytLabel)}</strong>
+        </div>
+        ${yt.url ? `<a href="${escapeHtml(yt.url)}" target="_blank" rel="noopener" class="pcard-yt-link"><i class="fa-solid fa-up-right-from-square"></i></a>` : ''}
+      `;
+    } else {
+      pcardYoutubeBox.style.display = 'none';
+      pcardYoutubeBox.innerHTML = '';
     }
   }
 
@@ -5610,7 +5653,6 @@ async function handleWebRTCSignal(data) {
 }
 
 function setupActiveCallScreen(displayName, isVideo) {
-  pauseRadioForCall();
   const peerNameEl = document.getElementById('active-call-peer-name');
   const audioDisplay = document.getElementById('audio-call-display');
   const audioAvatar = document.getElementById('audio-call-avatar');
@@ -6088,9 +6130,10 @@ function setupEventListeners() {
     });
   }
 
-  // Profile & Status Modal + Spotify Now Playing
+  // Profile & Status Modal + Spotify & YouTube Now Playing
   let pendingProfileColor = currentUser.color;
   let pendingSpotifyThumb = (currentUser.spotify_track && currentUser.spotify_track.thumbnail) || '';
+  let pendingYoutubeThumb = (currentUser.youtube_track && currentUser.youtube_track.thumbnail) || '';
   const updateSpotifyModalPreview = () => {
     if (!profileSpotifyPreview) return;
     const t = profileSpotifyTitle ? profileSpotifyTitle.value.trim() : '';
@@ -6105,6 +6148,23 @@ function setupEventListeners() {
     profileSpotifyPreview.innerHTML = `
       ${pendingSpotifyThumb ? `<img src="${escapeHtml(pendingSpotifyThumb)}" alt="Kapak">` : '<span class="sp-preview-icon"><i class="fa-brands fa-spotify"></i></span>'}
       <span>🎧 ${escapeHtml(label)}</span>
+    `;
+  };
+
+  const updateYoutubeModalPreview = () => {
+    if (!profileYoutubePreview) return;
+    const t = profileYoutubeTitle ? profileYoutubeTitle.value.trim() : '';
+    const c = profileYoutubeChannel ? profileYoutubeChannel.value.trim() : '';
+    if (!t) {
+      profileYoutubePreview.style.display = 'none';
+      profileYoutubePreview.innerHTML = '';
+      return;
+    }
+    const label = c ? `${t} — ${c}` : t;
+    profileYoutubePreview.style.display = 'flex';
+    profileYoutubePreview.innerHTML = `
+      ${pendingYoutubeThumb ? `<img src="${escapeHtml(pendingYoutubeThumb)}" alt="Küçük Resim">` : '<span class="yt-preview-icon"><i class="fa-brands fa-youtube"></i></span>'}
+      <span>📺 ${escapeHtml(label)}</span>
     `;
   };
 
@@ -6124,6 +6184,14 @@ function setupEventListeners() {
     if (profileSpotifyTitle) profileSpotifyTitle.value = sp.title || '';
     if (profileSpotifyArtist) profileSpotifyArtist.value = sp.artist || '';
     updateSpotifyModalPreview();
+
+    const yt = currentUser.youtube_track || {};
+    pendingYoutubeThumb = yt.thumbnail || '';
+    if (profileYoutubeUrl) profileYoutubeUrl.value = yt.url || '';
+    if (profileYoutubeTitle) profileYoutubeTitle.value = yt.title || '';
+    if (profileYoutubeChannel) profileYoutubeChannel.value = yt.channel || '';
+    updateYoutubeModalPreview();
+
     if (profileModal) profileModal.style.display = 'flex';
   };
 
@@ -6135,10 +6203,28 @@ function setupEventListeners() {
       setTimeout(() => { if (profileSpotifyUrl) profileSpotifyUrl.focus(); }, 60);
     });
   }
+  if (railYoutubeBtn) {
+    railYoutubeBtn.addEventListener('click', () => {
+      openProfileModal();
+      setTimeout(() => {
+        if (profileYoutubeUrl) {
+          profileYoutubeUrl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          profileYoutubeUrl.focus();
+        }
+      }, 60);
+    });
+  }
   if (mySpotifyBadge) {
     mySpotifyBadge.addEventListener('click', (e) => {
       e.stopPropagation();
       openProfileModal();
+    });
+  }
+  if (myYoutubeBadge) {
+    myYoutubeBadge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openProfileModal();
+      setTimeout(() => { if (profileYoutubeUrl) profileYoutubeUrl.focus(); }, 60);
     });
   }
   if (closeProfileModalBtn && profileModal) {
@@ -6201,6 +6287,66 @@ function setupEventListeners() {
         }));
       }
       showToast('Spotify şarkı durumu temizlendi.');
+    });
+  }
+
+  const resolveYoutubeLink = async () => {
+    const rawUrl = profileYoutubeUrl ? profileYoutubeUrl.value.trim() : '';
+    if (!rawUrl) {
+      showToast('Lütfen bir YouTube video linki yapıştırın.');
+      return;
+    }
+    if (resolveYoutubeBtn) resolveYoutubeBtn.disabled = true;
+    try {
+      const res = await fetch(`/api/youtube/resolve?url=${encodeURIComponent(rawUrl)}`);
+      const data = await res.json();
+      if (data.ok) {
+        if (profileYoutubeTitle) profileYoutubeTitle.value = data.title || '';
+        if (profileYoutubeChannel) profileYoutubeChannel.value = data.channel || '';
+        pendingYoutubeThumb = data.thumbnail || '';
+        updateYoutubeModalPreview();
+        showToast('YouTube videosu getirildi! Kaydetmeyi unutma 📺');
+      } else {
+        showToast(data.error || 'Video bilgisi alınamadı, video adını elle yazabilirsiniz.');
+      }
+    } catch (e) {
+      showToast('YouTube linki çözülemedi, video adını elle yazabilirsiniz.');
+    } finally {
+      if (resolveYoutubeBtn) resolveYoutubeBtn.disabled = false;
+    }
+  };
+  if (resolveYoutubeBtn) resolveYoutubeBtn.addEventListener('click', resolveYoutubeLink);
+  if (profileYoutubeUrl) {
+    profileYoutubeUrl.addEventListener('paste', () => {
+      setTimeout(() => {
+        const val = profileYoutubeUrl.value.toLowerCase();
+        if (val.includes('youtube.com/') || val.includes('youtu.be/')) {
+          resolveYoutubeLink();
+        }
+      }, 60);
+    });
+  }
+  if (profileYoutubeTitle) profileYoutubeTitle.addEventListener('input', updateYoutubeModalPreview);
+  if (profileYoutubeChannel) profileYoutubeChannel.addEventListener('input', updateYoutubeModalPreview);
+  if (clearYoutubeBtn) {
+    clearYoutubeBtn.addEventListener('click', () => {
+      if (profileYoutubeUrl) profileYoutubeUrl.value = '';
+      if (profileYoutubeTitle) profileYoutubeTitle.value = '';
+      if (profileYoutubeChannel) profileYoutubeChannel.value = '';
+      pendingYoutubeThumb = '';
+      currentUser.youtube_track = {};
+      localStorage.setItem('chat_youtube_track', '{}');
+      updateYoutubeModalPreview();
+      refreshMyProfileUI();
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({
+          action: 'update_profile',
+          status_text: (profileStatusInput && profileStatusInput.value.trim()) || currentUser.status_text,
+          color: pendingProfileColor,
+          youtube_track: {}
+        }));
+      }
+      showToast('YouTube video durumu temizlendi.');
     });
   }
   if (statusPresetsEl) {
@@ -6274,24 +6420,33 @@ function setupEventListeners() {
       const newSpotify = spTitle
         ? { title: spTitle, artist: spArtist, url: spUrl, thumbnail: pendingSpotifyThumb || '' }
         : {};
+      const ytTitle = profileYoutubeTitle ? profileYoutubeTitle.value.trim() : '';
+      const ytChannel = profileYoutubeChannel ? profileYoutubeChannel.value.trim() : '';
+      const ytUrl = profileYoutubeUrl ? profileYoutubeUrl.value.trim() : '';
+      const newYoutube = ytTitle
+        ? { title: ytTitle, channel: ytChannel, url: ytUrl, thumbnail: pendingYoutubeThumb || '' }
+        : {};
 
       currentUser.status_text = newStatus;
       currentUser.color = pendingProfileColor;
       currentUser.spotify_track = newSpotify;
+      currentUser.youtube_track = newYoutube;
       localStorage.setItem('chat_status_text', newStatus);
       localStorage.setItem('chat_color', pendingProfileColor);
       localStorage.setItem('chat_spotify_track', JSON.stringify(newSpotify));
+      localStorage.setItem('chat_youtube_track', JSON.stringify(newYoutube));
       refreshMyProfileUI();
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({
           action: 'update_profile',
           status_text: newStatus,
           color: pendingProfileColor,
-          spotify_track: newSpotify
+          spotify_track: newSpotify,
+          youtube_track: newYoutube
         }));
       }
       if (profileModal) profileModal.style.display = 'none';
-      showToast('Profil ve Spotify durumu kaydedildi! ✅');
+      showToast('Profil, Spotify ve YouTube durumu kaydedildi! ✅');
     });
   }
 
@@ -6434,49 +6589,9 @@ function setupEventListeners() {
 
   // Watch Together Panel (Çoklu Yayın & Yayıncı Kontrolü)
   const openWatchMenuBtn = document.getElementById('open-watch-menu-btn');
-  const openRadioMenuBtn = document.getElementById('open-radio-menu-btn');
   const shareLocationBtn = document.getElementById('share-location-btn');
   if (shareLocationBtn) {
     shareLocationBtn.addEventListener('click', shareCurrentLocation);
-  }
-  const openRadioModalFn = () => {
-    if (toolsMenu) toolsMenu.style.display = 'none';
-    renderRadioStations(activeRadioCategory);
-    if (radioModal) radioModal.style.display = 'flex';
-  };
-  if (railRadioBtn) railRadioBtn.addEventListener('click', openRadioModalFn);
-  if (openRadioMenuBtn) openRadioMenuBtn.addEventListener('click', openRadioModalFn);
-  if (radioMiniOpen) radioMiniOpen.addEventListener('click', openRadioModalFn);
-  if (closeRadioModalBtn && radioModal) {
-    closeRadioModalBtn.addEventListener('click', () => { radioModal.style.display = 'none'; });
-  }
-  if (radioCategoryTabs) {
-    radioCategoryTabs.addEventListener('click', (e) => {
-      const btn = e.target.closest('.radio-cat-btn');
-      if (!btn) return;
-      document.querySelectorAll('.radio-cat-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      renderRadioStations(btn.dataset.radioCat || 'all');
-    });
-  }
-  if (radioCustomPlayBtn && radioCustomUrl) {
-    radioCustomPlayBtn.addEventListener('click', () => {
-      const url = radioCustomUrl.value.trim();
-      const name = (radioCustomName && radioCustomName.value.trim()) || 'Özel Radyo Akışı';
-      if (!url || !/^https?:\/\/.+/i.test(url)) {
-        showToast('Geçerli bir radyo yayın URLsi girin (https://...).');
-        return;
-      }
-      playRadioStation({ id: 'custom_' + Date.now(), name, genre: 'Özel Akış', category: 'all', url });
-      if (radioModal) radioModal.style.display = 'none';
-    });
-  }
-  if (radioMiniToggle) radioMiniToggle.addEventListener('click', toggleRadioPlayPause);
-  if (radioMiniStop) radioMiniStop.addEventListener('click', stopRadio);
-  if (radioVolumeSlider) {
-    radioVolumeSlider.addEventListener('input', () => {
-      if (radioAudio) radioAudio.volume = parseFloat(radioVolumeSlider.value || '0.7');
-    });
   }
 
   const toggleWatchPanel = () => {
@@ -7018,9 +7133,9 @@ function setupEventListeners() {
       setSidebarFilter('rooms');
     });
   }
-  if (mobNavRadio) {
-    mobNavRadio.addEventListener('click', () => {
-      if (railRadioBtn) railRadioBtn.click();
+  if (mobNavYoutube) {
+    mobNavYoutube.addEventListener('click', () => {
+      if (railYoutubeBtn) railYoutubeBtn.click();
     });
   }
   if (mobNavSearch) {
