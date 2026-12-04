@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20260405">
+  <link rel="stylesheet" href="/static/style.css?v=20260407">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -12,23 +12,90 @@
 </head>
 <body class="dark-theme">
 
+  <!-- Initial English Language Selector Modal -->
+  <div id="language-modal" class="modal-overlay language-modal-overlay" style="display: none;">
+    <div class="call-card language-card">
+      <button type="button" class="icon-btn close-btn-sm lang-close-btn" id="close-language-modal-btn" style="display: none;" title="Close">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <div class="lang-header">
+        <div class="lang-globe-badge">🌐</div>
+        <h2>Choose Your Language</h2>
+        <p>Please select your preferred language to continue</p>
+      </div>
+      <div class="lang-grid" id="language-grid">
+        <button type="button" class="lang-option-card" data-lang="en">
+          <span class="lang-flag">🇬🇧</span>
+          <div class="lang-names"><strong>English</strong><small>English</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="tr">
+          <span class="lang-flag">🇹🇷</span>
+          <div class="lang-names"><strong>Türkçe</strong><small>Turkish</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="ar">
+          <span class="lang-flag">🇸🇦</span>
+          <div class="lang-names"><strong>العربية</strong><small>Arabic</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="fa">
+          <span class="lang-flag">🇮🇷</span>
+          <div class="lang-names"><strong>فارسی</strong><small>Persian</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="de">
+          <span class="lang-flag">🇩🇪</span>
+          <div class="lang-names"><strong>Deutsch</strong><small>German</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="fr">
+          <span class="lang-flag">🇫🇷</span>
+          <div class="lang-names"><strong>Français</strong><small>French</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="zh">
+          <span class="lang-flag">🇨🇳</span>
+          <div class="lang-names"><strong>中文</strong><small>Chinese</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="hi">
+          <span class="lang-flag">🇮🇳</span>
+          <div class="lang-names"><strong>हिन्दी</strong><small>Hindi</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="ku">
+          <span class="lang-flag">☀️</span>
+          <div class="lang-names"><strong>Kurdî</strong><small>Kurdish</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="pt">
+          <span class="lang-flag">🇵🇹</span>
+          <div class="lang-names"><strong>Português</strong><small>Portuguese</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="es">
+          <span class="lang-flag">🇪🇸</span>
+          <div class="lang-names"><strong>Español</strong><small>Spanish</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="ru">
+          <span class="lang-flag">🇷🇺</span>
+          <div class="lang-names"><strong>Русский</strong><small>Russian</small></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Login Modal -->
   <div id="login-modal" class="modal-overlay">
-    <div class="login-card">
+    <div class="login-card" style="position: relative;">
+      <button type="button" class="login-lang-btn" id="login-lang-btn" title="Change Language">
+        🌐 <span data-i18n="lang_short">Language</span>
+      </button>
       <div class="login-header">
         <div class="brand-logo">
           <i class="fa-solid fa-comments"></i>
         </div>
-        <h2>Chat'e Hoş Geldiniz</h2>
-        <p>WhatsApp & Telegram tarzı gerçek zamanlı sohbet</p>
+        <h2 data-i18n="login_title">Chat'e Hoş Geldiniz</h2>
+        <p data-i18n="login_subtitle">WhatsApp & Telegram tarzı gerçek zamanlı sohbet</p>
       </div>
       <form id="login-form">
         <div class="form-group">
-          <label for="username-input">Kullanıcı Adınız & Benzersiz ID</label>
+          <label for="username-input" data-i18n="login_username_label">Kullanıcı Adınız & Benzersiz ID</label>
           <div class="id-input-wrap">
             <div class="input-with-icon" style="flex: 1;">
               <i class="fa-solid fa-user"></i>
-              <input type="text" id="username-input" placeholder="Örn: Ahmet, Furkan, Zeynep..." maxlength="20" required autofocus>
+              <input type="text" id="username-input" placeholder="Örn: Ahmet, Furkan, Zeynep..." data-i18n-placeholder="login_username_placeholder" maxlength="20" required autofocus>
             </div>
             <div class="user-id-chip" title="Benzersiz ID Etiketiniz">
               <span class="hash-symbol">#</span>
@@ -38,12 +105,12 @@
               </button>
             </div>
           </div>
-          <small style="display:block; margin-top:6px; color:var(--text-muted); font-size:11px;">
-            Her kullanıcının <b>#1042</b> gibi benzersiz bir ID'si olur. Arkadaşlarınız sizi adınızla veya ID'nizle bulabilir.
+          <small style="display:block; margin-top:6px; color:var(--text-muted); font-size:11px;" data-i18n="login_id_hint">
+            Her kullanıcının #1042 gibi benzersiz bir ID'si olur. Arkadaşlarınız sizi adınızla veya ID'nizle bulabilir.
           </small>
         </div>
         <div class="form-group">
-          <label>Avatar Rengi Seçin</label>
+          <label data-i18n="login_color_label">Avatar Rengi Seçin</label>
           <div class="avatar-colors" id="avatar-colors">
             <span class="color-dot active" data-color="#10b981" style="background:#10b981"></span>
             <span class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></span>
@@ -54,7 +121,7 @@
           </div>
         </div>
         <button type="submit" class="btn-primary w-100">
-          <span>Sohbete Başla</span>
+          <span data-i18n="login_start_btn">Sohbete Başla</span>
           <i class="fa-solid fa-arrow-right"></i>
         </button>
       </form>
@@ -76,33 +143,33 @@
       <div class="nav-menu-list">
         <button type="button" class="nav-menu-btn active" id="nav-chats-btn">
           <i class="fa-solid fa-message"></i>
-          <span>Sohbetler</span>
+          <span data-i18n="nav_chats">Sohbetler</span>
           <span class="nav-pill-badge" id="nav-unread-pill" style="display: none;">0</span>
         </button>
         <button type="button" class="nav-menu-btn" id="nav-rooms-btn">
           <i class="fa-solid fa-user-group"></i>
-          <span>Gruplar</span>
+          <span data-i18n="nav_groups">Gruplar</span>
         </button>
         <button type="button" class="nav-menu-btn" id="nav-people-btn">
           <i class="fa-solid fa-users"></i>
-          <span>Kişiler</span>
+          <span data-i18n="nav_people">Kişiler</span>
           <span class="nav-pill-badge subtle" id="nav-online-pill">0</span>
         </button>
         <button type="button" class="rail-action-btn nav-menu-btn" id="rail-radio-btn" title="Canlı Radyo">
           <i class="fa-solid fa-radio"></i>
-          <span>Radyo</span>
+          <span data-i18n="nav_radio">Radyo</span>
         </button>
         <button type="button" class="rail-action-btn spotify-rail-btn nav-menu-btn" id="rail-spotify-btn" title="Spotify Durumu">
           <i class="fa-brands fa-spotify"></i>
-          <span>Spotify</span>
+          <span data-i18n="nav_spotify">Spotify</span>
         </button>
         <button type="button" class="rail-action-btn rail-add-btn nav-menu-btn" id="rail-add-room-btn" title="Özel Oda Oluştur">
           <i class="fa-solid fa-plus"></i>
-          <span>Oda Kur</span>
+          <span data-i18n="nav_create_room">Oda Kur</span>
         </button>
         <button type="button" class="rail-action-btn nav-menu-btn" id="rail-theme-btn" title="Tema & Ayarlar">
           <i class="fa-solid fa-gear"></i>
-          <span>Ayarlar</span>
+          <span data-i18n="nav_settings">Ayarlar</span>
         </button>
       </div>
 
@@ -162,7 +229,7 @@
         <div class="search-box-row">
           <div class="search-box" style="flex:1;">
             <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="chat-search" placeholder="Sohbet veya kişi ara...">
+            <input type="text" id="chat-search" placeholder="Sohbet veya kişi ara..." data-i18n-placeholder="search_placeholder">
           </div>
           <button type="button" class="theme-pill-btn" id="open-theme-btn" title="Tema Seç">
             <i class="fa-solid fa-sliders"></i>
@@ -177,7 +244,7 @@
       <div class="stories-bar" id="stories-bar">
         <button type="button" class="story-item add-story" id="stories-add-status-btn" title="Durumunu Güncelle">
           <div class="story-ring add"><i class="fa-solid fa-plus"></i></div>
-          <span>Durum Ekle</span>
+          <span data-i18n="add_status">Durum Ekle</span>
         </button>
         <div class="stories-list" id="stories-list"></div>
       </div>
@@ -192,11 +259,11 @@
           <span class="voice-channel-count" id="voice-channel-count">0 kişi</span>
         </div>
         <div class="voice-channel-members" id="voice-channel-members">
-          <span class="voice-empty-hint">Sesli odada kimse yok, ilk sen katıl!</span>
+          <span class="voice-empty-hint" data-i18n="voice_empty">Sesli odada kimse yok, ilk sen katıl!</span>
         </div>
         <div class="voice-channel-actions">
           <button type="button" class="voice-join-btn" id="voice-join-btn">
-            <i class="fa-solid fa-headphones"></i> Sesliye Katıl
+            <i class="fa-solid fa-headphones"></i> <span data-i18n="voice_join">Sesliye Katıl</span>
           </button>
           <div class="voice-active-controls" id="voice-active-controls" style="display: none;">
             <button type="button" class="voice-ctrl-icon-btn" id="voice-mute-btn" title="Mikrofonu Kapat / Aç">
@@ -206,7 +273,7 @@
               <i class="fa-solid fa-headphones"></i>
             </button>
             <button type="button" class="voice-ctrl-icon-btn danger" id="voice-leave-btn" title="Sesli Kanaldan Ayrıl">
-              <i class="fa-solid fa-phone-slash"></i> Ayrıl
+              <i class="fa-solid fa-phone-slash"></i> <span data-i18n="voice_leave">Ayrıl</span>
             </button>
           </div>
         </div>
@@ -215,14 +282,14 @@
       <!-- Unified Chat List (Rooms + Online Friends) -->
       <div class="sidebar-content">
         <div class="sidebar-section-title" id="rooms-section-title">
-          <span><i class="fa-solid fa-comments"></i> Odalar & Gruplar</span>
+          <span><i class="fa-solid fa-comments"></i> <span data-i18n="rooms_groups">Odalar & Gruplar</span></span>
         </div>
         <div class="chat-list" id="rooms-list">
           <!-- Dynamic Rooms -->
         </div>
 
         <div class="sidebar-section-title" id="users-section-title">
-          <span><i class="fa-solid fa-users"></i> Çevrimiçi Kişiler (<span id="online-count">0</span>)</span>
+          <span><i class="fa-solid fa-users"></i> <span data-i18n="online_people">Çevrimiçi Kişiler</span> (<span id="online-count">0</span>)</span>
         </div>
         <div class="chat-list" id="users-list">
           <!-- Dynamic Users -->
@@ -276,15 +343,15 @@
       <div id="notif-permission-banner" class="notif-banner" style="display: none;">
         <div class="notif-banner-content">
           <i class="fa-solid fa-bell"></i>
-          <span>Mesaj ve aramalarda anında ses ve bildirim almak için izin verin.</span>
+          <span data-i18n="notif_banner_text">Mesaj ve aramalarda anında ses ve bildirim almak için izin verin.</span>
         </div>
-        <button id="enable-notif-btn" class="notif-enable-btn">Bildirimleri Aç</button>
+        <button id="enable-notif-btn" class="notif-enable-btn" data-i18n="notif_enable_btn">Bildirimleri Aç</button>
       </div>
 
       <!-- In-Chat Search Bar -->
       <div class="in-chat-search-bar" id="in-chat-search-bar" style="display: none;">
         <i class="fa-solid fa-magnifying-glass search-bar-icon"></i>
-        <input type="text" id="in-chat-search-input" placeholder="Bu sohbette mesaj ara...">
+        <input type="text" id="in-chat-search-input" placeholder="Bu sohbette mesaj ara..." data-i18n-placeholder="search_in_chat">
         <span id="search-result-count" class="search-count"></span>
         <button class="icon-btn close-search-btn" id="close-in-chat-search" title="Aramayı Kapat">
           <i class="fa-solid fa-xmark"></i>
@@ -468,7 +535,7 @@
 
         <!-- Message Textarea -->
         <div class="input-wrapper">
-          <textarea id="message-input" rows="1" placeholder="Mesaj yazın..." maxlength="2000"></textarea>
+          <textarea id="message-input" rows="1" placeholder="Mesaj yazın..." data-i18n-placeholder="type_message" maxlength="2000"></textarea>
         </div>
 
         <!-- Emoji Button -->
@@ -492,43 +559,43 @@
         <button class="tools-menu-item" id="open-poll-modal-btn">
           <span class="tools-icon poll"><i class="fa-solid fa-square-poll-vertical"></i></span>
           <div>
-            <strong>Anket Oluştur</strong>
-            <small>Odada oylama başlat</small>
+            <strong data-i18n="tool_poll">Anket Oluştur</strong>
+            <small data-i18n="tool_poll_sub">Odada oylama başlat</small>
           </div>
         </button>
         <button class="tools-menu-item" id="open-game-modal-btn">
           <span class="tools-icon game"><i class="fa-solid fa-gamepad"></i></span>
           <div>
-            <strong>Mini Oyun Başlat</strong>
-            <small>XOX, Taş-Kağıt-Makas, Kelime</small>
+            <strong data-i18n="tool_games">Mini Oyun Başlat</strong>
+            <small data-i18n="tool_games_sub">XOX, Taş-Kağıt-Makas, Kelime</small>
           </div>
         </button>
         <button class="tools-menu-item" id="open-watch-menu-btn">
           <span class="tools-icon watch"><i class="fa-solid fa-tv"></i></span>
           <div>
-            <strong>Birlikte İzle</strong>
-            <small>Senkronize YouTube izle</small>
+            <strong data-i18n="tool_watch">Birlikte İzle</strong>
+            <small data-i18n="tool_watch_sub">Senkronize YouTube izle</small>
           </div>
         </button>
         <button class="tools-menu-item" id="open-radio-menu-btn">
           <span class="tools-icon radio"><i class="fa-solid fa-radio"></i></span>
           <div>
-            <strong>Canlı Radyo</strong>
-            <small>Müzik ve radyo istasyonları</small>
+            <strong data-i18n="tool_radio">Canlı Radyo</strong>
+            <small data-i18n="tool_radio_sub">Müzik ve radyo istasyonları</small>
           </div>
         </button>
         <button class="tools-menu-item" id="open-gif-menu-btn">
           <span class="tools-icon gif"><i class="fa-solid fa-photo-film"></i></span>
           <div>
-            <strong>GIF Gönder</strong>
-            <small>Eğlenceli animasyonlar</small>
+            <strong data-i18n="tool_gif">GIF Gönder</strong>
+            <small data-i18n="tool_gif_sub">Eğlenceli animasyonlar</small>
           </div>
         </button>
         <button class="tools-menu-item" id="share-location-btn">
           <span class="tools-icon location"><i class="fa-solid fa-location-dot"></i></span>
           <div>
-            <strong>Konum Paylaş</strong>
-            <small>Mevcut konumunu gönder</small>
+            <strong data-i18n="tool_location">Konum Paylaş</strong>
+            <small data-i18n="tool_location_sub">Mevcut konumunu gönder</small>
           </div>
         </button>
       </div>
@@ -614,7 +681,7 @@
 
       <div class="rpanel-section">
         <div class="rpanel-sec-header">
-          <span>Paylaşılan Medyalar</span>
+          <span data-i18n="shared_media">Paylaşılan Medyalar</span>
         </div>
         <div class="rpanel-media-grid" id="rpanel-media-grid">
           <div class="rpanel-empty-text">Henüz medya paylaşılmadı</div>
@@ -623,7 +690,7 @@
 
       <div class="rpanel-section">
         <div class="rpanel-sec-header">
-          <span>Sabitlenen Mesajlar</span>
+          <span data-i18n="pinned_messages">Sabitlenen Mesajlar</span>
         </div>
         <div class="rpanel-pinned-box" id="rpanel-pinned-box">
           <div class="rpanel-empty-text">Sabitlenmiş mesaj yok</div>
@@ -632,7 +699,7 @@
 
       <div class="rpanel-section">
         <div class="rpanel-sec-header">
-          <span>Hakkında</span>
+          <span data-i18n="about">Hakkında</span>
         </div>
         <div class="rpanel-about-card">
           <p id="rpanel-about-text">Herkes için genel sohbet ve muhabbet odası</p>
@@ -645,23 +712,23 @@
     <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobil Menü">
       <button type="button" class="mob-nav-btn active" id="mob-nav-home">
         <i class="fa-solid fa-house"></i>
-        <span>Ana Sayfa</span>
+        <span data-i18n="mob_home">Ana Sayfa</span>
       </button>
       <button type="button" class="mob-nav-btn" id="mob-nav-rooms">
         <i class="fa-solid fa-user-group"></i>
-        <span>Gruplar</span>
+        <span data-i18n="mob_groups">Gruplar</span>
       </button>
       <button type="button" class="mob-nav-btn" id="mob-nav-radio">
         <i class="fa-solid fa-radio"></i>
-        <span>Radyo</span>
+        <span data-i18n="mob_radio">Radyo</span>
       </button>
       <button type="button" class="mob-nav-btn" id="mob-nav-search">
         <i class="fa-solid fa-magnifying-glass"></i>
-        <span>Ara</span>
+        <span data-i18n="mob_search">Ara</span>
       </button>
       <button type="button" class="mob-nav-btn" id="mob-nav-profile">
         <i class="fa-solid fa-user"></i>
-        <span>Profil</span>
+        <span data-i18n="mob_profile">Profil</span>
       </button>
     </nav>
   </div>
@@ -670,7 +737,7 @@
   <div id="profile-modal" class="modal-overlay" style="display: none;">
     <div class="call-card feature-modal-card">
       <div class="call-picker-header">
-        <h3><i class="fa-solid fa-id-card"></i> Profil & Durum</h3>
+        <h3><i class="fa-solid fa-id-card"></i> <span data-i18n="profile_modal_title">Profil & Durum</span></h3>
         <button class="icon-btn close-btn-sm" id="close-profile-modal-btn"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="profile-modal-body">
@@ -740,7 +807,7 @@
         </div>
 
         <button type="button" class="btn-primary w-100" id="save-profile-btn">
-          <i class="fa-solid fa-check"></i> Profili Kaydet
+          <i class="fa-solid fa-check"></i> <span data-i18n="save_profile_btn">Profili Kaydet</span>
         </button>
       </div>
     </div>
@@ -750,7 +817,7 @@
   <div id="radio-modal" class="modal-overlay" style="display: none;">
     <div class="call-card feature-modal-card radio-modal-card">
       <div class="call-picker-header">
-        <h3><i class="fa-solid fa-radio"></i> Canlı Radyo İstasyonları</h3>
+        <h3><i class="fa-solid fa-radio"></i> <span data-i18n="radio_modal_title">Canlı Radyo İstasyonları</span></h3>
         <button class="icon-btn close-btn-sm" id="close-radio-modal-btn"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="radio-cat-tabs" id="radio-category-tabs">
@@ -860,14 +927,14 @@
     </div>
   </div>
 
-  <!-- Theme Switcher Modal -->
+  <!-- Theme & Settings Modal -->
   <div id="theme-modal" class="modal-overlay" style="display: none;">
     <div class="call-card feature-modal-card">
       <div class="call-picker-header">
-        <h3><i class="fa-solid fa-palette"></i> Tema Seç</h3>
+        <h3><i class="fa-solid fa-palette"></i> <span data-i18n="theme_modal_title">Tema & Ayarlar</span></h3>
         <button class="icon-btn close-btn-sm" id="close-theme-modal-btn"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p class="call-picker-sub">Sohbet ekranın için istediğin görünümü seç:</p>
+      <p class="call-picker-sub" data-i18n="theme_modal_sub">Sohbet ekranın için istediğin görünümü seç:</p>
       <div class="theme-grid">
         <button type="button" class="theme-option-card" data-theme-preset="midnight">
           <span class="theme-swatch" style="background:linear-gradient(135deg,#070b14,#10b981);"></span>
@@ -899,13 +966,22 @@
         </button>
       </div>
       <div class="wallpaper-section">
-        <label>Sohbet Arka Planı</label>
+        <label data-i18n="wallpaper_label">Sohbet Arka Planı</label>
         <div class="wallpaper-chips" id="wallpaper-chips">
           <button type="button" class="status-preset-chip active" data-wallpaper="default">✨ Varsayılan</button>
           <button type="button" class="status-preset-chip" data-wallpaper="aurora">🌈 Aurora</button>
           <button type="button" class="status-preset-chip" data-wallpaper="grid">🧩 Kareli</button>
           <button type="button" class="status-preset-chip" data-wallpaper="stars">🌌 Yıldızlı</button>
           <button type="button" class="status-preset-chip" data-wallpaper="solid">🖤 Düz Mat</button>
+        </div>
+      </div>
+      <div class="wallpaper-section settings-lang-section">
+        <label data-i18n="language_label">Dil / Language</label>
+        <div class="settings-lang-row">
+          <span class="current-lang-pill" id="current-lang-label">🇬🇧 English</span>
+          <button type="button" class="feature-btn-secondary" id="open-language-modal-btn">
+            🌐 <span data-i18n="change_lang_btn">Dili Değiştir</span>
+          </button>
         </div>
       </div>
     </div>
@@ -1027,12 +1103,12 @@
   <div id="create-room-modal" class="modal-overlay" style="display: none;">
     <div class="call-card feature-modal-card create-room-modal-card">
       <div class="call-picker-header">
-        <h3><i class="fa-solid fa-door-open"></i> Özel Oda Oluştur</h3>
+        <h3><i class="fa-solid fa-door-open"></i> <span data-i18n="create_room_title">Özel Oda Oluştur</span></h3>
         <button class="icon-btn close-btn-sm" id="close-create-room-btn"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="profile-modal-body">
         <div class="form-group">
-          <label>Oda İkonu Seç</label>
+          <label data-i18n="create_room_icon">Oda İkonu Seç</label>
           <div class="room-icon-picker" id="new-room-icon-picker">
             <button type="button" class="room-icon-opt active" data-room-icon="🔥">🔥</button>
             <button type="button" class="room-icon-opt" data-room-icon="🎮">🎮</button>
@@ -1047,19 +1123,19 @@
           </div>
         </div>
         <div class="form-group">
-          <label for="new-room-name">Oda Adı</label>
+          <label for="new-room-name" data-i18n="create_room_name">Oda Adı</label>
           <input type="text" id="new-room-name" class="feature-input" placeholder="Örn: Gece Tayfası, Valorant Ekibi..." maxlength="36">
         </div>
         <div class="form-group">
-          <label for="new-room-desc">Açıklama (İsteğe bağlı)</label>
+          <label for="new-room-desc" data-i18n="create_room_desc">Açıklama (İsteğe bağlı)</label>
           <input type="text" id="new-room-desc" class="feature-input" placeholder="Oda hakkında kısa açıklama" maxlength="90">
         </div>
         <div class="form-group">
-          <label for="new-room-password">Oda Şifresi (İsteğe bağlı — Boş bırakırsan herkese açık)</label>
+          <label for="new-room-password" data-i18n="create_room_pw">Oda Şifresi (İsteğe bağlı — Boş bırakırsan herkese açık)</label>
           <input type="password" id="new-room-password" class="feature-input" placeholder="Şifreli özel oda için şifre belirle" maxlength="32">
         </div>
         <button type="button" class="btn-primary w-100" id="create-room-submit-btn">
-          <i class="fa-solid fa-plus"></i> Odayı Oluştur
+          <i class="fa-solid fa-plus"></i> <span data-i18n="create_room_btn">Odayı Oluştur</span>
         </button>
       </div>
     </div>
@@ -1136,6 +1212,6 @@
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/app.js?v=20260405"></script>
+  <script src="/static/app.js?v=20260407"></script>
 </body>
 </html>

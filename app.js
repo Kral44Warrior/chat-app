@@ -3,7 +3,1000 @@
 // Real-time Chat, WebRTC Calling, Screen Share, WhatsApp-Style Ticks
 // ===================================================================
 
-// ==================== DEFAULT ROOMS & EMOJIS ====================
+// ==================== DEFAULT ROOMS, LANGUAGES & EMOJIS ====================
+const SUPPORTED_LANGUAGES = {
+  en: { label: '🇬🇧 English', name: 'English' },
+  tr: { label: '🇹🇷 Türkçe', name: 'Türkçe' },
+  ar: { label: '🇸🇦 العربية', name: 'العربية' },
+  fa: { label: '🇮🇷 فارسی', name: 'فارسی' },
+  de: { label: '🇩🇪 Deutsch', name: 'Deutsch' },
+  fr: { label: '🇫🇷 Français', name: 'Français' },
+  zh: { label: '🇨🇳 中文', name: '中文' },
+  hi: { label: '🇮🇳 हिन्दी', name: 'हिन्दी' },
+  ku: { label: '☀️ Kurdî', name: 'Kurdî' },
+  pt: { label: '🇵🇹 Português', name: 'Português' },
+  es: { label: '🇪🇸 Español', name: 'Español' },
+  ru: { label: '🇷🇺 Русский', name: 'Русский' }
+};
+const RTL_LANGUAGES = new Set(['ar', 'fa']);
+
+const I18N_DICT = {
+  en: {
+    lang_short: 'Language',
+    login_title: 'Welcome to Chat',
+    login_subtitle: 'Real-time chat, voice & video calls',
+    login_username_label: 'Your Username & Unique ID',
+    login_username_placeholder: 'e.g. Alex, Furkan, Maya...',
+    login_id_hint: 'Every user gets a unique ID like #1042 so friends can easily find you.',
+    login_color_label: 'Choose Avatar Color',
+    login_start_btn: 'Start Chatting',
+    nav_chats: 'Chats',
+    nav_groups: 'Groups',
+    nav_people: 'People',
+    nav_radio: 'Radio',
+    nav_spotify: 'Spotify',
+    nav_create_room: 'New Room',
+    nav_settings: 'Settings',
+    search_placeholder: 'Search chats or people...',
+    add_status: 'Add Status',
+    voice_join: 'Join Voice',
+    voice_leave: 'Leave',
+    voice_empty: 'No one in voice yet, be the first!',
+    voice_channel_prefix: 'Voice Channel',
+    people_unit: 'people',
+    rooms_groups: 'Rooms & Groups',
+    online_people: 'Online People',
+    notif_banner_text: 'Enable notifications for instant alerts on messages and calls.',
+    notif_enable_btn: 'Enable Alerts',
+    search_in_chat: 'Search messages in this chat...',
+    type_message: 'Type a message...',
+    tool_poll: 'Create Poll',
+    tool_poll_sub: 'Start a vote in the room',
+    tool_games: 'Mini Games',
+    tool_games_sub: 'Tic-Tac-Toe, RPS, Word Game',
+    tool_watch: 'Watch Together',
+    tool_watch_sub: 'Synchronized YouTube',
+    tool_radio: 'Live Radio',
+    tool_radio_sub: 'Music & radio stations',
+    tool_gif: 'Send GIF',
+    tool_gif_sub: 'Fun animations',
+    tool_location: 'Share Location',
+    tool_location_sub: 'Send your current location',
+    shared_media: 'Shared Media',
+    pinned_messages: 'Pinned Messages',
+    about: 'About',
+    no_media: 'No media shared yet',
+    no_pinned: 'No pinned message',
+    mob_home: 'Home',
+    mob_groups: 'Groups',
+    mob_radio: 'Radio',
+    mob_search: 'Search',
+    mob_profile: 'Profile',
+    profile_modal_title: 'Profile & Status',
+    save_profile_btn: 'Save Profile',
+    radio_modal_title: 'Live Radio Stations',
+    theme_modal_title: 'Theme & Settings',
+    theme_modal_sub: 'Choose the look for your chat experience:',
+    wallpaper_label: 'Chat Wallpaper',
+    language_label: 'Language',
+    change_lang_btn: 'Change Language',
+    create_room_title: 'Create Private Room',
+    create_room_icon: 'Room Icon',
+    create_room_name: 'Room Name',
+    create_room_desc: 'Description (Optional)',
+    create_room_pw: 'Password (Optional — empty for public)',
+    create_room_btn: 'Create Room',
+    online: 'Online',
+    offline: 'Offline',
+    no_online_friends: 'No other friends online right now.',
+    welcome_empty_chat: 'No messages yet. Be the first to say hello!',
+    action_call: 'Call',
+    action_video: 'Video',
+    action_profile: 'Profile',
+    action_voice: 'Voice',
+    action_watch: 'Watch',
+    action_search: 'Search',
+    confirm_logout: 'Are you sure you want to log out?'
+  },
+  tr: {
+    lang_short: 'Dil',
+    login_title: "Chat'e Hoş Geldiniz",
+    login_subtitle: 'WhatsApp & Telegram tarzı gerçek zamanlı sohbet',
+    login_username_label: 'Kullanıcı Adınız & Benzersiz ID',
+    login_username_placeholder: 'Örn: Ahmet, Furkan, Zeynep...',
+    login_id_hint: "Her kullanıcının #1042 gibi benzersiz bir ID'si olur. Arkadaşlarınız sizi adınızla veya ID'nizle bulabilir.",
+    login_color_label: 'Avatar Rengi Seçin',
+    login_start_btn: 'Sohbete Başla',
+    nav_chats: 'Sohbetler',
+    nav_groups: 'Gruplar',
+    nav_people: 'Kişiler',
+    nav_radio: 'Radyo',
+    nav_spotify: 'Spotify',
+    nav_create_room: 'Oda Kur',
+    nav_settings: 'Ayarlar',
+    search_placeholder: 'Sohbet veya kişi ara...',
+    add_status: 'Durum Ekle',
+    voice_join: 'Sesliye Katıl',
+    voice_leave: 'Ayrıl',
+    voice_empty: 'Sesli odada kimse yok, ilk sen katıl!',
+    voice_channel_prefix: 'Sesli Kanal',
+    people_unit: 'kişi',
+    rooms_groups: 'Odalar & Gruplar',
+    online_people: 'Çevrimiçi Kişiler',
+    notif_banner_text: 'Mesaj ve aramalarda anında ses ve bildirim almak için izin verin.',
+    notif_enable_btn: 'Bildirimleri Aç',
+    search_in_chat: 'Bu sohbette mesaj ara...',
+    type_message: 'Mesaj yazın...',
+    tool_poll: 'Anket Oluştur',
+    tool_poll_sub: 'Odada oylama başlat',
+    tool_games: 'Mini Oyun Başlat',
+    tool_games_sub: 'XOX, Taş-Kağıt-Makas, Kelime',
+    tool_watch: 'Birlikte İzle',
+    tool_watch_sub: 'Senkronize YouTube izle',
+    tool_radio: 'Canlı Radyo',
+    tool_radio_sub: 'Müzik ve radyo istasyonları',
+    tool_gif: 'GIF Gönder',
+    tool_gif_sub: 'Eğlenceli animasyonlar',
+    tool_location: 'Konum Paylaş',
+    tool_location_sub: 'Mevcut konumunu gönder',
+    shared_media: 'Paylaşılan Medyalar',
+    pinned_messages: 'Sabitlenen Mesajlar',
+    about: 'Hakkında',
+    no_media: 'Henüz medya paylaşılmadı',
+    no_pinned: 'Sabitlenmiş mesaj yok',
+    mob_home: 'Ana Sayfa',
+    mob_groups: 'Gruplar',
+    mob_radio: 'Radyo',
+    mob_search: 'Ara',
+    mob_profile: 'Profil',
+    profile_modal_title: 'Profil & Durum',
+    save_profile_btn: 'Profili Kaydet',
+    radio_modal_title: 'Canlı Radyo İstasyonları',
+    theme_modal_title: 'Tema & Ayarlar',
+    theme_modal_sub: 'Sohbet ekranın için istediğin görünümü seç:',
+    wallpaper_label: 'Sohbet Arka Planı',
+    language_label: 'Dil / Language',
+    change_lang_btn: 'Dili Değiştir',
+    create_room_title: 'Özel Oda Oluştur',
+    create_room_icon: 'Oda İkonu Seç',
+    create_room_name: 'Oda Adı',
+    create_room_desc: 'Açıklama (İsteğe bağlı)',
+    create_room_pw: 'Oda Şifresi (İsteğe bağlı — Boş bırakırsan herkese açık)',
+    create_room_btn: 'Odayı Oluştur',
+    online: 'Çevrimiçi',
+    offline: 'Çevrimdışı',
+    no_online_friends: 'Şu anda çevrimiçi başka arkadaşınız yok.',
+    welcome_empty_chat: 'Henüz mesaj yok. İlk mesajı siz gönderin!',
+    action_call: 'Ara',
+    action_video: 'Görüntülü',
+    action_profile: 'Profil',
+    action_voice: 'Sesli',
+    action_watch: 'İzle',
+    action_search: 'Ara',
+    confirm_logout: 'Çıkış yapmak istediğinize emin misiniz?'
+  },
+  ar: {
+    lang_short: 'اللغة',
+    login_title: 'مرحبًا بك في الدردشة',
+    login_subtitle: 'دردشة فورية ومكالمات صوتية ومرئية',
+    login_username_label: 'اسم المستخدم والمعرف الفريد',
+    login_username_placeholder: 'مثال: أحمد، زينب...',
+    login_id_hint: 'يحصل كل مستخدم على رقم مثل #1042 ليجدك أصدقاؤك بسهولة.',
+    login_color_label: 'اختر لون الصورة',
+    login_start_btn: 'ابدأ الدردشة',
+    nav_chats: 'المحادثات',
+    nav_groups: 'المجموعات',
+    nav_people: 'الأشخاص',
+    nav_radio: 'الراديو',
+    nav_spotify: 'سبوتيفاي',
+    nav_create_room: 'إنشاء غرفة',
+    nav_settings: 'الإعدادات',
+    search_placeholder: 'ابحث عن محادثة أو شخص...',
+    add_status: 'أضف حالة',
+    voice_join: 'انضم للصوت',
+    voice_leave: 'مغادرة',
+    voice_empty: 'لا يوجد أحد في القناة الصوتية الآن!',
+    voice_channel_prefix: 'قناة صوتية',
+    people_unit: 'أشخاص',
+    rooms_groups: 'الغرف والمجموعات',
+    online_people: 'المتصلون الآن',
+    notif_banner_text: 'فعّل الإشعارات لاستلام تنبيهات الرسائل والمكالمات فورًا.',
+    notif_enable_btn: 'تفعيل الإشعارات',
+    search_in_chat: 'ابحث في هذه المحادثة...',
+    type_message: 'اكتب رسالة...',
+    tool_poll: 'إنشاء تصويت',
+    tool_poll_sub: 'ابدأ تصويتًا في الغرفة',
+    tool_games: 'ألعاب مصغرة',
+    tool_games_sub: 'XOX، حجر ورقة مقص، كلمة',
+    tool_watch: 'مشاهدة معًا',
+    tool_watch_sub: 'يوتيوب متزامن',
+    tool_radio: 'راديو مباشر',
+    tool_radio_sub: 'محطات الموسيقى والراديو',
+    tool_gif: 'إرسال GIF',
+    tool_gif_sub: 'صور متحركة ممتعة',
+    tool_location: 'مشاركة الموقع',
+    tool_location_sub: 'أرسل موقعك الحالي',
+    shared_media: 'الوسائط المشتركة',
+    pinned_messages: 'الرسائل المثبتة',
+    about: 'حول',
+    no_media: 'لا توجد وسائط بعد',
+    no_pinned: 'لا توجد رسالة مثبتة',
+    mob_home: 'الرئيسية',
+    mob_groups: 'المجموعات',
+    mob_radio: 'راديو',
+    mob_search: 'بحث',
+    mob_profile: 'الملف',
+    profile_modal_title: 'الملف الشخصي والحالة',
+    save_profile_btn: 'حفظ الملف',
+    radio_modal_title: 'محطات الراديو المباشرة',
+    theme_modal_title: 'المظهر والإعدادات',
+    theme_modal_sub: 'اختر مظهر شاشة الدردشة:',
+    wallpaper_label: 'خلفية الدردشة',
+    language_label: 'اللغة',
+    change_lang_btn: 'تغيير اللغة',
+    create_room_title: 'إنشاء غرفة خاصة',
+    create_room_icon: 'أيقونة الغرفة',
+    create_room_name: 'اسم الغرفة',
+    create_room_desc: 'الوصف (اختياري)',
+    create_room_pw: 'كلمة المرور (اختياري)',
+    create_room_btn: 'إنشاء الغرفة',
+    online: 'متصل',
+    offline: 'غير متصل',
+    no_online_friends: 'لا يوجد أصدقاء متصلون حاليًا.',
+    welcome_empty_chat: 'لا توجد رسائل بعد. أرسل أول رسالة!',
+    action_call: 'اتصال',
+    action_video: 'فيديو',
+    action_profile: 'الملف',
+    action_voice: 'صوتي',
+    action_watch: 'مشاهدة',
+    action_search: 'بحث',
+    confirm_logout: 'هل أنت متأكد من تسجيل الخروج؟'
+  },
+  fa: {
+    lang_short: 'زبان',
+    login_title: 'به گفتگو خوش آمدید',
+    login_subtitle: 'چت زنده، تماس صوتی و تصویری',
+    login_username_label: 'نام کاربری و شناسه یکتا',
+    login_username_placeholder: 'مثال: علی، سارا...',
+    login_id_hint: 'هر کاربر یک شناسه مثل #1042 دریافت می‌کند.',
+    login_color_label: 'رنگ آواتار را انتخاب کنید',
+    login_start_btn: 'شروع گفتگو',
+    nav_chats: 'گفتگوها',
+    nav_groups: 'گروه‌ها',
+    nav_people: 'افراد',
+    nav_radio: 'رادیو',
+    nav_spotify: 'اسپاتیفای',
+    nav_create_room: 'ساخت اتاق',
+    nav_settings: 'تنظیمات',
+    search_placeholder: 'جستجوی گفتگو یا کاربر...',
+    add_status: 'افزودن وضعیت',
+    voice_join: 'ورود به صدا',
+    voice_leave: 'خروج',
+    voice_empty: 'هنوز کسی در کانال صوتی نیست!',
+    voice_channel_prefix: 'کانال صوتی',
+    people_unit: 'نفر',
+    rooms_groups: 'اتاق‌ها و گروه‌ها',
+    online_people: 'افراد آنلاین',
+    notif_banner_text: 'برای دریافت فوری اعلان پیام و تماس اجازه دهید.',
+    notif_enable_btn: 'فعال‌سازی اعلان‌ها',
+    search_in_chat: 'جستجو در پیام‌های این گفتگو...',
+    type_message: 'پیامی بنویسید...',
+    tool_poll: 'ایجاد نظرسنجی',
+    tool_poll_sub: 'شروع رأی‌گیری در اتاق',
+    tool_games: 'بازی‌های کوتاه',
+    tool_games_sub: 'دوز، سنگ کاغذ قیچی، کلمه',
+    tool_watch: 'تماشای همزمان',
+    tool_watch_sub: 'یوتیوب همگام',
+    tool_radio: 'رادیو زنده',
+    tool_radio_sub: 'ایستگاه‌های موسیقی و رادیو',
+    tool_gif: 'ارسال گیف',
+    tool_gif_sub: 'انیمیشن‌های سرگرم‌کننده',
+    tool_location: 'اشتراک مکان',
+    tool_location_sub: 'ارسال موقعیت فعلی شما',
+    shared_media: 'رسانه‌های مشترک',
+    pinned_messages: 'پیام‌های سنجاق‌شده',
+    about: 'درباره',
+    no_media: 'هنوز رسانه‌ای به اشتراک گذاشته نشده',
+    no_pinned: 'پیام سنجاق‌شده‌ای نیست',
+    mob_home: 'خانه',
+    mob_groups: 'گروه‌ها',
+    mob_radio: 'رادیو',
+    mob_search: 'جستجو',
+    mob_profile: 'پروفایل',
+    profile_modal_title: 'پروفایل و وضعیت',
+    save_profile_btn: 'ذخیره پروفایل',
+    radio_modal_title: 'ایستگاه‌های رادیو زنده',
+    theme_modal_title: 'پوسته و تنظیمات',
+    theme_modal_sub: 'ظاهر صفحه گفتگوی خود را انتخاب کنید:',
+    wallpaper_label: 'پس‌زمینه گفتگو',
+    language_label: 'زبان / Language',
+    change_lang_btn: 'تغییر زبان',
+    create_room_title: 'ساخت اتاق خصوصی',
+    create_room_icon: 'آیکون اتاق',
+    create_room_name: 'نام اتاق',
+    create_room_desc: 'توضیحات (اختیاری)',
+    create_room_pw: 'رمز اتاق (اختیاری)',
+    create_room_btn: 'ساخت اتاق',
+    online: 'آنلاین',
+    offline: 'آفلاین',
+    no_online_friends: 'در حال حاضر دوست دیگری آنلاین نیست.',
+    welcome_empty_chat: 'هنوز پیامی نیست. اولین پیام را بفرستید!',
+    action_call: 'تماس',
+    action_video: 'ویدیو',
+    action_profile: 'پروفایل',
+    action_voice: 'صوتی',
+    action_watch: 'تماشا',
+    action_search: 'جستجو',
+    confirm_logout: 'آیا مطمئن هستید که می‌خواهید خارج شوید؟'
+  },
+  de: {
+    lang_short: 'Sprache',
+    login_title: 'Willkommen im Chat',
+    login_subtitle: 'Echtzeit-Chat, Sprach- & Videoanrufe',
+    login_username_label: 'Benutzername & eindeutige ID',
+    login_username_placeholder: 'z.B. Max, Furkan, Anna...',
+    login_id_hint: 'Jeder Nutzer erhält eine ID wie #1042.',
+    login_color_label: 'Avatar-Farbe wählen',
+    login_start_btn: 'Chat starten',
+    nav_chats: 'Chats',
+    nav_groups: 'Gruppen',
+    nav_people: 'Personen',
+    nav_radio: 'Radio',
+    nav_spotify: 'Spotify',
+    nav_create_room: 'Neuer Raum',
+    nav_settings: 'Einstellungen',
+    search_placeholder: 'Chats oder Personen suchen...',
+    add_status: 'Status',
+    voice_join: 'Beitreten',
+    voice_leave: 'Verlassen',
+    voice_empty: 'Noch niemand im Sprachkanal!',
+    voice_channel_prefix: 'Sprachkanal',
+    people_unit: 'Pers.',
+    rooms_groups: 'Räume & Gruppen',
+    online_people: 'Online',
+    notif_banner_text: 'Benachrichtigungen für Nachrichten und Anrufe aktivieren.',
+    notif_enable_btn: 'Aktivieren',
+    search_in_chat: 'Nachrichten suchen...',
+    type_message: 'Nachricht schreiben...',
+    tool_poll: 'Umfrage erstellen',
+    tool_poll_sub: 'Abstimmung im Raum starten',
+    tool_games: 'Minispiele',
+    tool_games_sub: 'Tic-Tac-Toe, Schere-Stein-Papier',
+    tool_watch: 'Zusammen schauen',
+    tool_watch_sub: 'Synchrones YouTube',
+    tool_radio: 'Live-Radio',
+    tool_radio_sub: 'Musik- & Radiosender',
+    tool_gif: 'GIF senden',
+    tool_gif_sub: 'Lustige Animationen',
+    tool_location: 'Standort teilen',
+    tool_location_sub: 'Aktuellen Standort senden',
+    shared_media: 'Geteilte Medien',
+    pinned_messages: 'Angepinnte Nachrichten',
+    about: 'Info',
+    no_media: 'Noch keine Medien geteilt',
+    no_pinned: 'Keine angepinnte Nachricht',
+    mob_home: 'Start',
+    mob_groups: 'Gruppen',
+    mob_radio: 'Radio',
+    mob_search: 'Suche',
+    mob_profile: 'Profil',
+    profile_modal_title: 'Profil & Status',
+    save_profile_btn: 'Profil speichern',
+    radio_modal_title: 'Live-Radiosender',
+    theme_modal_title: 'Design & Einstellungen',
+    theme_modal_sub: 'Wähle das Erscheinungsbild:',
+    wallpaper_label: 'Chat-Hintergrund',
+    language_label: 'Sprache',
+    change_lang_btn: 'Sprache ändern',
+    create_room_title: 'Privaten Raum erstellen',
+    create_room_icon: 'Raum-Symbol',
+    create_room_name: 'Raumname',
+    create_room_desc: 'Beschreibung (Optional)',
+    create_room_pw: 'Passwort (Optional)',
+    create_room_btn: 'Raum erstellen',
+    online: 'Online',
+    offline: 'Offline',
+    no_online_friends: 'Derzeit keine anderen Freunde online.',
+    welcome_empty_chat: 'Noch keine Nachrichten. Schreib die erste!',
+    action_call: 'Anrufen',
+    action_video: 'Video',
+    action_profile: 'Profil',
+    action_voice: 'Sprache',
+    action_watch: 'Schauen',
+    action_search: 'Suchen',
+    confirm_logout: 'Möchtest du dich wirklich abmelden?'
+  },
+  fr: {
+    lang_short: 'Langue',
+    login_title: 'Bienvenue sur Chat',
+    login_subtitle: 'Messagerie instantanée, audio et vidéo',
+    login_username_label: 'Nom d’utilisateur & ID unique',
+    login_username_placeholder: 'Ex: Lucas, Furkan, Emma...',
+    login_id_hint: 'Chaque utilisateur reçoit un ID unique comme #1042.',
+    login_color_label: 'Couleur de l’avatar',
+    login_start_btn: 'Commencer',
+    nav_chats: 'Discussions',
+    nav_groups: 'Groupes',
+    nav_people: 'Contacts',
+    nav_radio: 'Radio',
+    nav_spotify: 'Spotify',
+    nav_create_room: 'Créer salon',
+    nav_settings: 'Paramètres',
+    search_placeholder: 'Rechercher discussions ou amis...',
+    add_status: 'Statut',
+    voice_join: 'Rejoindre',
+    voice_leave: 'Quitter',
+    voice_empty: 'Personne en vocal pour le moment !',
+    voice_channel_prefix: 'Salon vocal',
+    people_unit: 'pers.',
+    rooms_groups: 'Salons & Groupes',
+    online_people: 'En ligne',
+    notif_banner_text: 'Activez les notifications pour ne manquer aucun message.',
+    notif_enable_btn: 'Activer',
+    search_in_chat: 'Rechercher dans ce chat...',
+    type_message: 'Écrivez un message...',
+    tool_poll: 'Créer un sondage',
+    tool_poll_sub: 'Lancer un vote dans le salon',
+    tool_games: 'Mini-jeux',
+    tool_games_sub: 'Morpion, Pierre-Feuille-Ciseaux',
+    tool_watch: 'Regarder ensemble',
+    tool_watch_sub: 'YouTube synchronisé',
+    tool_radio: 'Radio en direct',
+    tool_radio_sub: 'Stations de musique',
+    tool_gif: 'Envoyer un GIF',
+    tool_gif_sub: 'Animations amusantes',
+    tool_location: 'Partager position',
+    tool_location_sub: 'Envoyer votre position actuelle',
+    shared_media: 'Médias partagés',
+    pinned_messages: 'Messages épinglés',
+    about: 'À propos',
+    no_media: 'Aucun média partagé',
+    no_pinned: 'Aucun message épinglé',
+    mob_home: 'Accueil',
+    mob_groups: 'Groupes',
+    mob_radio: 'Radio',
+    mob_search: 'Chercher',
+    mob_profile: 'Profil',
+    profile_modal_title: 'Profil & Statut',
+    save_profile_btn: 'Enregistrer',
+    radio_modal_title: 'Stations de Radio',
+    theme_modal_title: 'Thème & Paramètres',
+    theme_modal_sub: 'Choisissez l’apparence du chat :',
+    wallpaper_label: 'Fond d’écran',
+    language_label: 'Langue',
+    change_lang_btn: 'Changer de langue',
+    create_room_title: 'Créer un salon privé',
+    create_room_icon: 'Icône du salon',
+    create_room_name: 'Nom du salon',
+    create_room_desc: 'Description (Optionnel)',
+    create_room_pw: 'Mot de passe (Optionnel)',
+    create_room_btn: 'Créer le salon',
+    online: 'En ligne',
+    offline: 'Hors ligne',
+    no_online_friends: 'Aucun autre ami en ligne.',
+    welcome_empty_chat: 'Aucun message. Envoyez le premier !',
+    action_call: 'Appeler',
+    action_video: 'Vidéo',
+    action_profile: 'Profil',
+    action_voice: 'Vocal',
+    action_watch: 'Regarder',
+    action_search: 'Chercher',
+    confirm_logout: 'Voulez-vous vraiment vous déconnecter ?'
+  },
+  zh: {
+    lang_short: '语言',
+    login_title: '欢迎来到聊天室',
+    login_subtitle: '实时聊天、语音和视频通话',
+    login_username_label: '用户名与专属 ID',
+    login_username_placeholder: '例如：小明、Furkan...',
+    login_id_hint: '每位用户都会获得如 #1042 的专属 ID。',
+    login_color_label: '选择头像颜色',
+    login_start_btn: '开始聊天',
+    nav_chats: '聊天',
+    nav_groups: '群组',
+    nav_people: '联系人',
+    nav_radio: '电台',
+    nav_spotify: 'Spotify',
+    nav_create_room: '创建房间',
+    nav_settings: '设置',
+    search_placeholder: '搜索聊天或联系人...',
+    add_status: '添加状态',
+    voice_join: '加入语音',
+    voice_leave: '离开',
+    voice_empty: '语音频道暂无成员，快来加入！',
+    voice_channel_prefix: '语音频道',
+    people_unit: '人',
+    rooms_groups: '房间与群组',
+    online_people: '在线好友',
+    notif_banner_text: '开启通知以接收实时消息和来电提醒。',
+    notif_enable_btn: '开启通知',
+    search_in_chat: '搜索聊天记录...',
+    type_message: '输入消息...',
+    tool_poll: '发起投票',
+    tool_poll_sub: '在房间创建投票',
+    tool_games: '小游戏',
+    tool_games_sub: '井字棋、猜拳、猜词',
+    tool_watch: '一起看视频',
+    tool_watch_sub: '同步观看 YouTube',
+    tool_radio: '在线电台',
+    tool_radio_sub: '音乐与电台频道',
+    tool_gif: '发送 GIF',
+    tool_gif_sub: '趣味动图',
+    tool_location: '分享位置',
+    tool_location_sub: '发送当前位置',
+    shared_media: '共享媒体',
+    pinned_messages: '置顶消息',
+    about: '关于',
+    no_media: '暂无共享媒体',
+    no_pinned: '暂无置顶消息',
+    mob_home: '主页',
+    mob_groups: '群组',
+    mob_radio: '电台',
+    mob_search: '搜索',
+    mob_profile: '个人',
+    profile_modal_title: '个人资料与状态',
+    save_profile_btn: '保存资料',
+    radio_modal_title: '在线电台频道',
+    theme_modal_title: '主题与设置',
+    theme_modal_sub: '选择聊天界面外观：',
+    wallpaper_label: '聊天壁纸',
+    language_label: '语言 / Language',
+    change_lang_btn: '切换语言',
+    create_room_title: '创建私密房间',
+    create_room_icon: '房间图标',
+    create_room_name: '房间名称',
+    create_room_desc: '简介（可选）',
+    create_room_pw: '房间密码（可选）',
+    create_room_btn: '创建房间',
+    online: '在线',
+    offline: '离线',
+    no_online_friends: '当前没有其他在线好友。',
+    welcome_empty_chat: '暂无消息，发送第一条消息吧！',
+    action_call: '语音',
+    action_video: '视频',
+    action_profile: '资料',
+    action_voice: '语音频道',
+    action_watch: '一起看',
+    action_search: '搜索',
+    confirm_logout: '确定要退出登录吗？'
+  },
+  hi: {
+    lang_short: 'भाषा',
+    login_title: 'चैट में आपका स्वागत है',
+    login_subtitle: 'रियल-टाइम चैट, वॉयस और वीडियो कॉल',
+    login_username_label: 'उपयोगकर्ता नाम और ID',
+    login_username_placeholder: 'उदा: आरव, Furkan...',
+    login_id_hint: 'प्रत्येक उपयोगकर्ता को #1042 जैसा एक विशिष्ट ID मिलता है।',
+    login_color_label: 'अवतार का रंग चुनें',
+    login_start_btn: 'चैट शुरू करें',
+    nav_chats: 'चैट्स',
+    nav_groups: 'ग्रुप्स',
+    nav_people: 'लोग',
+    nav_radio: 'रेडियो',
+    nav_spotify: 'स्पॉटीफाई',
+    nav_create_room: 'नया रूम',
+    nav_settings: 'सेटिंग्स',
+    search_placeholder: 'चैट या व्यक्ति खोजें...',
+    add_status: 'स्टेटस जोड़ें',
+    voice_join: 'वॉयस से जुड़ें',
+    voice_leave: 'छोड़ें',
+    voice_empty: 'वॉयस चैनल में अभी कोई नहीं है!',
+    voice_channel_prefix: 'वॉयस चैनल',
+    people_unit: 'लोग',
+    rooms_groups: 'रूम्स और ग्रुप्स',
+    online_people: 'ऑनलाइन लोग',
+    notif_banner_text: 'संदेशों और कॉल के तुरंत अलर्ट के लिए अनुमति दें।',
+    notif_enable_btn: 'सूचनाएं चालू करें',
+    search_in_chat: 'इस चैट में संदेश खोजें...',
+    type_message: 'संदेश लिखें...',
+    tool_poll: 'पोल बनाएं',
+    tool_poll_sub: 'रूम में वोटिंग शुरू करें',
+    tool_games: 'मिनी गेम्स',
+    tool_games_sub: 'XOX, रॉक-पेपर-सिज़र्स, वर्ड',
+    tool_watch: 'साथ देखें',
+    tool_watch_sub: 'सिंक्रोनाइज़्ड यूट्यूब',
+    tool_radio: 'लाइव रेडियो',
+    tool_radio_sub: 'संगीत और रेडियो स्टेशन',
+    tool_gif: 'GIF भेजें',
+    tool_gif_sub: 'मजेदार एनिमेशन',
+    tool_location: 'लोकेशन साझा करें',
+    tool_location_sub: 'अपना वर्तमान स्थान भेजें',
+    shared_media: 'साझा मीडिया',
+    pinned_messages: 'पिन किए गए संदेश',
+    about: 'जानकारी',
+    no_media: 'अभी कोई मीडिया नहीं है',
+    no_pinned: 'कोई पिन संदेश नहीं',
+    mob_home: 'होम',
+    mob_groups: 'ग्रुप्स',
+    mob_radio: 'रेडियो',
+    mob_search: 'खोजें',
+    mob_profile: 'प्रोफ़ाइल',
+    profile_modal_title: 'प्रोफ़ाइल और स्टेटस',
+    save_profile_btn: 'प्रोफ़ाइल सहेजें',
+    radio_modal_title: 'लाइव रेडियो स्टेशन',
+    theme_modal_title: 'थीम और सेटिंग्स',
+    theme_modal_sub: 'अपनी चैट के लिए थीम चुनें:',
+    wallpaper_label: 'चैट वॉलपेपर',
+    language_label: 'भाषा / Language',
+    change_lang_btn: 'भाषा बदलें',
+    create_room_title: 'प्राइवेट रूम बनाएं',
+    create_room_icon: 'रूम आइकन',
+    create_room_name: 'रूम का नाम',
+    create_room_desc: 'विवरण (वैकल्पिक)',
+    create_room_pw: 'रूम पासवर्ड (वैकल्पिक)',
+    create_room_btn: 'रूम बनाएं',
+    online: 'ऑनलाइन',
+    offline: 'ऑफ़लाइन',
+    no_online_friends: 'अभी कोई अन्य मित्र ऑनलाइन नहीं है।',
+    welcome_empty_chat: 'अभी कोई संदेश नहीं है। पहला संदेश भेजें!',
+    action_call: 'कॉल',
+    action_video: 'वीडियो',
+    action_profile: 'प्रोफ़ाइल',
+    action_voice: 'वॉयस',
+    action_watch: 'देखें',
+    action_search: 'खोजें',
+    confirm_logout: 'क्या आप वाकई लॉग आउट करना चाहते हैं?'
+  },
+  ku: {
+    lang_short: 'Ziman',
+    login_title: 'Bi xêr hatî Chatê',
+    login_subtitle: 'Axaftina zindî, banga deng û vîdyoyê',
+    login_username_label: 'Navê Bikarhêner & ID',
+    login_username_placeholder: 'Mînak: Baran, Furkan, Zîlan...',
+    login_id_hint: 'Her bikarhêner ID-yek mîna #1042 digire da ku hevalên te te bibînin.',
+    login_color_label: 'Rengê Avatar Hilbijêre',
+    login_start_btn: 'Dest bi Chatê Bike',
+    nav_chats: 'Axaftin',
+    nav_groups: 'Kom',
+    nav_people: 'Kes',
+    nav_radio: 'Radyo',
+    nav_spotify: 'Spotify',
+    nav_create_room: 'Ode Veke',
+    nav_settings: 'Mîheng',
+    search_placeholder: 'Li axaftin an kesan bigere...',
+    add_status: 'Rewş Zêde',
+    voice_join: 'Bikeve Dengê',
+    voice_leave: 'Derkeve',
+    voice_empty: 'Kes di odeya dengî de nîne, yekem bibe!',
+    voice_channel_prefix: 'Kanala Dengî',
+    people_unit: 'kes',
+    rooms_groups: 'Ode & Kom',
+    online_people: 'Kesên Girêdayî',
+    notif_banner_text: 'Ji bo agahdariya peyam û bangan destûr bide.',
+    notif_enable_btn: 'Agahdariyan Veke',
+    search_in_chat: 'Di vê axaftinê de bigere...',
+    type_message: 'Peyamekê binivîse...',
+    tool_poll: 'Anket Çêbike',
+    tool_poll_sub: 'Di odeyê de dengdan dest pê bike',
+    tool_games: 'Lîstikên Biçûk',
+    tool_games_sub: 'XOX, Kevir-Kaxez-Meqes, Peyv',
+    tool_watch: 'Bi Hev Re Temaşe',
+    tool_watch_sub: 'YouTube bi hev re',
+    tool_radio: 'Radyoya Zindî',
+    tool_radio_sub: 'Îstasyonên muzîkê',
+    tool_gif: 'GIF Bişîne',
+    tool_gif_sub: 'Anîmasyonên kêfxweş',
+    tool_location: 'Cîh Parve Bike',
+    tool_location_sub: 'Cîhê xwe yê niha bişîne',
+    shared_media: 'Medyayên Parvekirî',
+    pinned_messages: 'Peyamên Sabîtkirî',
+    about: 'Derbarê',
+    no_media: 'Hêj medya nehatiye parvekirin',
+    no_pinned: 'Peyama sabîtkirî nîne',
+    mob_home: 'Sereke',
+    mob_groups: 'Kom',
+    mob_radio: 'Radyo',
+    mob_search: 'Lêgerîn',
+    mob_profile: 'Profîl',
+    profile_modal_title: 'Profîl & Rewş',
+    save_profile_btn: 'Profîlê Tomar Bike',
+    radio_modal_title: 'Îstasyonên Radyoyê',
+    theme_modal_title: 'Tema & Mîheng',
+    theme_modal_sub: 'Dîmena chatê hilbijêre:',
+    wallpaper_label: 'Rûerdê Chatê',
+    language_label: 'Ziman / Language',
+    change_lang_btn: 'Ziman Biguherîne',
+    create_room_title: 'Odeya Taybet Veke',
+    create_room_icon: 'Îkona Odeyê',
+    create_room_name: 'Navê Odeyê',
+    create_room_desc: 'Danasîn (Vebijarkî)',
+    create_room_pw: 'Şîfreya Odeyê (Vebijarkî)',
+    create_room_btn: 'Odeyê Çêbike',
+    online: 'Girêdayî',
+    offline: 'Ne girêdayî',
+    no_online_friends: 'Niha hevalên din ne girêdayî ne.',
+    welcome_empty_chat: 'Hêj peyam nîne. Peyama yekem bişîne!',
+    action_call: 'Bang',
+    action_video: 'Vîdyo',
+    action_profile: 'Profîl',
+    action_voice: 'Dengî',
+    action_watch: 'Temaşe',
+    action_search: 'Lêgerîn',
+    confirm_logout: 'Tu piştrast î ku dixwazî derkevî?'
+  },
+  pt: {
+    lang_short: 'Idioma',
+    login_title: 'Bem-vindo ao Chat',
+    login_subtitle: 'Chat em tempo real, chamadas de voz e vídeo',
+    login_username_label: 'Nome de usuário & ID único',
+    login_username_placeholder: 'Ex: João, Furkan, Ana...',
+    login_id_hint: 'Cada usuário recebe um ID único como #1042.',
+    login_color_label: 'Cor do Avatar',
+    login_start_btn: 'Começar a conversar',
+    nav_chats: 'Conversas',
+    nav_groups: 'Grupos',
+    nav_people: 'Pessoas',
+    nav_radio: 'Rádio',
+    nav_spotify: 'Spotify',
+    nav_create_room: 'Criar Sala',
+    nav_settings: 'Ajustes',
+    search_placeholder: 'Buscar conversas ou pessoas...',
+    add_status: 'Novo Status',
+    voice_join: 'Entrar na Voz',
+    voice_leave: 'Sair',
+    voice_empty: 'Ninguém no canal de voz ainda!',
+    voice_channel_prefix: 'Canal de Voz',
+    people_unit: 'pessoas',
+    rooms_groups: 'Salas & Grupos',
+    online_people: 'Online Agora',
+    notif_banner_text: 'Ative as notificações para receber alertas de mensagens e chamadas.',
+    notif_enable_btn: 'Ativar Alertas',
+    search_in_chat: 'Buscar nesta conversa...',
+    type_message: 'Digite uma mensagem...',
+    tool_poll: 'Criar Enquete',
+    tool_poll_sub: 'Iniciar votação na sala',
+    tool_games: 'Minijogos',
+    tool_games_sub: 'Jogo da Velha, Pedra-Papel-Tesoura',
+    tool_watch: 'Assistir Juntos',
+    tool_watch_sub: 'YouTube sincronizado',
+    tool_radio: 'Rádio ao Vivo',
+    tool_radio_sub: 'Estações de música',
+    tool_gif: 'Enviar GIF',
+    tool_gif_sub: 'Animações divertidas',
+    tool_location: 'Enviar Localização',
+    tool_location_sub: 'Compartilhar localização atual',
+    shared_media: 'Mídia Compartilhada',
+    pinned_messages: 'Mensagens Fixadas',
+    about: 'Sobre',
+    no_media: 'Nenhuma mídia compartilhada ainda',
+    no_pinned: 'Nenhuma mensagem fixada',
+    mob_home: 'Início',
+    mob_groups: 'Grupos',
+    mob_radio: 'Rádio',
+    mob_search: 'Buscar',
+    mob_profile: 'Perfil',
+    profile_modal_title: 'Perfil & Status',
+    save_profile_btn: 'Salvar Perfil',
+    radio_modal_title: 'Estações de Rádio',
+    theme_modal_title: 'Tema & Ajustes',
+    theme_modal_sub: 'Escolha o visual do seu chat:',
+    wallpaper_label: 'Papel de Parede',
+    language_label: 'Idioma / Language',
+    change_lang_btn: 'Alterar Idioma',
+    create_room_title: 'Criar Sala Privada',
+    create_room_icon: 'Ícone da Sala',
+    create_room_name: 'Nome da Sala',
+    create_room_desc: 'Descrição (Opcional)',
+    create_room_pw: 'Senha da Sala (Opcional)',
+    create_room_btn: 'Criar Sala',
+    online: 'Online',
+    offline: 'Offline',
+    no_online_friends: 'Nenhum outro amigo online no momento.',
+    welcome_empty_chat: 'Sem mensagens ainda. Envie a primeira!',
+    action_call: 'Ligar',
+    action_video: 'Vídeo',
+    action_profile: 'Perfil',
+    action_voice: 'Voz',
+    action_watch: 'Assistir',
+    action_search: 'Buscar',
+    confirm_logout: 'Tem certeza de que deseja sair?'
+  },
+  es: {
+    lang_short: 'Idioma',
+    login_title: 'Bienvenido al Chat',
+    login_subtitle: 'Chat en tiempo real, llamadas de voz y video',
+    login_username_label: 'Nombre de usuario & ID único',
+    login_username_placeholder: 'Ej: Carlos, Furkan, Sofía...',
+    login_id_hint: 'Cada usuario obtiene un ID único como #1042.',
+    login_color_label: 'Color del Avatar',
+    login_start_btn: 'Empezar a chatear',
+    nav_chats: 'Chats',
+    nav_groups: 'Grupos',
+    nav_people: 'Personas',
+    nav_radio: 'Radio',
+    nav_spotify: 'Spotify',
+    nav_create_room: 'Crear Sala',
+    nav_settings: 'Ajustes',
+    search_placeholder: 'Buscar chats o personas...',
+    add_status: 'Estado',
+    voice_join: 'Unirse a Voz',
+    voice_leave: 'Salir',
+    voice_empty: '¡Nadie en el canal de voz todavía!',
+    voice_channel_prefix: 'Canal de Voz',
+    people_unit: 'pers.',
+    rooms_groups: 'Salas y Grupos',
+    online_people: 'En Línea',
+    notif_banner_text: 'Activa las notificaciones para recibir alertas al instante.',
+    notif_enable_btn: 'Activar Alertas',
+    search_in_chat: 'Buscar mensajes en este chat...',
+    type_message: 'Escribe un mensaje...',
+    tool_poll: 'Crear Encuesta',
+    tool_poll_sub: 'Iniciar votación en la sala',
+    tool_games: 'Minijuegos',
+    tool_games_sub: 'Tres en raya, Piedra-Papel-Tijera',
+    tool_watch: 'Ver Juntos',
+    tool_watch_sub: 'YouTube sincronizado',
+    tool_radio: 'Radio en Vivo',
+    tool_radio_sub: 'Estaciones de música',
+    tool_gif: 'Enviar GIF',
+    tool_gif_sub: 'Animaciones divertidas',
+    tool_location: 'Compartir Ubicación',
+    tool_location_sub: 'Enviar tu ubicación actual',
+    shared_media: 'Multimedia Compartida',
+    pinned_messages: 'Mensajes Fijados',
+    about: 'Acerca de',
+    no_media: 'Aún no hay archivos multimedia',
+    no_pinned: 'No hay mensajes fijados',
+    mob_home: 'Inicio',
+    mob_groups: 'Grupos',
+    mob_radio: 'Radio',
+    mob_search: 'Buscar',
+    mob_profile: 'Perfil',
+    profile_modal_title: 'Perfil y Estado',
+    save_profile_btn: 'Guardar Perfil',
+    radio_modal_title: 'Estaciones de Radio',
+    theme_modal_title: 'Tema y Ajustes',
+    theme_modal_sub: 'Elige el aspecto de tu chat:',
+    wallpaper_label: 'Fondo de Chat',
+    language_label: 'Idioma / Language',
+    change_lang_btn: 'Cambiar Idioma',
+    create_room_title: 'Crear Sala Privada',
+    create_room_icon: 'Icono de Sala',
+    create_room_name: 'Nombre de la Sala',
+    create_room_desc: 'Descripción (Opcional)',
+    create_room_pw: 'Contraseña (Opcional)',
+    create_room_btn: 'Crear Sala',
+    online: 'En línea',
+    offline: 'Desconectado',
+    no_online_friends: 'No hay otros amigos en línea ahora.',
+    welcome_empty_chat: 'Aún no hay mensajes. ¡Envía el primero!',
+    action_call: 'Llamar',
+    action_video: 'Video',
+    action_profile: 'Perfil',
+    action_voice: 'Voz',
+    action_watch: 'Ver',
+    action_search: 'Buscar',
+    confirm_logout: '¿Seguro que quieres cerrar sesión?'
+  },
+  ru: {
+    lang_short: 'Язык',
+    login_title: 'Добро пожаловать в Чат',
+    login_subtitle: 'Чат, голосовые и видеозвонки в реальном времени',
+    login_username_label: 'Имя пользователя и уникальный ID',
+    login_username_placeholder: 'Напр: Алексей, Furkan, Анна...',
+    login_id_hint: 'Каждый получает уникальный ID, например #1042.',
+    login_color_label: 'Выберите цвет аватара',
+    login_start_btn: 'Начать общение',
+    nav_chats: 'Чаты',
+    nav_groups: 'Группы',
+    nav_people: 'Люди',
+    nav_radio: 'Радио',
+    nav_spotify: 'Spotify',
+    nav_create_room: 'Создать',
+    nav_settings: 'Настройки',
+    search_placeholder: 'Поиск чатов или людей...',
+    add_status: 'Статус',
+    voice_join: 'Войти в голос',
+    voice_leave: 'Выйти',
+    voice_empty: 'В голосовом канале пока никого нет!',
+    voice_channel_prefix: 'Голос. канал',
+    people_unit: 'чел.',
+    rooms_groups: 'Комнаты и Группы',
+    online_people: 'В сети',
+    notif_banner_text: 'Включите уведомления, чтобы не пропускать сообщения и звонки.',
+    notif_enable_btn: 'Включить',
+    search_in_chat: 'Поиск по сообщениям...',
+    type_message: 'Напишите сообщение...',
+    tool_poll: 'Создать опрос',
+    tool_poll_sub: 'Запустить голосование',
+    tool_games: 'Мини-игры',
+    tool_games_sub: 'Крестики-нолики, КНБ, Слова',
+    tool_watch: 'Смотреть вместе',
+    tool_watch_sub: 'Синхронный YouTube',
+    tool_radio: 'Онлайн-радио',
+    tool_radio_sub: 'Музыка и радиостанции',
+    tool_gif: 'Отправить GIF',
+    tool_gif_sub: 'Весёлые анимации',
+    tool_location: 'Геолокация',
+    tool_location_sub: 'Отправить ваше местоположение',
+    shared_media: 'Общие медиа',
+    pinned_messages: 'Закреплённые',
+    about: 'О чате',
+    no_media: 'Медиафайлов пока нет',
+    no_pinned: 'Нет закреплённых сообщений',
+    mob_home: 'Главная',
+    mob_groups: 'Группы',
+    mob_radio: 'Радио',
+    mob_search: 'Поиск',
+    mob_profile: 'Профиль',
+    profile_modal_title: 'Профиль и Статус',
+    save_profile_btn: 'Сохранить',
+    radio_modal_title: 'Прямые радиостанции',
+    theme_modal_title: 'Тема и Настройки',
+    theme_modal_sub: 'Выберите оформление чата:',
+    wallpaper_label: 'Фон чата',
+    language_label: 'Язык / Language',
+    change_lang_btn: 'Сменить язык',
+    create_room_title: 'Создать приватную комнату',
+    create_room_icon: 'Иконка комнаты',
+    create_room_name: 'Название комнаты',
+    create_room_desc: 'Описание (необязательно)',
+    create_room_pw: 'Пароль комнаты (необязательно)',
+    create_room_btn: 'Создать комнату',
+    online: 'В сети',
+    offline: 'Не в сети',
+    no_online_friends: 'Сейчас нет других друзей в сети.',
+    welcome_empty_chat: 'Сообщений пока нет. Напишите первым!',
+    action_call: 'Звонок',
+    action_video: 'Видео',
+    action_profile: 'Профиль',
+    action_voice: 'Голос',
+    action_watch: 'Смотреть',
+    action_search: 'Поиск',
+    confirm_logout: 'Вы действительно хотите выйти?'
+  }
+};
+
+let currentLang = localStorage.getItem('chat_lang') || '';
+
+function t(key, fallback = '') {
+  const lang = I18N_DICT[currentLang] ? currentLang : 'en';
+  if (I18N_DICT[lang] && I18N_DICT[lang][key] !== undefined) return I18N_DICT[lang][key];
+  if (I18N_DICT.en[key] !== undefined) return I18N_DICT.en[key];
+  if (I18N_DICT.tr[key] !== undefined) return I18N_DICT.tr[key];
+  return fallback || key;
+}
+
+function applyLanguage(langCode, save = true) {
+  const code = I18N_DICT[langCode] ? langCode : 'en';
+  currentLang = code;
+  if (save) {
+    localStorage.setItem('chat_lang', code);
+  }
+  document.documentElement.lang = code;
+  document.documentElement.dir = RTL_LANGUAGES.has(code) ? 'rtl' : 'ltr';
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (k) el.textContent = t(k, el.textContent);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const k = el.getAttribute('data-i18n-placeholder');
+    if (k) el.placeholder = t(k, el.placeholder);
+  });
+  document.querySelectorAll('#language-grid .lang-option-card').forEach(card => {
+    card.classList.toggle('active', card.dataset.lang === code);
+  });
+  if (currentLangLabel) {
+    const meta = SUPPORTED_LANGUAGES[code];
+    currentLangLabel.textContent = meta ? meta.label : code;
+  }
+
+  if (typeof renderVoiceChannelBox === 'function') renderVoiceChannelBox();
+  if (typeof renderUsersList === 'function') renderUsersList();
+  if (typeof updateActiveChatStatus === 'function') updateActiveChatStatus();
+  if (typeof updateRightInfoPanel === 'function') updateRightInfoPanel();
+  if (typeof refreshMyProfileUI === 'function') refreshMyProfileUI();
+}
+
+function openLanguagePickerModal(allowClose = true) {
+  if (!languageModal) return;
+  if (closeLanguageModalBtn) {
+    closeLanguageModalBtn.style.display = allowClose ? 'inline-flex' : 'none';
+  }
+  languageModal.style.display = 'flex';
+}
+
 const DEFAULT_ROOMS = [
   { id: 'genel', name: 'Genel Sohbet', description: 'Herkes için genel sohbet ve muhabbet odası', icon: '💬' },
   { id: 'teknoloji', name: 'Teknoloji & Yazılım', description: 'Yazılım, yapay zeka ve teknoloji dünyası', icon: '💻' },
@@ -568,6 +1561,7 @@ function sendSystemNotification(title, body, tag = 'chat-notif') {
 }
 
 // ==================== DOM ELEMENTS ====================
+let languageModal, languageGrid, closeLanguageModalBtn, loginLangBtn, openLanguageModalBtn, currentLangLabel;
 let loginModal, loginForm, usernameInput, userTagInput, randomTagBtn, avatarColors;
 let appLayout, myAvatar, myNameDisplay, myTagDisplay, myStatusText, themeToggle, logoutBtn;
 let openProfileBtn, editProfileBtn, profileModal, closeProfileModalBtn, profilePreviewAvatar;
@@ -606,6 +1600,12 @@ let voiceCallBtn, videoCallBtn, searchChatBtn, inChatSearchBar, inChatSearchInpu
 let callPickerModal, callPickerList, closeCallPickerBtn, incomingCallModal, activeCallModal;
 
 function cacheDomElements() {
+  languageModal = document.getElementById('language-modal');
+  languageGrid = document.getElementById('language-grid');
+  closeLanguageModalBtn = document.getElementById('close-language-modal-btn');
+  loginLangBtn = document.getElementById('login-lang-btn');
+  openLanguageModalBtn = document.getElementById('open-language-modal-btn');
+  currentLangLabel = document.getElementById('current-lang-label');
   loginModal = document.getElementById('login-modal');
   loginForm = document.getElementById('login-form');
   usernameInput = document.getElementById('username-input');
@@ -881,6 +1881,20 @@ function refreshMyProfileUI() {
   }
 }
 
+function refreshMessageAvatars(targetHandle = null) {
+  const targetKey = targetHandle ? targetHandle.toLowerCase() : null;
+  const targetShort = targetKey ? targetKey.split('#')[0] : null;
+  document.querySelectorAll('.msg-sender-avatar').forEach(el => {
+    const h = el.dataset.senderHandle || '';
+    if (!h) return;
+    const hKey = h.toLowerCase();
+    const hShort = hKey.split('#')[0];
+    if (targetKey && hKey !== targetKey && hShort !== targetShort) return;
+    const prof = getProfileFor(h);
+    setAvatarElement(el, h.split('#')[0], prof && prof.color, prof && prof.avatar_url);
+  });
+}
+
 async function loadProfiles() {
   try {
     const res = await fetch('/api/profiles');
@@ -910,6 +1924,7 @@ async function loadProfiles() {
       refreshMyProfileUI();
       renderUsersList();
       updateActiveChatStatus();
+      refreshMessageAvatars();
     }
   } catch (e) {}
 }
@@ -1024,7 +2039,7 @@ function initApp() {
 
   if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
-      if (confirm('Çıkış yapmak istediğinize emin misiniz?')) {
+      if (confirm(t('confirm_logout', 'Çıkış yapmak istediğinize emin misiniz?'))) {
         localStorage.removeItem('chat_username');
         if (socket) socket.close();
         location.reload();
@@ -1034,10 +2049,18 @@ function initApp() {
 
   setupEventListeners();
 
-  if (currentUser.username) {
-    enterApp();
+  const savedLang = localStorage.getItem('chat_lang');
+  if (!savedLang || !I18N_DICT[savedLang]) {
+    applyLanguage('en', false);
+    if (loginModal) loginModal.style.display = 'none';
+    openLanguagePickerModal(false);
   } else {
-    if (loginModal) loginModal.style.display = 'flex';
+    applyLanguage(savedLang, false);
+    if (currentUser.username) {
+      enterApp();
+    } else {
+      if (loginModal) loginModal.style.display = 'flex';
+    }
   }
 }
 
@@ -1129,6 +2152,7 @@ function handleSocketMessage(data) {
     if (onlineCount) onlineCount.textContent = onlineUsers.length;
     renderUsersList();
     updateActiveChatStatus();
+    refreshMessageAvatars();
   } else if (data.type === 'profile_updated') {
     if (data.handle && data.profile) {
       profilesMap[data.handle.toLowerCase()] = { ...data.profile, handle: data.handle };
@@ -1145,6 +2169,7 @@ function handleSocketMessage(data) {
       }
       renderUsersList();
       updateActiveChatStatus();
+      refreshMessageAvatars(data.handle);
     }
   } else if (data.type === 'new_message') {
     if (data.room_id === activeChat.id) {
@@ -1378,8 +2403,8 @@ function updateRightInfoPanel() {
     );
     if (rpanelAvatar) setAvatarElement(rpanelAvatar, activeChat.name, prof.color, prof.avatar_url);
     if (rpanelTitle) rpanelTitle.textContent = activeChat.name;
-    if (rpanelSubtitle) rpanelSubtitle.textContent = isOnline ? '🟢 Çevrimiçi' : '⚫ Çevrimdışı';
-    if (rpanelAboutText) rpanelAboutText.textContent = prof.status_text || 'Merhaba, buradayım!';
+    if (rpanelSubtitle) rpanelSubtitle.textContent = isOnline ? `🟢 ${t('online', 'Çevrimiçi')}` : `⚫ ${t('offline', 'Çevrimdışı')}`;
+    if (rpanelAboutText) rpanelAboutText.textContent = prof.status_text || '🟢';
 
     const sp = prof.spotify_track && prof.spotify_track.title ? prof.spotify_track : null;
     if (rpanelSpotifySlot) {
@@ -1393,15 +2418,15 @@ function updateRightInfoPanel() {
     }
 
     if (rpanelAction1) {
-      rpanelAction1.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-phone"></i></span><small>Ara</small>`;
+      rpanelAction1.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-phone"></i></span><small>${escapeHtml(t('action_call', 'Ara'))}</small>`;
       rpanelAction1.onclick = () => startCallTo(activeChat.recipient, false);
     }
     if (rpanelAction2) {
-      rpanelAction2.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-video"></i></span><small>Görüntülü</small>`;
+      rpanelAction2.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-video"></i></span><small>${escapeHtml(t('action_video', 'Görüntülü'))}</small>`;
       rpanelAction2.onclick = () => startCallTo(activeChat.recipient, true);
     }
     if (rpanelAction3) {
-      rpanelAction3.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-user"></i></span><small>Profil</small>`;
+      rpanelAction3.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-user"></i></span><small>${escapeHtml(t('action_profile', 'Profil'))}</small>`;
       rpanelAction3.onclick = () => openUserProfileCard(activeChat.recipient);
     }
   } else {
@@ -1412,20 +2437,20 @@ function updateRightInfoPanel() {
     }
     if (rpanelTitle) rpanelTitle.textContent = activeChat.name;
     const voiceCnt = Array.isArray(voiceRoomsMap[activeChat.id]) ? voiceRoomsMap[activeChat.id].length : 0;
-    if (rpanelSubtitle) rpanelSubtitle.textContent = voiceCnt > 0 ? `🔊 ${voiceCnt} kişi sesli odada` : `${onlineUsers.length + 1} çevrimiçi üye`;
-    if (rpanelAboutText) rpanelAboutText.textContent = (roomObj && roomObj.description) || 'Herkes için genel sohbet odası';
+    if (rpanelSubtitle) rpanelSubtitle.textContent = voiceCnt > 0 ? `🔊 ${voiceCnt} ${t('people_unit', 'kişi')}` : `${onlineUsers.length + 1} ${t('online', 'Çevrimiçi')}`;
+    if (rpanelAboutText) rpanelAboutText.textContent = (roomObj && roomObj.description) || activeChat.name;
     if (rpanelSpotifySlot) rpanelSpotifySlot.style.display = 'none';
 
     if (rpanelAction1) {
-      rpanelAction1.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-volume-high"></i></span><small>Sesli</small>`;
+      rpanelAction1.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-volume-high"></i></span><small>${escapeHtml(t('action_voice', 'Sesli'))}</small>`;
       rpanelAction1.onclick = () => joinVoiceChannel(activeChat.id);
     }
     if (rpanelAction2) {
-      rpanelAction2.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-tv"></i></span><small>İzle</small>`;
+      rpanelAction2.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-tv"></i></span><small>${escapeHtml(t('action_watch', 'İzle'))}</small>`;
       rpanelAction2.onclick = () => { if (watchTogetherBtn) watchTogetherBtn.click(); };
     }
     if (rpanelAction3) {
-      rpanelAction3.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-magnifying-glass"></i></span><small>Ara</small>`;
+      rpanelAction3.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-magnifying-glass"></i></span><small>${escapeHtml(t('action_search', 'Ara'))}</small>`;
       rpanelAction3.onclick = () => { if (searchChatBtn) searchChatBtn.click(); };
     }
   }
@@ -1438,7 +2463,7 @@ function updateRightInfoPanel() {
       .reverse();
     const totalMedia = Object.values(messagesStore).filter(m => !m.deleted && (m.msg_type === 'image' || m.msg_type === 'gif') && m.file_url).length;
     if (mediaItems.length === 0) {
-      rpanelMediaGrid.innerHTML = '<div class="rpanel-empty-text">Henüz medya paylaşılmadı</div>';
+      rpanelMediaGrid.innerHTML = `<div class="rpanel-empty-text">${escapeHtml(t('no_media', 'Henüz medya paylaşılmadı'))}</div>`;
     } else {
       rpanelMediaGrid.innerHTML = '';
       mediaItems.forEach((m, idx) => {
@@ -1466,7 +2491,7 @@ function updateRightInfoPanel() {
       `;
       rpanelPinnedBox.onclick = () => scrollToMessage(currentPinnedMsg.msg_id);
     } else {
-      rpanelPinnedBox.innerHTML = '<div class="rpanel-empty-text">Sabitlenmiş mesaj yok</div>';
+      rpanelPinnedBox.innerHTML = `<div class="rpanel-empty-text">${escapeHtml(t('no_pinned', 'Sabitlenmiş mesaj yok'))}</div>`;
       rpanelPinnedBox.onclick = null;
     }
   }
@@ -1478,8 +2503,7 @@ function renderUsersList() {
   if (onlineUsers.length === 0) {
     usersList.innerHTML = `
       <div style="padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 13px;">
-        Şu anda çevrimiçi başka arkadaşınız yok.<br>
-        Farklı sekmeden veya telefondan ID ile test edebilirsiniz!
+        ${escapeHtml(t('no_online_friends', 'Şu anda çevrimiçi başka arkadaşınız yok.'))}
       </div>
     `;
     renderStoriesBar();
@@ -1574,8 +2598,8 @@ function updateActiveChatStatus() {
       const spLabel = formatSpotifyLabel(prof && prof.spotify_track);
       const spHtml = spLabel ? ` <span class="header-spotify-tag"><i class="fa-brands fa-spotify"></i> ${escapeHtml(spLabel)}</span>` : '';
       activeChatStatus.innerHTML = (isOnline
-        ? `<span class="status-indicator online"></span> Çevrimiçi${statusText}`
-        : `<span class="status-indicator"></span> Çevrimdışı${statusText}`) + spHtml;
+        ? `<span class="status-indicator online"></span> ${escapeHtml(t('online', 'Çevrimiçi'))}${statusText}`
+        : `<span class="status-indicator"></span> ${escapeHtml(t('offline', 'Çevrimdışı'))}${statusText}`) + spHtml;
     }
   }
   updateRightInfoPanel();
@@ -2301,21 +3325,34 @@ function appendMessage(m, skipPanelRefresh = false) {
   }
 
   row.innerHTML = `
-    <div class="message-bubble bubble">
-      ${!isMe && !activeChat.isDirect ? `<span class="sender-name clickable-sender" ${senderTitle} style="color: ${stringToColor(displaySender)}">${escapeHtml(displaySender)}</span>` : ''}
-      ${replyHTML}
-      <div class="bubble-body">${buildMessageBodyHTML(m)}</div>
-      <div class="bubble-meta">
-        ${m.edited && !m.deleted ? '<span class="msg-edited-badge">(düzenlendi)</span>' : ''}
-        <span class="msg-time">${timeStr}</span>
-        ${isMe ? getTickIconHTML(m.status) : ''}
+    <div class="msg-bubble-wrap">
+      <div class="message-bubble bubble">
+        ${!isMe && !activeChat.isDirect ? `<span class="sender-name clickable-sender" ${senderTitle} style="color: ${stringToColor(displaySender)}">${escapeHtml(displaySender)}</span>` : ''}
+        ${replyHTML}
+        <div class="bubble-body">${buildMessageBodyHTML(m)}</div>
+        <div class="bubble-meta">
+          ${m.edited && !m.deleted ? '<span class="msg-edited-badge">(düzenlendi)</span>' : ''}
+          <span class="msg-time">${timeStr}</span>
+          ${isMe ? getTickIconHTML(m.status) : ''}
+        </div>
+        <div class="reactions-container"></div>
       </div>
-      <div class="reactions-container"></div>
+      <div class="msg-actions">${renderMessageActionsHTML(m, isMe)}</div>
     </div>
-    <div class="msg-actions">${renderMessageActionsHTML(m, isMe)}</div>
+    ${!isMe ? `<div class="avatar msg-sender-avatar" data-sender-handle="${escapeHtml(m.sender || '')}" title="${escapeHtml(displaySender)}"></div>` : ''}
   `;
 
   messagesContainer.appendChild(row);
+  if (!isMe && m.sender) {
+    const msgAvatarEl = row.querySelector('.msg-sender-avatar');
+    if (msgAvatarEl) {
+      setAvatarElement(msgAvatarEl, displaySender, senderProf && senderProf.color, senderProf && senderProf.avatar_url);
+      msgAvatarEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openUserProfileCard(m.sender);
+      });
+    }
+  }
   const senderLabelEl = row.querySelector('.sender-name.clickable-sender');
   if (senderLabelEl && m.sender) {
     senderLabelEl.addEventListener('click', (e) => {
@@ -3223,13 +4260,13 @@ function renderVoiceChannelBox() {
   const members = Array.isArray(voiceRoomsMap[targetRoomId]) ? voiceRoomsMap[targetRoomId] : [];
   const inThisRoom = currentVoiceRoomId === targetRoomId;
 
-  if (voiceChannelTitle) voiceChannelTitle.textContent = `Sesli Kanal — ${roomLabel}`;
-  if (voiceChannelCount) voiceChannelCount.textContent = `${members.length} kişi`;
+  if (voiceChannelTitle) voiceChannelTitle.textContent = `${t('voice_channel_prefix', 'Sesli Kanal')} — ${roomLabel}`;
+  if (voiceChannelCount) voiceChannelCount.textContent = `${members.length} ${t('people_unit', 'kişi')}`;
 
   if (voiceChannelMembers) {
     voiceChannelMembers.innerHTML = '';
     if (members.length === 0) {
-      voiceChannelMembers.innerHTML = '<span class="voice-empty-hint">Sesli odada kimse yok, ilk sen katıl!</span>';
+      voiceChannelMembers.innerHTML = `<span class="voice-empty-hint">${escapeHtml(t('voice_empty', 'Sesli odada kimse yok, ilk sen katıl!'))}</span>`;
     } else {
       members.forEach(m => {
         const row = document.createElement('div');
@@ -5997,6 +7034,36 @@ function setupEventListeners() {
       }
     });
   }
+  if (languageGrid) {
+    languageGrid.addEventListener('click', (e) => {
+      const card = e.target.closest('.lang-option-card');
+      if (!card) return;
+      const code = card.dataset.lang || 'en';
+      applyLanguage(code, true);
+      if (languageModal) languageModal.style.display = 'none';
+      if (!currentUser.username) {
+        if (loginModal) loginModal.style.display = 'flex';
+        if (usernameInput) setTimeout(() => usernameInput.focus(), 50);
+      } else {
+        if (appLayout) appLayout.style.display = 'flex';
+      }
+    });
+  }
+  if (closeLanguageModalBtn && languageModal) {
+    closeLanguageModalBtn.addEventListener('click', () => {
+      languageModal.style.display = 'none';
+    });
+  }
+  if (loginLangBtn) {
+    loginLangBtn.addEventListener('click', () => openLanguagePickerModal(true));
+  }
+  if (openLanguageModalBtn) {
+    openLanguageModalBtn.addEventListener('click', () => {
+      if (themeModal) themeModal.style.display = 'none';
+      openLanguagePickerModal(true);
+    });
+  }
+
   if (mobNavProfile) {
     mobNavProfile.addEventListener('click', openProfileModal);
   }

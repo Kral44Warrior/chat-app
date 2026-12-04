@@ -785,11 +785,27 @@ def search_gifs(q: str = "", category: str = ""):
     cat = (category or "").strip().lower()
 
     giphy_key = os.environ.get("GIPHY_API_KEY", "").strip()
-    if giphy_key and query:
+    if giphy_key:
         try:
             import urllib.request
             import urllib.parse
-            api_url = f"https://api.giphy.com/v1/gifs/search?api_key={urllib.parse.quote(giphy_key)}&q={urllib.parse.quote(query)}&limit=20&rating=pg-13"
+            cat_query_map = {
+                "kahkaha": "laugh funny lol",
+                "alkis": "applause clap bravo",
+                "dans": "dance party celebration",
+                "kedi": "funny cute cat",
+                "saskin": "shocked surprised wow",
+                "ask": "love heart hug",
+                "oyun": "gaming gamer win gg",
+            }
+            if query:
+                api_url = f"https://api.giphy.com/v1/gifs/search?api_key={urllib.parse.quote(giphy_key)}&q={urllib.parse.quote(query)}&limit=36&rating=pg-13"
+            elif cat and cat != "populer":
+                cat_q = cat_query_map.get(cat, cat)
+                api_url = f"https://api.giphy.com/v1/gifs/search?api_key={urllib.parse.quote(giphy_key)}&q={urllib.parse.quote(cat_q)}&limit=36&rating=pg-13"
+            else:
+                api_url = f"https://api.giphy.com/v1/gifs/trending?api_key={urllib.parse.quote(giphy_key)}&limit=36&rating=pg-13"
+
             req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=4) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
@@ -797,7 +813,7 @@ def search_gifs(q: str = "", category: str = ""):
             for g in data.get("data", []):
                 url = g.get("images", {}).get("fixed_height", {}).get("url") or g.get("images", {}).get("original", {}).get("url")
                 if url:
-                    items.append({"id": g.get("id", ""), "title": g.get("title", "GIF"), "category": "search", "url": url})
+                    items.append({"id": g.get("id", ""), "title": g.get("title", "GIF"), "category": cat or "search", "url": url})
             if items:
                 return {"ok": True, "gifs": items}
         except Exception:
