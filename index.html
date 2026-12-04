@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20260413">
+  <link rel="stylesheet" href="/static/style.css?v=20260415">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -228,6 +228,7 @@
             <span class="my-status"><span class="status-indicator online" id="my-status-dot"></span> <span id="my-status-text">Müsait</span> <i class="fa-solid fa-pen profile-edit-hint"></i></span>
             <span class="my-spotify-badge" id="my-spotify-badge" style="display: none;"></span>
             <span class="my-youtube-badge" id="my-youtube-badge" style="display: none;"></span>
+            <span class="my-twitch-badge" id="my-twitch-badge" style="display: none;"></span>
           </div>
         </div>
         <div class="sidebar-actions nav-footer-actions">
@@ -277,6 +278,11 @@
           <button type="button" class="theme-pill-btn add-room-mini-btn" id="sidebar-add-room-btn" title="Özel Oda Kur">
             <i class="fa-solid fa-plus"></i>
           </button>
+        </div>
+        <div class="sidebar-filter-pills" id="sidebar-filter-pills">
+          <button type="button" class="sf-pill active" data-sf="all">Tümü</button>
+          <button type="button" class="sf-pill" data-sf="rooms">Odalar</button>
+          <button type="button" class="sf-pill" data-sf="users">Kişiler</button>
         </div>
       </div>
 
@@ -713,6 +719,7 @@
           <p id="rpanel-about-text">Herkes için genel sohbet ve muhabbet odası</p>
           <div id="rpanel-spotify-slot" style="display: none;"></div>
           <div id="rpanel-youtube-slot" style="display: none;"></div>
+          <div id="rpanel-twitch-slot" style="display: none;"></div>
         </div>
       </div>
     </aside>
@@ -1198,6 +1205,7 @@
         </div>
         <div class="pcard-spotify-box" id="pcard-spotify-box" style="display: none;"></div>
         <div class="pcard-youtube-box" id="pcard-youtube-box" style="display: none;"></div>
+        <div class="pcard-twitch-box" id="pcard-twitch-box" style="display: none;"></div>
         <div class="pcard-actions" id="pcard-actions">
           <button type="button" class="pcard-action-btn primary" id="pcard-dm-btn">
             <i class="fa-solid fa-message"></i> Mesaj At
@@ -1255,6 +1263,47 @@
     </div>
   </div>
 
+  <!-- Floating Mini YouTube & Twitch Player Window -->
+  <div id="mini-media-window" class="mini-media-window" style="display: none;">
+    <div class="mini-media-header">
+      <div class="mini-media-tabs">
+        <button type="button" class="mini-media-tab active" data-platform="youtube" id="mm-tab-youtube">
+          <i class="fa-brands fa-youtube"></i> YouTube
+        </button>
+        <button type="button" class="mini-media-tab" data-platform="twitch" id="mm-tab-twitch">
+          <i class="fa-brands fa-twitch"></i> Twitch
+        </button>
+      </div>
+      <div class="mini-media-win-btns">
+        <button type="button" class="icon-btn close-btn-sm" id="mini-media-min-btn" title="Küçült / Büyüt">
+          <i class="fa-solid fa-minus"></i>
+        </button>
+        <button type="button" class="icon-btn close-btn-sm" id="mini-media-close-btn" title="Kapat">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+    <div class="mini-media-body">
+      <div class="mini-media-controls">
+        <input type="text" id="mini-media-input" class="feature-input" placeholder="YouTube'da ara (ör: müzik, oyun)...">
+        <button type="button" class="btn-primary mini-media-go-btn" id="mini-media-open-btn">Ara / Aç</button>
+      </div>
+      <div class="twitch-connect-bar" id="twitch-connect-bar" style="display: none;">
+        <span class="twitch-connect-info"><i class="fa-brands fa-twitch"></i> Twitch kanal adı yaz veya yayıncı seç</span>
+        <button type="button" class="twitch-login-btn" id="twitch-login-btn"><i class="fa-solid fa-right-to-bracket"></i> Twitch'i Aç</button>
+      </div>
+      <div class="mini-media-presets" id="mini-media-presets"></div>
+      <div class="mini-media-results" id="mini-media-results" style="display: none;"></div>
+      <div class="mini-media-stage" id="mini-media-stage">
+        <div class="mini-media-placeholder" id="mini-media-placeholder">
+          <i class="fa-brands fa-youtube"></i>
+          <span>Video arayın veya YouTube/Twitch linki yapıştırıp izleyin.</span>
+        </div>
+        <iframe id="mini-media-iframe" style="display: none;" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>
+      </div>
+    </div>
+  </div>
+
   <!-- Audio Elements & Toast Container -->
   <audio id="remote-audio" autoplay playsinline></audio>
   <audio id="audio-notif" preload="auto"></audio>
@@ -1263,6 +1312,6 @@
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/app.js?v=20260413"></script>
+  <script src="/static/app.js?v=20260415"></script>
 </body>
 </html>

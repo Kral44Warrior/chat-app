@@ -1329,6 +1329,17 @@ function getStoredYoutubeTrack() {
   }
 }
 
+function getStoredTwitchTrack() {
+  try {
+    const raw = localStorage.getItem('chat_twitch_track');
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
 let currentUser = {
   username: localStorage.getItem('chat_username') || '',
   tag: getStoredTag(),
@@ -1339,7 +1350,8 @@ let currentUser = {
   status_text: localStorage.getItem('chat_status_text') || '🟢 Müsait',
   avatar_url: localStorage.getItem('chat_avatar_url') || '',
   spotify_track: getStoredSpotifyTrack(),
-  youtube_track: getStoredYoutubeTrack()
+  youtube_track: getStoredYoutubeTrack(),
+  twitch_track: getStoredTwitchTrack()
 };
 
 let activeChat = {
@@ -1658,8 +1670,165 @@ let loginModal, loginForm, usernameInput, userTagInput, randomTagBtn, avatarColo
 let appLayout, myAvatar, myNameDisplay, myTagDisplay, myStatusText, themeToggle, logoutBtn;
 let openProfileBtn, editProfileBtn, profileModal, closeProfileModalBtn, profilePreviewAvatar;
 let profileAvatarInput, removeAvatarBtn, statusPresetsEl, profileStatusInput, profileAvatarColors, saveProfileBtn;
+let miniMediaWindow, miniMediaInput, miniMediaOpenBtn, miniMediaPresets, miniMediaResults, miniMediaPlaceholder, miniMediaIframe, miniMediaMinBtn, miniMediaCloseBtn, mmTabYoutube, mmTabTwitch, twitchConnectBar, twitchLoginBtn;
+let activeMiniMediaPlatform = 'youtube';
+
+function syncAutoWatchActivity(kind, payload) {
+  if (kind === 'youtube') {
+    currentUser.youtube_track = payload || {};
+    localStorage.setItem('chat_youtube_track', JSON.stringify(currentUser.youtube_track));
+  } else if (kind === 'twitch') {
+    currentUser.twitch_track = payload || {};
+    localStorage.setItem('chat_twitch_track', JSON.stringify(currentUser.twitch_track));
+  }
+  refreshMyProfileUI();
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({
+      action: 'update_profile',
+      status_text: currentUser.status_text,
+      color: currentUser.color,
+      youtube_track: currentUser.youtube_track,
+      twitch_track: currentUser.twitch_track
+    }));
+  }
+}
+
+function extractTwitchTarget(raw) {
+  const txt = (raw || '').trim();
+  if (!txt) return null;
+  const vodMatch = txt.match(/twitch\.tv\/videos\/(\d+)/i);
+  if (vodMatch) return { type: 'video', value: vodMatch[1] };
+  const chanMatch = txt.match(/twitch\.tv\/([a-zA-Z0-9_]{2,30})/i);
+  if (chanMatch) return { type: 'channel', value: chanMatch[1] };
+  if (/^[a-zA-Z0-9_]{2,30}$/.test(txt)) return { type: 'channel', value: txt };
+  return null;
+}
+
+function setMiniMediaPlatform(platform) {
+  activeMiniMediaPlatform = platform === 'twitch' ? 'twitch' : 'youtube';
+  if (mmTabYoutube) mmTabYoutube.classList.toggle('active', activeMiniMediaPlatform === 'youtube');
+  if (mmTabTwitch) mmTabTwitch.classList.toggle('active', activeMiniMediaPlatform === 'twitch');
+  if (twitchConnectBar) twitchConnectBar.style.display = activeMiniMediaPlatform === 'twitch' ? 'flex' : 'none';
+  if (miniMediaInput) {
+    miniMediaInput.placeholder = activeMiniMediaPlatform === 'youtube'
+      ? "YouTube'da ara (ör: müzik, oyun)..."
+      : 'Twitch yayıncı adı yazın (ör: elraenn, wtcnn)...';
+  }
+  if (miniMediaPresets) {
+    if (activeMiniMediaPlatform === 'youtube') {
+      miniMediaPresets.innerHTML = `
+        <button type="button" class="mm-preset-chip" data-mm-q="lofi hip hop radio">Lo-Fi Müzik</button>
+        <button type="button" class="mm-preset-chip" data-mm-q="türkçe akustik şarkılar">Türkçe Akustik</button>
+        <button type="button" class="mm-preset-chip" data-mm-q="pubg mobile highlights">PUBG</button>
+        <button type="button" class="mm-preset-chip" data-mm-q="valorant gameplay">Valorant</button>
+      `;
+    } else {
+      miniMediaPresets.innerHTML = `
+        <button type="button" class="mm-preset-chip" data-mm-q="elraenn">Elraenn</button>
+        <button type="button" class="mm-preset-chip" data-mm-q="wtcnn">wtcN</button>
+        <button type="button" class="mm-preset-chip" data-mm-q="kendinemuzisyen">KendineMuzisyen</button>
+        <button type="button" class="mm-preset-chip" data-mm-q="pqueen">PQueen</button>
+        <button type="button" class="mm-preset-chip" data-mm-q="jahrein">Jahrein</button>
+        <button type="button" class="mm-preset-chip" data-mm-q="shroud">shroud</button>
+      `;
+    }
+  }
+  if (miniMediaResults) {
+    miniMediaResults.style.display = 'none';
+    miniMediaResults.innerHTML = '';
+  }
+}
+
+function playMiniYouTubeVideo(videoId, videoTitle = '') {
+  if (!videoId || !miniMediaIframe) return;
+  if (miniMediaPlaceholder) miniMediaPlaceholder.style.display = 'none';
+  if (miniMediaResults) miniMediaResults.style.display = 'none';
+  miniMediaIframe.style.display = 'block';
+  miniMediaIframe.src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
+  syncAutoWatchActivity('youtube', {
+    title: videoTitle || 'YouTube Videosu',
+    channel: 'YouTube',
+    url: `https://www.youtube.com/watch?v=${videoId}`,
+    thumbnail: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`
+  });
+}
+
+async function openMiniMediaSource(raw) {
+  const val = (raw || '').trim();
+  if (!val) {
+    showToast(activeMiniMediaPlatform === 'youtube' ? 'Bir YouTube araması veya linki yazın.' : 'Bir Twitch kanal adı veya linki yazın.');
+    return;
+  }
+  if (activeMiniMediaPlatform === 'youtube') {
+    const vid = extractYouTubeId(val);
+    if (vid) {
+      playMiniYouTubeVideo(vid);
+      return;
+    }
+    if (miniMediaResults) {
+      miniMediaResults.style.display = 'grid';
+      miniMediaResults.innerHTML = '<div class="mm-loading">YouTube aranıyor...</div>';
+    }
+    try {
+      const res = await fetch(`/api/youtube/search?q=${encodeURIComponent(val)}`);
+      const data = await res.json();
+      const list = Array.isArray(data.videos) ? data.videos : [];
+      if (!miniMediaResults) return;
+      if (list.length === 0) {
+        miniMediaResults.innerHTML = '<div class="mm-loading">Sonuç bulunamadı, doğrudan YouTube video linki yapıştırabilirsiniz.</div>';
+        return;
+      }
+      miniMediaResults.innerHTML = '';
+      list.forEach(v => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'mm-result-card';
+        card.innerHTML = `<img src="${escapeHtml(v.thumbnail)}" alt=""><span>${escapeHtml(v.title)}</span>`;
+        card.addEventListener('click', () => playMiniYouTubeVideo(v.video_id, v.title));
+        miniMediaResults.appendChild(card);
+      });
+    } catch (e) {
+      if (miniMediaResults) miniMediaResults.innerHTML = '<div class="mm-loading">Arama yapılamadı, video adı yazıp deneyin.</div>';
+    }
+    return;
+  }
+
+  // Twitch
+  const tw = extractTwitchTarget(val);
+  if (!tw) {
+    showToast('Geçerli bir Twitch yayıncı adı yazın.');
+    return;
+  }
+  const parentHost = location.hostname || 'localhost';
+  const src = tw.type === 'video'
+    ? `https://player.twitch.tv/?video=${encodeURIComponent(tw.value)}&parent=${encodeURIComponent(parentHost)}&muted=false`
+    : `https://player.twitch.tv/?channel=${encodeURIComponent(tw.value)}&parent=${encodeURIComponent(parentHost)}&muted=false`;
+  if (miniMediaPlaceholder) miniMediaPlaceholder.style.display = 'none';
+  if (miniMediaResults) miniMediaResults.style.display = 'none';
+  if (miniMediaIframe) {
+    miniMediaIframe.style.display = 'block';
+    miniMediaIframe.src = src;
+  }
+  syncAutoWatchActivity('twitch', {
+    channel: tw.value,
+    title: tw.type === 'video' ? `Twitch VOD #${tw.value}` : tw.value,
+    url: tw.type === 'video' ? `https://www.twitch.tv/videos/${tw.value}` : `https://www.twitch.tv/${tw.value}`
+  });
+}
+
+function openMiniMediaWindow(platform = 'youtube') {
+  if (!miniMediaWindow) return;
+  setMiniMediaPlatform(platform);
+  miniMediaWindow.classList.remove('minimized');
+  miniMediaWindow.style.display = 'flex';
+  if (platform === 'youtube' && (!miniMediaIframe || !miniMediaIframe.src)) {
+    openMiniMediaSource('türkiye popüler müzik oyun');
+  }
+  setTimeout(() => { if (miniMediaInput) miniMediaInput.focus(); }, 60);
+}
+
 let friendsState = { friends: [], incoming: [], outgoing: [] };
-let mySpotifyBadge, myYoutubeBadge, railYoutubeBtn, railSpotifyBtn, railFriendsBtn, friendsReqBadge;
+let mySpotifyBadge, myYoutubeBadge, myTwitchBadge, railYoutubeBtn, railSpotifyBtn, railFriendsBtn, friendsReqBadge;
 let friendsModal, closeFriendsModalBtn, friendHandleInput, sendFriendReqBtn, friendsIncomingList, friendsOutgoingList, friendsListContainer;
 let profileSpotifyPreview, clearSpotifyBtn;
 let profileYoutubePreview, clearYoutubeBtn;
@@ -1669,10 +1838,10 @@ let voiceChannelBox, voiceChannelTitle, voiceChannelCount, voiceChannelMembers, 
 let gifBtn, gifPicker, closeGifPickerBtn, gifSearchInput, gifCatChips, gifGrid;
 let createRoomModal, closeCreateRoomBtn, newRoomIconPicker, newRoomName, newRoomDesc, newRoomPassword, createRoomSubmitBtn;
 let roomPasswordModal, closeRoomPwBtn, roomPwTitle, roomPwInput, roomPwSubmitBtn;
-let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardStatusDot, pcardOnlineLabel, pcardName, pcardTag, pcardStatusText, pcardSpotifyBox, pcardYoutubeBox, pcardDmBtn, pcardVoiceBtn, pcardVideoBtn, pcardAddFriendBtn, pcardEditSelfBtn;
+let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardStatusDot, pcardOnlineLabel, pcardName, pcardTag, pcardStatusText, pcardSpotifyBox, pcardYoutubeBox, pcardTwitchBox, pcardDmBtn, pcardVoiceBtn, pcardVideoBtn, pcardAddFriendBtn, pcardEditSelfBtn;
 let navChatsBtn, navRoomsBtn, navPeopleBtn, navUnreadPill, navOnlinePill, sidebarAddRoomBtn;
 let storiesList, storiesAddStatusBtn, roomsSectionTitle, usersSectionTitle;
-let toggleRightPanelBtn, closeRightPanelBtn, rightInfoPanel, rpanelAvatar, rpanelTitle, rpanelSubtitle, rpanelAction1, rpanelAction2, rpanelAction3, rpanelMediaGrid, rpanelPinnedBox, rpanelAboutText, rpanelSpotifySlot, rpanelYoutubeSlot;
+let toggleRightPanelBtn, closeRightPanelBtn, rightInfoPanel, rpanelAvatar, rpanelTitle, rpanelSubtitle, rpanelAction1, rpanelAction2, rpanelAction3, rpanelMediaGrid, rpanelPinnedBox, rpanelAboutText, rpanelSpotifySlot, rpanelYoutubeSlot, rpanelTwitchSlot;
 let mobileBottomNav, mobNavHome, mobNavRooms, mobNavYoutube, mobNavSearch, mobNavProfile;
 let chatSearch, navTabs, tabContents, roomsList, railRoomsList, usersList, onlineCount;
 let themeModal, openThemeBtn, railThemeBtn, closeThemeModalBtn;
@@ -1712,6 +1881,20 @@ function cacheDomElements() {
   myStatusText = document.getElementById('my-status-text');
   mySpotifyBadge = document.getElementById('my-spotify-badge');
   myYoutubeBadge = document.getElementById('my-youtube-badge');
+  myTwitchBadge = document.getElementById('my-twitch-badge');
+  miniMediaWindow = document.getElementById('mini-media-window');
+  miniMediaInput = document.getElementById('mini-media-input');
+  miniMediaOpenBtn = document.getElementById('mini-media-open-btn');
+  miniMediaPresets = document.getElementById('mini-media-presets');
+  miniMediaResults = document.getElementById('mini-media-results');
+  miniMediaPlaceholder = document.getElementById('mini-media-placeholder');
+  miniMediaIframe = document.getElementById('mini-media-iframe');
+  miniMediaMinBtn = document.getElementById('mini-media-min-btn');
+  miniMediaCloseBtn = document.getElementById('mini-media-close-btn');
+  mmTabYoutube = document.getElementById('mm-tab-youtube');
+  mmTabTwitch = document.getElementById('mm-tab-twitch');
+  twitchConnectBar = document.getElementById('twitch-connect-bar');
+  twitchLoginBtn = document.getElementById('twitch-login-btn');
   railYoutubeBtn = document.getElementById('rail-youtube-btn');
   railSpotifyBtn = document.getElementById('rail-spotify-btn');
   railFriendsBtn = document.getElementById('rail-friends-btn');
@@ -1781,6 +1964,7 @@ function cacheDomElements() {
   pcardStatusText = document.getElementById('pcard-status-text');
   pcardSpotifyBox = document.getElementById('pcard-spotify-box');
   pcardYoutubeBox = document.getElementById('pcard-youtube-box');
+  pcardTwitchBox = document.getElementById('pcard-twitch-box');
   pcardDmBtn = document.getElementById('pcard-dm-btn');
   pcardVoiceBtn = document.getElementById('pcard-voice-btn');
   pcardVideoBtn = document.getElementById('pcard-video-btn');
@@ -1810,6 +1994,7 @@ function cacheDomElements() {
   rpanelAboutText = document.getElementById('rpanel-about-text');
   rpanelSpotifySlot = document.getElementById('rpanel-spotify-slot');
   rpanelYoutubeSlot = document.getElementById('rpanel-youtube-slot');
+  rpanelTwitchSlot = document.getElementById('rpanel-twitch-slot');
   mobileBottomNav = document.getElementById('mobile-bottom-nav');
   mobNavHome = document.getElementById('mob-nav-home');
   mobNavRooms = document.getElementById('mob-nav-rooms');
@@ -1926,6 +2111,11 @@ function formatSpotifyLabel(sp) {
 function formatYoutubeLabel(yt) {
   if (!yt || !yt.title) return '';
   return yt.channel ? `${yt.title} — ${yt.channel}` : yt.title;
+}
+
+function formatTwitchLabel(tw) {
+  if (!tw || (!tw.channel && !tw.title)) return '';
+  return tw.channel || tw.title;
 }
 
 function normalizeStatusText(raw) {
@@ -2128,7 +2318,8 @@ function getProfileFor(handleOrName) {
       status_text: exactOnline.status_text || '🟢 Müsait',
       color: exactOnline.color || stringToColor(exactOnline.username),
       spotify_track: exactOnline.spotify_track || {},
-      youtube_track: exactOnline.youtube_track || {}
+      youtube_track: exactOnline.youtube_track || {},
+      twitch_track: exactOnline.twitch_track || {}
     };
   }
   const byName = Object.values(profilesMap).find(p => p.handle && p.handle.split('#')[0].toLowerCase() === key.split('#')[0]);
@@ -2170,6 +2361,17 @@ function refreshMyProfileUI() {
     } else {
       myYoutubeBadge.style.display = 'none';
       myYoutubeBadge.innerHTML = '';
+    }
+  }
+  if (myTwitchBadge) {
+    const twLabel = formatTwitchLabel(currentUser.twitch_track);
+    if (twLabel) {
+      myTwitchBadge.style.display = 'inline-flex';
+      myTwitchBadge.innerHTML = `<i class="fa-brands fa-twitch"></i> <span>${escapeHtml(twLabel)}</span>`;
+      myTwitchBadge.title = `Twitch: ${twLabel}`;
+    } else {
+      myTwitchBadge.style.display = 'none';
+      myTwitchBadge.innerHTML = '';
     }
   }
 }
@@ -2215,6 +2417,10 @@ async function loadProfiles() {
           if (p.youtube_track && p.youtube_track.title) {
             currentUser.youtube_track = p.youtube_track;
             localStorage.setItem('chat_youtube_track', JSON.stringify(p.youtube_track));
+          }
+          if (p.twitch_track && (p.twitch_track.channel || p.twitch_track.title)) {
+            currentUser.twitch_track = p.twitch_track;
+            localStorage.setItem('chat_twitch_track', JSON.stringify(p.twitch_track));
           }
         }
       });
@@ -2403,13 +2609,14 @@ function connectWebSocket() {
     if (activeChat.id) {
       socket.send(JSON.stringify({ action: 'join_room', room_id: activeChat.id }));
     }
-    if ((currentUser.spotify_track && currentUser.spotify_track.title) || (currentUser.youtube_track && currentUser.youtube_track.title)) {
+    if ((currentUser.spotify_track && currentUser.spotify_track.title) || (currentUser.youtube_track && currentUser.youtube_track.title) || (currentUser.twitch_track && (currentUser.twitch_track.channel || currentUser.twitch_track.title))) {
       socket.send(JSON.stringify({
         action: 'update_profile',
         status_text: currentUser.status_text,
         color: currentUser.color,
         spotify_track: currentUser.spotify_track,
-        youtube_track: currentUser.youtube_track
+        youtube_track: currentUser.youtube_track,
+        twitch_track: currentUser.twitch_track
       }));
     }
   };
@@ -2440,7 +2647,8 @@ function handleSocketMessage(data) {
           status_text: u.status_text || '🟢 Müsait',
           color: u.color || stringToColor(u.username),
           spotify_track: u.spotify_track || {},
-          youtube_track: u.youtube_track || {}
+          youtube_track: u.youtube_track || {},
+          twitch_track: u.twitch_track || {}
         };
       }
     });
@@ -2462,11 +2670,13 @@ function handleSocketMessage(data) {
         currentUser.color = data.profile.color || currentUser.color;
         currentUser.spotify_track = data.profile.spotify_track || {};
         currentUser.youtube_track = data.profile.youtube_track || {};
+        currentUser.twitch_track = data.profile.twitch_track || {};
         localStorage.setItem('chat_avatar_url', currentUser.avatar_url);
         localStorage.setItem('chat_status_text', currentUser.status_text);
         localStorage.setItem('chat_color', currentUser.color);
         localStorage.setItem('chat_spotify_track', JSON.stringify(currentUser.spotify_track));
         localStorage.setItem('chat_youtube_track', JSON.stringify(currentUser.youtube_track));
+        localStorage.setItem('chat_twitch_track', JSON.stringify(currentUser.twitch_track));
         refreshMyProfileUI();
       }
       renderUsersList();
@@ -2735,6 +2945,16 @@ function updateRightInfoPanel() {
         rpanelYoutubeSlot.style.display = 'none';
       }
     }
+    const tw = prof.twitch_track && (prof.twitch_track.channel || prof.twitch_track.title) ? prof.twitch_track : null;
+    if (rpanelTwitchSlot) {
+      if (tw) {
+        rpanelTwitchSlot.style.display = 'flex';
+        rpanelTwitchSlot.className = 'rpanel-twitch-chip';
+        rpanelTwitchSlot.innerHTML = `<i class="fa-brands fa-twitch"></i> <span>Twitch'te izliyor: ${escapeHtml(formatTwitchLabel(tw))}</span>`;
+      } else {
+        rpanelTwitchSlot.style.display = 'none';
+      }
+    }
 
     if (rpanelAction1) {
       rpanelAction1.innerHTML = `<span class="rpanel-action-circle"><i class="fa-solid fa-phone"></i></span><small>${escapeHtml(t('action_call', 'Ara'))}</small>`;
@@ -2844,6 +3064,9 @@ function renderUsersList() {
     const youtubeObj = (prof.youtube_track && prof.youtube_track.title) ? prof.youtube_track : (u.youtube_track || {});
     const youtubeLabel = formatYoutubeLabel(youtubeObj);
     const youtubeUrl = youtubeObj.url || '';
+    const twitchObj = (prof.twitch_track && (prof.twitch_track.channel || prof.twitch_track.title)) ? prof.twitch_track : (u.twitch_track || {});
+    const twitchLabel = formatTwitchLabel(twitchObj);
+    const twitchUrl = twitchObj.url || '';
 
     item.innerHTML = `
       <div class="avatar user-list-avatar"></div>
@@ -2858,6 +3081,7 @@ function renderUsersList() {
         </div>
         ${spotifyLabel ? `<div class="spotify-now-playing" data-spotify-url="${escapeHtml(spotifyUrl)}" title="Spotify'da Dinliyor: ${escapeHtml(spotifyLabel)}"><i class="fa-brands fa-spotify"></i> <span>${escapeHtml(spotifyLabel)}</span></div>` : ''}
         ${youtubeLabel ? `<div class="youtube-now-playing" data-youtube-url="${escapeHtml(youtubeUrl)}" title="YouTube'da İzliyor: ${escapeHtml(youtubeLabel)}"><i class="fa-brands fa-youtube"></i> <span>${escapeHtml(youtubeLabel)}</span></div>` : ''}
+        ${twitchLabel ? `<div class="twitch-now-playing" data-twitch-url="${escapeHtml(twitchUrl)}" title="Twitch'te İzliyor: ${escapeHtml(twitchLabel)}"><i class="fa-brands fa-twitch"></i> <span>Twitch'te izliyor: ${escapeHtml(twitchLabel)}</span></div>` : ''}
       </div>
       <div class="user-row-actions">
         <button class="user-action-btn voice" title="Sesli Ara"><i class="fa-solid fa-phone"></i></button>
@@ -2929,9 +3153,11 @@ function updateActiveChatStatus() {
       const spHtml = spLabel ? ` <span class="header-spotify-tag"><i class="fa-brands fa-spotify"></i> ${escapeHtml(spLabel)}</span>` : '';
       const ytLabel = formatYoutubeLabel(prof && prof.youtube_track);
       const ytHtml = ytLabel ? ` <span class="header-youtube-tag"><i class="fa-brands fa-youtube"></i> ${escapeHtml(ytLabel)}</span>` : '';
+      const twLabel = formatTwitchLabel(prof && prof.twitch_track);
+      const twHtml = twLabel ? ` <span class="header-twitch-tag"><i class="fa-brands fa-twitch"></i> ${escapeHtml(twLabel)}</span>` : '';
       activeChatStatus.innerHTML = (isOnline
         ? `<span class="status-indicator online"></span> ${escapeHtml(t('online', 'Çevrimiçi'))}${statusText}`
-        : `<span class="status-indicator"></span> ${escapeHtml(t('offline', 'Çevrimdışı'))}${statusText}`) + spHtml + ytHtml;
+        : `<span class="status-indicator"></span> ${escapeHtml(t('offline', 'Çevrimdışı'))}${statusText}`) + spHtml + ytHtml + twHtml;
     }
   }
   updateRightInfoPanel();
@@ -4818,7 +5044,8 @@ function openUserProfileCard(handleOrName) {
     status_text: currentUser.status_text,
     color: currentUser.color,
     spotify_track: currentUser.spotify_track,
-    youtube_track: currentUser.youtube_track
+    youtube_track: currentUser.youtube_track,
+    twitch_track: currentUser.twitch_track
   } : (getProfileFor(handleOrName) || {});
 
   const fullHandle = prof.handle || handleOrName;
@@ -4877,6 +5104,25 @@ function openUserProfileCard(handleOrName) {
     } else {
       pcardYoutubeBox.style.display = 'none';
       pcardYoutubeBox.innerHTML = '';
+    }
+  }
+
+  const tw = prof.twitch_track && (prof.twitch_track.channel || prof.twitch_track.title) ? prof.twitch_track : null;
+  if (pcardTwitchBox) {
+    if (tw) {
+      const twLabel = formatTwitchLabel(tw);
+      pcardTwitchBox.style.display = 'flex';
+      pcardTwitchBox.innerHTML = `
+        <span class="pcard-tw-icon"><i class="fa-brands fa-twitch"></i></span>
+        <div class="pcard-sp-info">
+          <span class="pcard-section-label">TWİTCH'TE İZLİYOR</span>
+          <strong>${escapeHtml(twLabel)}</strong>
+        </div>
+        ${tw.url ? `<a href="${escapeHtml(tw.url)}" target="_blank" rel="noopener" class="pcard-tw-link"><i class="fa-solid fa-up-right-from-square"></i></a>` : ''}
+      `;
+    } else {
+      pcardTwitchBox.style.display = 'none';
+      pcardTwitchBox.innerHTML = '';
     }
   }
 
@@ -6426,14 +6672,16 @@ function setupEventListeners() {
   }
   if (railYoutubeBtn) {
     railYoutubeBtn.addEventListener('click', () => {
-      openProfileModal();
-      setTimeout(() => {
-        const sec = document.getElementById('youtube-profile-section');
-        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 60);
+      openMiniMediaWindow('youtube');
     });
   }
-  ['rail-twitch-btn', 'rail-discord-btn', 'rail-steam-btn', 'rail-netflix-btn'].forEach(btnId => {
+  const railTwitchBtnEl = document.getElementById('rail-twitch-btn');
+  if (railTwitchBtnEl) {
+    railTwitchBtnEl.addEventListener('click', () => {
+      openMiniMediaWindow('twitch');
+    });
+  }
+  ['rail-discord-btn', 'rail-steam-btn', 'rail-netflix-btn'].forEach(btnId => {
     const btn = document.getElementById(btnId);
     if (btn) {
       btn.addEventListener('click', () => {
@@ -6445,6 +6693,55 @@ function setupEventListeners() {
       });
     }
   });
+  if (mmTabYoutube) mmTabYoutube.addEventListener('click', () => setMiniMediaPlatform('youtube'));
+  if (mmTabTwitch) mmTabTwitch.addEventListener('click', () => setMiniMediaPlatform('twitch'));
+  if (miniMediaOpenBtn && miniMediaInput) {
+    miniMediaOpenBtn.addEventListener('click', () => openMiniMediaSource(miniMediaInput.value));
+    miniMediaInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        openMiniMediaSource(miniMediaInput.value);
+      }
+    });
+  }
+  if (miniMediaPresets) {
+    miniMediaPresets.addEventListener('click', (e) => {
+      const chip = e.target.closest('.mm-preset-chip');
+      if (!chip) return;
+      if (miniMediaInput) miniMediaInput.value = chip.dataset.mmQ || '';
+      openMiniMediaSource(chip.dataset.mmQ || '');
+    });
+  }
+  if (miniMediaMinBtn && miniMediaWindow) {
+    miniMediaMinBtn.addEventListener('click', () => {
+      miniMediaWindow.classList.toggle('minimized');
+    });
+  }
+  if (miniMediaCloseBtn && miniMediaWindow) {
+    miniMediaCloseBtn.addEventListener('click', () => {
+      miniMediaWindow.style.display = 'none';
+      if (miniMediaIframe) {
+        miniMediaIframe.src = '';
+        miniMediaIframe.style.display = 'none';
+      }
+      if (miniMediaPlaceholder) miniMediaPlaceholder.style.display = 'flex';
+    });
+  }
+  if (twitchLoginBtn) {
+    twitchLoginBtn.addEventListener('click', () => {
+      window.open('https://www.twitch.tv/login', 'twitchLoginPopup', 'width=520,height=720,noopener');
+    });
+  }
+  const sfPills = document.getElementById('sidebar-filter-pills');
+  if (sfPills) {
+    sfPills.addEventListener('click', (e) => {
+      const btn = e.target.closest('.sf-pill');
+      if (!btn) return;
+      document.querySelectorAll('#sidebar-filter-pills .sf-pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      setSidebarFilter(btn.dataset.sf || 'all');
+    });
+  }
   if (mySpotifyBadge) {
     mySpotifyBadge.addEventListener('click', (e) => {
       e.stopPropagation();

@@ -195,6 +195,7 @@ def init_db():
             color TEXT DEFAULT '#10b981',
             spotify_track TEXT DEFAULT '{}',
             youtube_track TEXT DEFAULT '{}',
+            twitch_track TEXT DEFAULT '{}',
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
@@ -204,6 +205,10 @@ def init_db():
         pass
     try:
         cursor.execute("ALTER TABLE user_profiles ADD COLUMN youtube_track TEXT DEFAULT '{}'")
+    except Exception:
+        pass
+    try:
+        cursor.execute("ALTER TABLE user_profiles ADD COLUMN twitch_track TEXT DEFAULT '{}'")
     except Exception:
         pass
 
@@ -332,11 +337,33 @@ def parse_youtube_track(raw) -> dict:
         "thumbnail": thumbnail,
     }
 
+def parse_twitch_track(raw) -> dict:
+    data = {}
+    if isinstance(raw, dict):
+        data = raw
+    elif isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                data = parsed
+        except Exception:
+            data = {}
+    channel = str(data.get("channel", "") or "").strip()[:80]
+    title = str(data.get("title", "") or "").strip()[:120]
+    url = str(data.get("url", "") or "").strip()[:300]
+    if not channel and not title:
+        return {}
+    return {
+        "channel": channel,
+        "title": title or channel,
+        "url": url,
+    }
+
 def get_profile_db(handle: str) -> dict:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    cursor.execute("SELECT handle, avatar_url, status_text, color, spotify_track, youtube_track FROM user_profiles WHERE LOWER(handle) = LOWER(?)", (handle,))
+    cursor.execute("SELECT handle, avatar_url, status_text, color, spotify_track, youtube_track, twitch_track FROM user_profiles WHERE LOWER(handle) = LOWER(?)", (handle,))
     row = cursor.fetchone()
     conn.close()
     if row:
@@ -346,16 +373,18 @@ def get_profile_db(handle: str) -> dict:
             "color": row["color"] or "#10b981",
             "spotify_track": parse_spotify_track(row["spotify_track"]),
             "youtube_track": parse_youtube_track(row["youtube_track"]),
+            "twitch_track": parse_twitch_track(row["twitch_track"]),
         }
-    return {"avatar_url": "", "status_text": "Müsait", "color": "#10b981", "spotify_track": {}, "youtube_track": {}}
+    return {"avatar_url": "", "status_text": "Müsait", "color": "#10b981", "spotify_track": {}, "youtube_track": {}, "twitch_track": {}}
 
-def upsert_profile_db(handle: str, username: str = "", tag: str = "", avatar_url: Optional[str] = None, status_text: Optional[str] = None, color: Optional[str] = None, spotify_track: Optional[dict] = None, youtube_track: Optional[dict] = None) -> dict:
+def upsert_profile_db(handle: str, username: str = "", tag: str = "", avatar_url: Optional[str] = None, status_text: Optional[str] = None, color: Optional[str] = None, spotify_track: Optional[dict] = None, youtube_track: Optional[dict] = None, twitch_track: Optional[dict] = None) -> dict:
     current = get_profile_db(handle)
     new_avatar = current["avatar_url"] if avatar_url is None else avatar_url
     new_status = current["status_text"] if status_text is None else (status_text.strip() or "Müsait")
     new_color = current["color"] if color is None else (color or "#10b981")
     new_spotify = current["spotify_track"] if spotify_track is None else parse_spotify_track(spotify_track)
     new_youtube = current["youtube_track"] if youtube_track is None else parse_youtube_track(youtube_track)
+    new_twitch = current["twitch_track"] if twitch_track is None else parse_twitch_track(twitch_track)
 
     if not username and "#" in handle:
         username, tag = handle.split("#", 1)
@@ -363,8 +392,8 @@ def upsert_profile_db(handle: str, username: str = "", tag: str = "", avatar_url
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO user_profiles (handle, username, tag, avatar_url, status_text, color, spotify_track, youtube_track, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        INSERT INTO user_profiles (handle, username, tag, avatar_url, status_text, color, spotify_track, youtube_track, twitch_track, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         ON CONFLICT(handle) DO UPDATE SET
             username = COALESCE(NULLIF(excluded.username, ''), user_profiles.username),
             tag = COALESCE(NULLIF(excluded.tag, ''), user_profiles.tag),
@@ -373,8 +402,9 @@ def upsert_profile_db(handle: str, username: str = "", tag: str = "", avatar_url
             color = excluded.color,
             spotify_track = excluded.spotify_track,
             youtube_track = excluded.youtube_track,
+            twitch_track = excluded.twitch_track,
             updated_at = CURRENT_TIMESTAMP
-    """, (handle, username, tag, new_avatar, new_status, new_color, json.dumps(new_spotify), json.dumps(new_youtube)))
+    """, (handle, username, tag, new_avatar, new_status, new_color, json.dumps(new_spotify), json.dumps(new_youtube), json.dumps(new_twitch)))
     conn.commit()
     conn.close()
     return {
@@ -383,13 +413,14 @@ def upsert_profile_db(handle: str, username: str = "", tag: str = "", avatar_url
         "color": new_color,
         "spotify_track": new_spotify,
         "youtube_track": new_youtube,
+        "twitch_track": new_twitch,
     }
 
 def get_all_profiles_map() -> dict:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    cursor.execute("SELECT handle, avatar_url, status_text, color, spotify_track, youtube_track FROM user_profiles")
+    cursor.execute("SELECT handle, avatar_url, status_text, color, spotify_track, youtube_track, twitch_track FROM user_profiles")
     res = {}
     for row in cursor.fetchall():
         res[row["handle"]] = {
@@ -398,6 +429,7 @@ def get_all_profiles_map() -> dict:
             "color": row["color"] or "#10b981",
             "spotify_track": parse_spotify_track(row["spotify_track"]),
             "youtube_track": parse_youtube_track(row["youtube_track"]),
+            "twitch_track": parse_twitch_track(row["twitch_track"]),
         }
     conn.close()
     return res
@@ -697,7 +729,8 @@ class ConnectionManager:
         final_avatar = stored["avatar_url"]
         final_spotify = stored["spotify_track"]
         final_youtube = stored["youtube_track"]
-        upsert_profile_db(handle, username, tag, avatar_url=final_avatar, status_text=final_status, color=final_color, spotify_track=final_spotify, youtube_track=final_youtube)
+        final_twitch = stored["twitch_track"]
+        upsert_profile_db(handle, username, tag, avatar_url=final_avatar, status_text=final_status, color=final_color, spotify_track=final_spotify, youtube_track=final_youtube, twitch_track=final_twitch)
 
         info = {
             "username": username,
@@ -708,6 +741,7 @@ class ConnectionManager:
             "color": final_color,
             "spotify_track": final_spotify,
             "youtube_track": final_youtube,
+            "twitch_track": final_twitch,
         }
         self.user_info[websocket] = info
 
@@ -755,6 +789,7 @@ class ConnectionManager:
                 info["color"] = profile.get("color", "#10b981")
                 info["spotify_track"] = parse_spotify_track(profile.get("spotify_track"))
                 info["youtube_track"] = parse_youtube_track(profile.get("youtube_track"))
+                info["twitch_track"] = parse_twitch_track(profile.get("twitch_track"))
 
     def disconnect(self, websocket: WebSocket) -> list:
         info = self.user_info.pop(websocket, None)
@@ -1026,6 +1061,12 @@ def search_gifs(q: str = "", category: str = ""):
             results.append(g)
     return {"ok": True, "gifs": results}
 
+@app.get("/api/twitch/status")
+def twitch_oauth_status():
+    cid = os.environ.get("TWITCH_CLIENT_ID", "").strip()
+    csec = os.environ.get("TWITCH_CLIENT_SECRET", "").strip()
+    return {"oauth_enabled": bool(cid and csec)}
+
 @app.get("/api/friends")
 def api_get_friends(handle: str = ""):
     return get_friends_state_db(handle)
@@ -1180,6 +1221,38 @@ def resolve_youtube_video(url: str = ""):
         }
     except Exception:
         return {"ok": False, "error": "YouTube video bilgisi otomatik alınamadı, video adını elle yazabilirsiniz."}
+
+@app.get("/api/youtube/search")
+def search_youtube_videos(q: str = ""):
+    query = (q or "").strip() or "türkiye popüler müzik oyun"
+    try:
+        import re
+        import urllib.request
+        import urllib.parse
+        search_url = f"https://www.youtube.com/results?search_query={urllib.parse.quote(query)}"
+        req = urllib.request.Request(search_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        seen = set()
+        videos = []
+        # Match videoRenderer blocks for id and title text
+        for m in re.finditer(r'"videoId":"([a-zA-Z0-9_-]{11})".*?"title":\{"runs":\[\{"text":"(.*?)"\}\]', html):
+            vid = m.group(1)
+            raw_title = m.group(2).encode("utf-8").decode("unicode_escape", errors="ignore")
+            if vid in seen:
+                continue
+            seen.add(vid)
+            videos.append({
+                "video_id": vid,
+                "title": raw_title[:100],
+                "thumbnail": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+                "url": f"https://www.youtube.com/watch?v={vid}",
+            })
+            if len(videos) >= 8:
+                break
+        return {"ok": True, "videos": videos}
+    except Exception:
+        return {"ok": False, "videos": [], "error": "YouTube araması şu an yapılamadı."}
 
 @app.get("/api/room_state")
 @app.get("/api/room_state/{room_id}")
@@ -1651,6 +1724,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 new_avatar = payload.get("avatar_url")
                 new_spotify = payload.get("spotify_track") if "spotify_track" in payload else None
                 new_youtube = payload.get("youtube_track") if "youtube_track" in payload else None
+                new_twitch = payload.get("twitch_track") if "twitch_track" in payload else None
                 profile = upsert_profile_db(
                     handle,
                     username=username,
@@ -1659,7 +1733,8 @@ async def websocket_endpoint(websocket: WebSocket):
                     status_text=new_status,
                     color=new_color,
                     spotify_track=new_spotify,
-                    youtube_track=new_youtube
+                    youtube_track=new_youtube,
+                    twitch_track=new_twitch
                 )
                 manager.update_user_profile_in_memory(handle, profile)
                 await manager.broadcast_user_list()
