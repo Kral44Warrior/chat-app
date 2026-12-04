@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20260409">
+  <link rel="stylesheet" href="/static/style.css?v=20260411">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -137,7 +137,7 @@
   </div>
 
   <!-- Main Chat Container -->
-  <div class="app-layout" id="app-layout" style="display: none;">
+  <div class="app-layout right-panel-collapsed" id="app-layout" style="display: none;">
 
     <!-- Column 1: Far-Left Modern Navigation Rail -->
     <nav class="room-rail desktop-nav-sidebar" id="room-rail" aria-label="Ana Menü">
@@ -149,16 +149,16 @@
       </div>
 
       <div class="nav-menu-list">
-        <button type="button" class="nav-menu-btn active" id="nav-chats-btn">
+        <button type="button" class="nav-menu-btn active" id="nav-chats-btn" title="Sohbetler">
           <i class="fa-solid fa-message"></i>
           <span data-i18n="nav_chats">Sohbetler</span>
           <span class="nav-pill-badge" id="nav-unread-pill" style="display: none;">0</span>
         </button>
-        <button type="button" class="nav-menu-btn" id="nav-rooms-btn">
+        <button type="button" class="nav-menu-btn" id="nav-rooms-btn" title="Gruplar">
           <i class="fa-solid fa-user-group"></i>
           <span data-i18n="nav_groups">Gruplar</span>
         </button>
-        <button type="button" class="nav-menu-btn" id="nav-people-btn">
+        <button type="button" class="nav-menu-btn" id="nav-people-btn" title="Kişiler">
           <i class="fa-solid fa-users"></i>
           <span data-i18n="nav_people">Kişiler</span>
           <span class="nav-pill-badge subtle" id="nav-online-pill">0</span>
@@ -765,14 +765,7 @@
               <i class="fa-solid fa-xmark"></i> Temizle
             </button>
           </div>
-          <div class="spotify-link-row">
-            <input type="text" id="profile-spotify-url" class="feature-input" placeholder="Spotify şarkı linki yapıştır (open.spotify.com/track/...)">
-            <button type="button" class="spotify-resolve-btn" id="resolve-spotify-btn">Getir</button>
-          </div>
-          <div class="spotify-manual-row">
-            <input type="text" id="profile-spotify-title" class="feature-input" placeholder="Şarkı adı (ör: Dudu)" maxlength="100">
-            <input type="text" id="profile-spotify-artist" class="feature-input" placeholder="Sanatçı (ör: Tarkan)" maxlength="80">
-          </div>
+          <p class="auto-sync-note" id="spotify-auto-note">Spotify bağlandığında dinlediğin şarkı burada otomatik görünür.</p>
           <div class="spotify-preview-chip" id="profile-spotify-preview" style="display: none;"></div>
         </div>
 
@@ -783,14 +776,7 @@
               <i class="fa-solid fa-xmark"></i> Temizle
             </button>
           </div>
-          <div class="youtube-link-row">
-            <input type="text" id="profile-youtube-url" class="feature-input" placeholder="YouTube video linki yapıştır (youtube.com/watch?v=... veya youtu.be/...)">
-            <button type="button" class="youtube-resolve-btn" id="resolve-youtube-btn">Getir</button>
-          </div>
-          <div class="youtube-manual-row">
-            <input type="text" id="profile-youtube-title" class="feature-input" placeholder="Video adı (ör: Müzik Klibi)" maxlength="100">
-            <input type="text" id="profile-youtube-channel" class="feature-input" placeholder="Kanal (ör: Netd Müzik)" maxlength="80">
-          </div>
+          <p class="auto-sync-note" id="youtube-auto-note">YouTube bağlandığında izlediğin video burada otomatik görünür.</p>
           <div class="youtube-preview-chip" id="profile-youtube-preview" style="display: none;"></div>
         </div>
 
@@ -1172,6 +1158,6 @@
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/app.js?v=20260409"></script>
+  <script src="/static/app.js?v=20260411"></script>
 </body>
 </html>

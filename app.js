@@ -1659,8 +1659,8 @@ let appLayout, myAvatar, myNameDisplay, myTagDisplay, myStatusText, themeToggle,
 let openProfileBtn, editProfileBtn, profileModal, closeProfileModalBtn, profilePreviewAvatar;
 let profileAvatarInput, removeAvatarBtn, statusPresetsEl, profileStatusInput, profileAvatarColors, saveProfileBtn;
 let mySpotifyBadge, myYoutubeBadge, railYoutubeBtn, railSpotifyBtn;
-let profileSpotifyUrl, resolveSpotifyBtn, profileSpotifyTitle, profileSpotifyArtist, profileSpotifyPreview, clearSpotifyBtn;
-let profileYoutubeUrl, resolveYoutubeBtn, profileYoutubeTitle, profileYoutubeChannel, profileYoutubePreview, clearYoutubeBtn;
+let profileSpotifyPreview, clearSpotifyBtn;
+let profileYoutubePreview, clearYoutubeBtn;
 let broadcastAlertContainer;
 let railAddRoomBtn, deleteRoomBtn, headerVoiceBtn;
 let voiceChannelBox, voiceChannelTitle, voiceChannelCount, voiceChannelMembers, voiceJoinBtn, voiceActiveControls, voiceMuteBtn, voiceDeafenBtn, voiceLeaveBtn, voiceRemoteAudios;
@@ -1722,16 +1722,8 @@ function cacheDomElements() {
   statusPresetsEl = document.getElementById('status-presets');
   profileStatusInput = document.getElementById('profile-status-input');
   profileAvatarColors = document.getElementById('profile-avatar-colors');
-  profileSpotifyUrl = document.getElementById('profile-spotify-url');
-  resolveSpotifyBtn = document.getElementById('resolve-spotify-btn');
-  profileSpotifyTitle = document.getElementById('profile-spotify-title');
-  profileSpotifyArtist = document.getElementById('profile-spotify-artist');
   profileSpotifyPreview = document.getElementById('profile-spotify-preview');
   clearSpotifyBtn = document.getElementById('clear-spotify-btn');
-  profileYoutubeUrl = document.getElementById('profile-youtube-url');
-  resolveYoutubeBtn = document.getElementById('resolve-youtube-btn');
-  profileYoutubeTitle = document.getElementById('profile-youtube-title');
-  profileYoutubeChannel = document.getElementById('profile-youtube-channel');
   profileYoutubePreview = document.getElementById('profile-youtube-preview');
   clearYoutubeBtn = document.getElementById('clear-youtube-btn');
   saveProfileBtn = document.getElementById('save-profile-btn');
@@ -6130,40 +6122,36 @@ function setupEventListeners() {
     });
   }
 
-  // Profile & Status Modal + Spotify & YouTube Now Playing
+  // Profile & Status Modal + Spotify & YouTube Auto Status
   let pendingProfileColor = currentUser.color;
-  let pendingSpotifyThumb = (currentUser.spotify_track && currentUser.spotify_track.thumbnail) || '';
-  let pendingYoutubeThumb = (currentUser.youtube_track && currentUser.youtube_track.thumbnail) || '';
   const updateSpotifyModalPreview = () => {
     if (!profileSpotifyPreview) return;
-    const t = profileSpotifyTitle ? profileSpotifyTitle.value.trim() : '';
-    const a = profileSpotifyArtist ? profileSpotifyArtist.value.trim() : '';
-    if (!t) {
+    const sp = currentUser.spotify_track || {};
+    const label = formatSpotifyLabel(sp);
+    if (!label) {
       profileSpotifyPreview.style.display = 'none';
       profileSpotifyPreview.innerHTML = '';
       return;
     }
-    const label = a ? `${t} — ${a}` : t;
     profileSpotifyPreview.style.display = 'flex';
     profileSpotifyPreview.innerHTML = `
-      ${pendingSpotifyThumb ? `<img src="${escapeHtml(pendingSpotifyThumb)}" alt="Kapak">` : '<span class="sp-preview-icon"><i class="fa-brands fa-spotify"></i></span>'}
+      ${sp.thumbnail ? `<img src="${escapeHtml(sp.thumbnail)}" alt="Kapak">` : '<span class="sp-preview-icon"><i class="fa-brands fa-spotify"></i></span>'}
       <span>🎧 ${escapeHtml(label)}</span>
     `;
   };
 
   const updateYoutubeModalPreview = () => {
     if (!profileYoutubePreview) return;
-    const t = profileYoutubeTitle ? profileYoutubeTitle.value.trim() : '';
-    const c = profileYoutubeChannel ? profileYoutubeChannel.value.trim() : '';
-    if (!t) {
+    const yt = currentUser.youtube_track || {};
+    const label = formatYoutubeLabel(yt);
+    if (!label) {
       profileYoutubePreview.style.display = 'none';
       profileYoutubePreview.innerHTML = '';
       return;
     }
-    const label = c ? `${t} — ${c}` : t;
     profileYoutubePreview.style.display = 'flex';
     profileYoutubePreview.innerHTML = `
-      ${pendingYoutubeThumb ? `<img src="${escapeHtml(pendingYoutubeThumb)}" alt="Küçük Resim">` : '<span class="yt-preview-icon"><i class="fa-brands fa-youtube"></i></span>'}
+      ${yt.thumbnail ? `<img src="${escapeHtml(yt.thumbnail)}" alt="Küçük Resim">` : '<span class="yt-preview-icon"><i class="fa-brands fa-youtube"></i></span>'}
       <span>📺 ${escapeHtml(label)}</span>
     `;
   };
@@ -6178,18 +6166,7 @@ function setupEventListeners() {
     document.querySelectorAll('#profile-avatar-colors .color-dot').forEach(dot => {
       dot.classList.toggle('active', dot.dataset.color === pendingProfileColor);
     });
-    const sp = currentUser.spotify_track || {};
-    pendingSpotifyThumb = sp.thumbnail || '';
-    if (profileSpotifyUrl) profileSpotifyUrl.value = sp.url || '';
-    if (profileSpotifyTitle) profileSpotifyTitle.value = sp.title || '';
-    if (profileSpotifyArtist) profileSpotifyArtist.value = sp.artist || '';
     updateSpotifyModalPreview();
-
-    const yt = currentUser.youtube_track || {};
-    pendingYoutubeThumb = yt.thumbnail || '';
-    if (profileYoutubeUrl) profileYoutubeUrl.value = yt.url || '';
-    if (profileYoutubeTitle) profileYoutubeTitle.value = yt.title || '';
-    if (profileYoutubeChannel) profileYoutubeChannel.value = yt.channel || '';
     updateYoutubeModalPreview();
 
     if (profileModal) profileModal.style.display = 'flex';
@@ -6200,17 +6177,18 @@ function setupEventListeners() {
   if (railSpotifyBtn) {
     railSpotifyBtn.addEventListener('click', () => {
       openProfileModal();
-      setTimeout(() => { if (profileSpotifyUrl) profileSpotifyUrl.focus(); }, 60);
+      setTimeout(() => {
+        const sec = document.getElementById('spotify-profile-section');
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
     });
   }
   if (railYoutubeBtn) {
     railYoutubeBtn.addEventListener('click', () => {
       openProfileModal();
       setTimeout(() => {
-        if (profileYoutubeUrl) {
-          profileYoutubeUrl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          profileYoutubeUrl.focus();
-        }
+        const sec = document.getElementById('youtube-profile-section');
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 60);
     });
   }
@@ -6224,56 +6202,17 @@ function setupEventListeners() {
     myYoutubeBadge.addEventListener('click', (e) => {
       e.stopPropagation();
       openProfileModal();
-      setTimeout(() => { if (profileYoutubeUrl) profileYoutubeUrl.focus(); }, 60);
     });
   }
   if (closeProfileModalBtn && profileModal) {
     closeProfileModalBtn.addEventListener('click', () => { profileModal.style.display = 'none'; });
-  }
-
-  const resolveSpotifyLink = async () => {
-    const rawUrl = profileSpotifyUrl ? profileSpotifyUrl.value.trim() : '';
-    if (!rawUrl) {
-      showToast('Lütfen bir Spotify şarkı linki yapıştırın.');
-      return;
-    }
-    if (resolveSpotifyBtn) resolveSpotifyBtn.disabled = true;
-    try {
-      const res = await fetch(`/api/spotify/resolve?url=${encodeURIComponent(rawUrl)}`);
-      const data = await res.json();
-      if (data.ok) {
-        if (profileSpotifyTitle) profileSpotifyTitle.value = data.title || '';
-        if (profileSpotifyArtist) profileSpotifyArtist.value = data.artist || '';
-        pendingSpotifyThumb = data.thumbnail || '';
-        updateSpotifyModalPreview();
-        showToast('Spotify şarkısı getirildi! Kaydetmeyi unutma 🎧');
-      } else {
-        showToast(data.error || 'Şarkı bilgisi alınamadı, şarkı adını elle yazabilirsiniz.');
-      }
-    } catch (e) {
-      showToast('Spotify linki çözülemedi, şarkı adını elle yazabilirsiniz.');
-    } finally {
-      if (resolveSpotifyBtn) resolveSpotifyBtn.disabled = false;
-    }
-  };
-  if (resolveSpotifyBtn) resolveSpotifyBtn.addEventListener('click', resolveSpotifyLink);
-  if (profileSpotifyUrl) {
-    profileSpotifyUrl.addEventListener('paste', () => {
-      setTimeout(() => {
-        if (profileSpotifyUrl.value.includes('open.spotify.com/')) {
-          resolveSpotifyLink();
-        }
-      }, 60);
+    profileModal.addEventListener('click', (e) => {
+      if (e.target === profileModal) profileModal.style.display = 'none';
     });
   }
-  if (profileSpotifyTitle) profileSpotifyTitle.addEventListener('input', updateSpotifyModalPreview);
-  if (profileSpotifyArtist) profileSpotifyArtist.addEventListener('input', updateSpotifyModalPreview);
+
   if (clearSpotifyBtn) {
     clearSpotifyBtn.addEventListener('click', () => {
-      if (profileSpotifyUrl) profileSpotifyUrl.value = '';
-      if (profileSpotifyTitle) profileSpotifyTitle.value = '';
-      if (profileSpotifyArtist) profileSpotifyArtist.value = '';
-      pendingSpotifyThumb = '';
       currentUser.spotify_track = {};
       localStorage.setItem('chat_spotify_track', '{}');
       updateSpotifyModalPreview();
@@ -6290,50 +6229,8 @@ function setupEventListeners() {
     });
   }
 
-  const resolveYoutubeLink = async () => {
-    const rawUrl = profileYoutubeUrl ? profileYoutubeUrl.value.trim() : '';
-    if (!rawUrl) {
-      showToast('Lütfen bir YouTube video linki yapıştırın.');
-      return;
-    }
-    if (resolveYoutubeBtn) resolveYoutubeBtn.disabled = true;
-    try {
-      const res = await fetch(`/api/youtube/resolve?url=${encodeURIComponent(rawUrl)}`);
-      const data = await res.json();
-      if (data.ok) {
-        if (profileYoutubeTitle) profileYoutubeTitle.value = data.title || '';
-        if (profileYoutubeChannel) profileYoutubeChannel.value = data.channel || '';
-        pendingYoutubeThumb = data.thumbnail || '';
-        updateYoutubeModalPreview();
-        showToast('YouTube videosu getirildi! Kaydetmeyi unutma 📺');
-      } else {
-        showToast(data.error || 'Video bilgisi alınamadı, video adını elle yazabilirsiniz.');
-      }
-    } catch (e) {
-      showToast('YouTube linki çözülemedi, video adını elle yazabilirsiniz.');
-    } finally {
-      if (resolveYoutubeBtn) resolveYoutubeBtn.disabled = false;
-    }
-  };
-  if (resolveYoutubeBtn) resolveYoutubeBtn.addEventListener('click', resolveYoutubeLink);
-  if (profileYoutubeUrl) {
-    profileYoutubeUrl.addEventListener('paste', () => {
-      setTimeout(() => {
-        const val = profileYoutubeUrl.value.toLowerCase();
-        if (val.includes('youtube.com/') || val.includes('youtu.be/')) {
-          resolveYoutubeLink();
-        }
-      }, 60);
-    });
-  }
-  if (profileYoutubeTitle) profileYoutubeTitle.addEventListener('input', updateYoutubeModalPreview);
-  if (profileYoutubeChannel) profileYoutubeChannel.addEventListener('input', updateYoutubeModalPreview);
   if (clearYoutubeBtn) {
     clearYoutubeBtn.addEventListener('click', () => {
-      if (profileYoutubeUrl) profileYoutubeUrl.value = '';
-      if (profileYoutubeTitle) profileYoutubeTitle.value = '';
-      if (profileYoutubeChannel) profileYoutubeChannel.value = '';
-      pendingYoutubeThumb = '';
       currentUser.youtube_track = {};
       localStorage.setItem('chat_youtube_track', '{}');
       updateYoutubeModalPreview();
@@ -6414,39 +6311,21 @@ function setupEventListeners() {
   if (saveProfileBtn) {
     saveProfileBtn.addEventListener('click', () => {
       const newStatus = (profileStatusInput && profileStatusInput.value.trim()) || '🟢 Müsait';
-      const spTitle = profileSpotifyTitle ? profileSpotifyTitle.value.trim() : '';
-      const spArtist = profileSpotifyArtist ? profileSpotifyArtist.value.trim() : '';
-      const spUrl = profileSpotifyUrl ? profileSpotifyUrl.value.trim() : '';
-      const newSpotify = spTitle
-        ? { title: spTitle, artist: spArtist, url: spUrl, thumbnail: pendingSpotifyThumb || '' }
-        : {};
-      const ytTitle = profileYoutubeTitle ? profileYoutubeTitle.value.trim() : '';
-      const ytChannel = profileYoutubeChannel ? profileYoutubeChannel.value.trim() : '';
-      const ytUrl = profileYoutubeUrl ? profileYoutubeUrl.value.trim() : '';
-      const newYoutube = ytTitle
-        ? { title: ytTitle, channel: ytChannel, url: ytUrl, thumbnail: pendingYoutubeThumb || '' }
-        : {};
 
       currentUser.status_text = newStatus;
       currentUser.color = pendingProfileColor;
-      currentUser.spotify_track = newSpotify;
-      currentUser.youtube_track = newYoutube;
       localStorage.setItem('chat_status_text', newStatus);
       localStorage.setItem('chat_color', pendingProfileColor);
-      localStorage.setItem('chat_spotify_track', JSON.stringify(newSpotify));
-      localStorage.setItem('chat_youtube_track', JSON.stringify(newYoutube));
       refreshMyProfileUI();
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({
           action: 'update_profile',
           status_text: newStatus,
-          color: pendingProfileColor,
-          spotify_track: newSpotify,
-          youtube_track: newYoutube
+          color: pendingProfileColor
         }));
       }
       if (profileModal) profileModal.style.display = 'none';
-      showToast('Profil, Spotify ve YouTube durumu kaydedildi! ✅');
+      showToast('Profil durumu kaydedildi! ✅');
     });
   }
 
