@@ -1658,16 +1658,18 @@ let loginModal, loginForm, usernameInput, userTagInput, randomTagBtn, avatarColo
 let appLayout, myAvatar, myNameDisplay, myTagDisplay, myStatusText, themeToggle, logoutBtn;
 let openProfileBtn, editProfileBtn, profileModal, closeProfileModalBtn, profilePreviewAvatar;
 let profileAvatarInput, removeAvatarBtn, statusPresetsEl, profileStatusInput, profileAvatarColors, saveProfileBtn;
-let mySpotifyBadge, myYoutubeBadge, railYoutubeBtn, railSpotifyBtn;
+let friendsState = { friends: [], incoming: [], outgoing: [] };
+let mySpotifyBadge, myYoutubeBadge, railYoutubeBtn, railSpotifyBtn, railFriendsBtn, friendsReqBadge;
+let friendsModal, closeFriendsModalBtn, friendHandleInput, sendFriendReqBtn, friendsIncomingList, friendsOutgoingList, friendsListContainer;
 let profileSpotifyPreview, clearSpotifyBtn;
 let profileYoutubePreview, clearYoutubeBtn;
 let broadcastAlertContainer;
 let railAddRoomBtn, deleteRoomBtn, headerVoiceBtn;
 let voiceChannelBox, voiceChannelTitle, voiceChannelCount, voiceChannelMembers, voiceJoinBtn, voiceActiveControls, voiceMuteBtn, voiceDeafenBtn, voiceLeaveBtn, voiceRemoteAudios;
-let gifBtn, gifPicker, closeGifPickerBtn, gifSearchInput, gifCatChips, gifGrid, gifCustomUrl, gifCustomSendBtn;
+let gifBtn, gifPicker, closeGifPickerBtn, gifSearchInput, gifCatChips, gifGrid;
 let createRoomModal, closeCreateRoomBtn, newRoomIconPicker, newRoomName, newRoomDesc, newRoomPassword, createRoomSubmitBtn;
 let roomPasswordModal, closeRoomPwBtn, roomPwTitle, roomPwInput, roomPwSubmitBtn;
-let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardStatusDot, pcardOnlineLabel, pcardName, pcardTag, pcardStatusText, pcardSpotifyBox, pcardYoutubeBox, pcardDmBtn, pcardVoiceBtn, pcardVideoBtn, pcardEditSelfBtn;
+let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardStatusDot, pcardOnlineLabel, pcardName, pcardTag, pcardStatusText, pcardSpotifyBox, pcardYoutubeBox, pcardDmBtn, pcardVoiceBtn, pcardVideoBtn, pcardAddFriendBtn, pcardEditSelfBtn;
 let navChatsBtn, navRoomsBtn, navPeopleBtn, navUnreadPill, navOnlinePill, sidebarAddRoomBtn;
 let storiesList, storiesAddStatusBtn, roomsSectionTitle, usersSectionTitle;
 let toggleRightPanelBtn, closeRightPanelBtn, rightInfoPanel, rpanelAvatar, rpanelTitle, rpanelSubtitle, rpanelAction1, rpanelAction2, rpanelAction3, rpanelMediaGrid, rpanelPinnedBox, rpanelAboutText, rpanelSpotifySlot, rpanelYoutubeSlot;
@@ -1712,6 +1714,15 @@ function cacheDomElements() {
   myYoutubeBadge = document.getElementById('my-youtube-badge');
   railYoutubeBtn = document.getElementById('rail-youtube-btn');
   railSpotifyBtn = document.getElementById('rail-spotify-btn');
+  railFriendsBtn = document.getElementById('rail-friends-btn');
+  friendsReqBadge = document.getElementById('friends-req-badge');
+  friendsModal = document.getElementById('friends-modal');
+  closeFriendsModalBtn = document.getElementById('close-friends-modal-btn');
+  friendHandleInput = document.getElementById('friend-handle-input');
+  sendFriendReqBtn = document.getElementById('send-friend-req-btn');
+  friendsIncomingList = document.getElementById('friends-incoming-list');
+  friendsOutgoingList = document.getElementById('friends-outgoing-list');
+  friendsListContainer = document.getElementById('friends-list-container');
   openProfileBtn = document.getElementById('open-profile-btn');
   editProfileBtn = document.getElementById('edit-profile-btn');
   profileModal = document.getElementById('profile-modal');
@@ -1747,8 +1758,6 @@ function cacheDomElements() {
   gifSearchInput = document.getElementById('gif-search-input');
   gifCatChips = document.getElementById('gif-cat-chips');
   gifGrid = document.getElementById('gif-grid');
-  gifCustomUrl = document.getElementById('gif-custom-url');
-  gifCustomSendBtn = document.getElementById('gif-custom-send-btn');
   createRoomModal = document.getElementById('create-room-modal');
   closeCreateRoomBtn = document.getElementById('close-create-room-btn');
   newRoomIconPicker = document.getElementById('new-room-icon-picker');
@@ -1775,6 +1784,7 @@ function cacheDomElements() {
   pcardDmBtn = document.getElementById('pcard-dm-btn');
   pcardVoiceBtn = document.getElementById('pcard-voice-btn');
   pcardVideoBtn = document.getElementById('pcard-video-btn');
+  pcardAddFriendBtn = document.getElementById('pcard-add-friend-btn');
   pcardEditSelfBtn = document.getElementById('pcard-edit-self-btn');
   navChatsBtn = document.getElementById('nav-chats-btn');
   navRoomsBtn = document.getElementById('nav-rooms-btn');
@@ -1918,6 +1928,195 @@ function formatYoutubeLabel(yt) {
   return yt.channel ? `${yt.title} — ${yt.channel}` : yt.title;
 }
 
+function normalizeStatusText(raw) {
+  let s = (raw || 'Müsait').trim();
+  s = s.replace(/^[🟢🔴🎮☕🎧🍿]\s*/u, '').trim();
+  return s || 'Müsait';
+}
+
+function renderStatusWithIcon(raw) {
+  const s = normalizeStatusText(raw);
+  const low = s.toLowerCase();
+  if (low === 'müsait' || low === 'musait' || low === 'available') {
+    return '<i class="fa-solid fa-circle-check status-ico available"></i> Müsait';
+  }
+  if (low === 'meşgul' || low === 'mesgul' || low === 'busy') {
+    return '<i class="fa-solid fa-circle-minus status-ico busy"></i> Meşgul';
+  }
+  if (low === 'oyunda' || low === 'gaming') {
+    return '<i class="fa-solid fa-gamepad status-ico gaming"></i> Oyunda';
+  }
+  if (low === 'molada' || low === 'break') {
+    return '<i class="fa-solid fa-mug-hot status-ico break"></i> Molada';
+  }
+  return `<i class="fa-solid fa-circle status-ico custom"></i> ${escapeHtml(s)}`;
+}
+
+function getFileIconInfo(fileName) {
+  const name = (fileName || '').toLowerCase();
+  if (name.endsWith('.pdf')) return { cls: 'pdf', icon: 'fa-solid fa-file-pdf' };
+  if (name.endsWith('.apk')) return { cls: 'apk', icon: 'fa-brands fa-android' };
+  if (name.endsWith('.zip') || name.endsWith('.rar') || name.endsWith('.7z') || name.endsWith('.tar') || name.endsWith('.gz')) {
+    return { cls: 'zip', icon: 'fa-solid fa-file-zipper' };
+  }
+  if (name.endsWith('.doc') || name.endsWith('.docx')) return { cls: 'doc', icon: 'fa-solid fa-file-word' };
+  if (name.endsWith('.xls') || name.endsWith('.xlsx') || name.endsWith('.csv')) return { cls: 'xls', icon: 'fa-solid fa-file-excel' };
+  return { cls: 'default', icon: 'fa-solid fa-file-lines' };
+}
+
+async function loadFriends() {
+  if (!currentUser.handle || !currentUser.username) return;
+  try {
+    const res = await fetch(`/api/friends?handle=${encodeURIComponent(currentUser.handle)}`);
+    if (!res.ok) return;
+    friendsState = await res.json();
+    if (friendsReqBadge) {
+      const cnt = (friendsState.incoming || []).length;
+      friendsReqBadge.textContent = cnt;
+      friendsReqBadge.style.display = cnt > 0 ? 'inline-flex' : 'none';
+    }
+    renderFriendsModal();
+  } catch (e) {}
+}
+
+async function sendFriendRequest(targetHandle) {
+  const clean = (targetHandle || '').trim();
+  if (!clean || !clean.includes('#')) {
+    showToast('Geçerli bir kullanıcı ID girin (ör: Ahmet#1234).');
+    return;
+  }
+  try {
+    const res = await fetch('/api/friends/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from_handle: currentUser.handle, to_handle: clean })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast(data.auto_accepted ? `${clean.split('#')[0]} ile arkadaş oldunuz!` : `${clean} kişisine arkadaşlık isteği gönderildi.`);
+      if (friendHandleInput) friendHandleInput.value = '';
+      await loadFriends();
+    } else {
+      showToast(data.error || 'İstek gönderilemedi.');
+    }
+  } catch (e) {
+    showToast('İstek gönderilemedi.');
+  }
+}
+
+async function respondFriendRequest(requestId, accept) {
+  try {
+    const res = await fetch('/api/friends/respond', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ request_id: requestId, handle: currentUser.handle, accept })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast(accept ? 'Arkadaşlık isteği kabul edildi.' : 'Arkadaşlık isteği reddedildi.');
+      await loadFriends();
+    } else {
+      showToast(data.error || 'İşlem başarısız.');
+    }
+  } catch (e) {
+    showToast('İşlem başarısız.');
+  }
+}
+
+async function removeFriend(friendHandle) {
+  try {
+    const res = await fetch('/api/friends/remove', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handle: currentUser.handle, friend_handle: friendHandle })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast('Arkadaşlıktan çıkarıldı.');
+      await loadFriends();
+    }
+  } catch (e) {}
+}
+
+function renderFriendsModal() {
+  if (!friendsIncomingList || !friendsOutgoingList || !friendsListContainer) return;
+
+  const incoming = friendsState.incoming || [];
+  friendsIncomingList.innerHTML = incoming.length === 0
+    ? '<div class="friends-empty">Bekleyen gelen istek yok.</div>'
+    : '';
+  incoming.forEach(req => {
+    const row = document.createElement('div');
+    row.className = 'friend-req-card';
+    const name = req.from_handle.split('#')[0];
+    const prof = req.profile || {};
+    row.innerHTML = `
+      <div class="avatar sm friend-av"></div>
+      <div class="friend-req-info">
+        <strong>${escapeHtml(name)}</strong>
+        <small>${escapeHtml(req.from_handle)}</small>
+      </div>
+      <div class="friend-req-actions">
+        <button type="button" class="friend-action-accept" title="Kabul Et"><i class="fa-solid fa-check"></i> Kabul</button>
+        <button type="button" class="friend-action-decline" title="Reddet"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    `;
+    setAvatarElement(row.querySelector('.friend-av'), name, prof.color, prof.avatar_url);
+    row.querySelector('.friend-action-accept').addEventListener('click', () => respondFriendRequest(req.id, true));
+    row.querySelector('.friend-action-decline').addEventListener('click', () => respondFriendRequest(req.id, false));
+    friendsIncomingList.appendChild(row);
+  });
+
+  const outgoing = friendsState.outgoing || [];
+  friendsOutgoingList.innerHTML = outgoing.length === 0
+    ? '<div class="friends-empty">Gönderilen bekleyen istek yok.</div>'
+    : '';
+  outgoing.forEach(req => {
+    const row = document.createElement('div');
+    row.className = 'friend-req-card';
+    const name = req.to_handle.split('#')[0];
+    const prof = req.profile || {};
+    row.innerHTML = `
+      <div class="avatar sm friend-av"></div>
+      <div class="friend-req-info">
+        <strong>${escapeHtml(name)}</strong>
+        <small>${escapeHtml(req.to_handle)}</small>
+      </div>
+      <span class="friend-pending-pill">Bekliyor</span>
+    `;
+    setAvatarElement(row.querySelector('.friend-av'), name, prof.color, prof.avatar_url);
+    friendsOutgoingList.appendChild(row);
+  });
+
+  const friends = friendsState.friends || [];
+  friendsListContainer.innerHTML = friends.length === 0
+    ? '<div class="friends-empty">Henüz arkadaş eklenmemiş.</div>'
+    : '';
+  friends.forEach(fr => {
+    const row = document.createElement('div');
+    row.className = 'friend-req-card';
+    const name = fr.handle.split('#')[0];
+    row.innerHTML = `
+      <div class="avatar sm friend-av"></div>
+      <div class="friend-req-info">
+        <strong>${escapeHtml(name)}</strong>
+        <small>${escapeHtml(fr.handle)}</small>
+      </div>
+      <div class="friend-req-actions">
+        <button type="button" class="friend-action-dm" title="Mesaj Gönder"><i class="fa-solid fa-message"></i></button>
+        <button type="button" class="friend-action-decline" title="Arkadaşlıktan Çıkar"><i class="fa-solid fa-user-minus"></i></button>
+      </div>
+    `;
+    setAvatarElement(row.querySelector('.friend-av'), name, fr.color, fr.avatar_url);
+    row.querySelector('.friend-action-dm').addEventListener('click', () => {
+      if (friendsModal) friendsModal.style.display = 'none';
+      switchChat(getDmRoomId(currentUser.handle, fr.handle), name, true, fr.handle);
+    });
+    row.querySelector('.friend-action-decline').addEventListener('click', () => removeFriend(fr.handle));
+    friendsListContainer.appendChild(row);
+  });
+}
+
 function getProfileFor(handleOrName) {
   if (!handleOrName) return null;
   const key = handleOrName.toLowerCase();
@@ -1950,7 +2149,7 @@ function setAvatarElement(el, name, customColor, avatarUrl) {
 function refreshMyProfileUI() {
   setAvatarElement(myAvatar, currentUser.username, currentUser.color, currentUser.avatar_url);
   if (myNameDisplay) myNameDisplay.textContent = currentUser.username;
-  if (myStatusText) myStatusText.textContent = currentUser.status_text || '🟢 Müsait';
+  if (myStatusText) myStatusText.innerHTML = renderStatusWithIcon(currentUser.status_text || 'Müsait');
   if (mySpotifyBadge) {
     const spLabel = formatSpotifyLabel(currentUser.spotify_track);
     if (spLabel) {
@@ -2200,6 +2399,7 @@ function connectWebSocket() {
 
   socket.onopen = () => {
     console.log('WebSocket bağlandı:', currentUser.handle);
+    loadFriends();
     if (activeChat.id) {
       socket.send(JSON.stringify({ action: 'join_room', room_id: activeChat.id }));
     }
@@ -2346,6 +2546,13 @@ function handleSocketMessage(data) {
     handleVoiceSignal(data);
   } else if (data.type === 'toast_error') {
     showToast(data.message || 'İşlem gerçekleştirilemedi.');
+  } else if (data.type === 'friends_updated') {
+    loadFriends();
+    if (data.event === 'incoming_request' && data.from_handle) {
+      showToast(`${data.from_handle.split('#')[0]} arkadaşlık isteği gönderdi.`);
+    } else if (data.event === 'accepted' && data.to_handle) {
+      showToast('Arkadaşlık isteği kabul edildi.');
+    }
   } else if (data.type === 'user_typing') {
     if (data.room_id === activeChat.id && data.user !== currentUser.handle && data.user !== currentUser.username) {
       const displayUser = data.user.split('#')[0];
@@ -2646,7 +2853,7 @@ function renderUsersList() {
           <span class="time"><span class="status-indicator online"></span></span>
         </div>
         <div class="bottom-row">
-          <span class="preview">${escapeHtml(statusLine)}</span>
+          <span class="preview">${renderStatusWithIcon(statusLine)}</span>
           ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
         </div>
         ${spotifyLabel ? `<div class="spotify-now-playing" data-spotify-url="${escapeHtml(spotifyUrl)}" title="Spotify'da Dinliyor: ${escapeHtml(spotifyLabel)}"><i class="fa-brands fa-spotify"></i> <span>${escapeHtml(spotifyLabel)}</span></div>` : ''}
@@ -2717,7 +2924,7 @@ function updateActiveChatStatus() {
         u.handle.toLowerCase() === activeChat.recipient.toLowerCase() ||
         u.username.toLowerCase() === activeChat.recipient.toLowerCase()
       );
-      const statusText = prof && prof.status_text ? ` • ${escapeHtml(prof.status_text)}` : '';
+      const statusText = prof && prof.status_text ? ` • ${renderStatusWithIcon(prof.status_text)}` : '';
       const spLabel = formatSpotifyLabel(prof && prof.spotify_track);
       const spHtml = spLabel ? ` <span class="header-spotify-tag"><i class="fa-brands fa-spotify"></i> ${escapeHtml(spLabel)}</span>` : '';
       const ytLabel = formatYoutubeLabel(prof && prof.youtube_track);
@@ -3249,14 +3456,16 @@ function buildMessageBodyHTML(m) {
     return createAudioPlayerHTML(m.file_url);
   }
   if (m.msg_type === 'file' && m.file_url) {
+    const fInfo = getFileIconInfo(m.file_name || m.file_url);
+    const sizeText = typeof m.file_size === 'string' && m.file_size.trim() ? escapeHtml(m.file_size) : formatBytes(m.file_size || 0);
     return `
       <div class="file-attachment">
-        <div class="file-icon"><i class="fa-solid fa-file-lines"></i></div>
+        <div class="file-icon ${fInfo.cls}"><i class="${fInfo.icon}"></i></div>
         <div class="file-info">
           <span class="file-name">${escapeHtml(m.file_name || 'Dosya')}</span>
-          <span class="file-size">${formatBytes(m.file_size || 0)}</span>
+          <span class="file-size">${sizeText}</span>
         </div>
-        <a href="${m.file_url}" download class="file-download-btn"><i class="fa-solid fa-download"></i></a>
+        <a href="${m.file_url}" download="${escapeHtml(m.file_name || 'dosya')}" class="file-download-btn" title="İndir"><i class="fa-solid fa-download"></i></a>
       </div>
       ${m.content ? `<div style="margin-top: 6px;">${linkify(escapeHtml(m.content))}</div>` : ''}
     `;
@@ -4631,7 +4840,7 @@ function openUserProfileCard(handleOrName) {
   }
   if (pcardName) pcardName.textContent = displayName;
   if (pcardTag) pcardTag.textContent = tagNum || '#0000';
-  if (pcardStatusText) pcardStatusText.textContent = prof.status_text || '🟢 Müsait';
+  if (pcardStatusText) pcardStatusText.innerHTML = renderStatusWithIcon(prof.status_text || 'Müsait');
 
   const sp = prof.spotify_track && prof.spotify_track.title ? prof.spotify_track : null;
   if (pcardSpotifyBox) {
@@ -4674,6 +4883,30 @@ function openUserProfileCard(handleOrName) {
   if (pcardDmBtn) pcardDmBtn.style.display = isSelf ? 'none' : 'inline-flex';
   if (pcardVoiceBtn) pcardVoiceBtn.style.display = isSelf ? 'none' : 'inline-flex';
   if (pcardVideoBtn) pcardVideoBtn.style.display = isSelf ? 'none' : 'inline-flex';
+  if (pcardAddFriendBtn) {
+    if (isSelf) {
+      pcardAddFriendBtn.style.display = 'none';
+    } else {
+      pcardAddFriendBtn.style.display = 'inline-flex';
+      const isFriend = (friendsState.friends || []).some(f => f.handle.toLowerCase() === fullHandle.toLowerCase());
+      const isOutgoing = (friendsState.outgoing || []).some(r => r.to_handle.toLowerCase() === fullHandle.toLowerCase());
+      const incomingReq = (friendsState.incoming || []).find(r => r.from_handle.toLowerCase() === fullHandle.toLowerCase());
+      pcardAddFriendBtn.disabled = false;
+      if (isFriend) {
+        pcardAddFriendBtn.innerHTML = '<i class="fa-solid fa-user-check"></i> Arkadaşsınız';
+        pcardAddFriendBtn.disabled = true;
+      } else if (incomingReq) {
+        pcardAddFriendBtn.innerHTML = '<i class="fa-solid fa-check"></i> İsteği Kabul Et';
+        pcardAddFriendBtn.onclick = () => respondFriendRequest(incomingReq.id, true).then(() => openUserProfileCard(fullHandle));
+      } else if (isOutgoing) {
+        pcardAddFriendBtn.innerHTML = '<i class="fa-solid fa-clock"></i> İstek Gönderildi';
+        pcardAddFriendBtn.disabled = true;
+      } else {
+        pcardAddFriendBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Arkadaş Ekle';
+        pcardAddFriendBtn.onclick = () => sendFriendRequest(fullHandle).then(() => openUserProfileCard(fullHandle));
+      }
+    }
+  }
   if (pcardEditSelfBtn) pcardEditSelfBtn.style.display = isSelf ? 'inline-flex' : 'none';
 
   userProfileCardModal.style.display = 'flex';
@@ -4689,7 +4922,7 @@ async function fetchAndRenderGifs(query = '', category = 'populer') {
     const list = Array.isArray(data.gifs) ? data.gifs : [];
     gifGrid.innerHTML = '';
     if (list.length === 0) {
-      gifGrid.innerHTML = '<div class="gif-loading">Sonuç bulunamadı, başka kelime dene veya URL yapıştır.</div>';
+      gifGrid.innerHTML = '<div class="gif-loading">Sonuç bulunamadı, başka bir kelime deneyin.</div>';
       return;
     }
     list.forEach(g => {
@@ -4697,7 +4930,15 @@ async function fetchAndRenderGifs(query = '', category = 'populer') {
       btn.type = 'button';
       btn.className = 'gif-card-item';
       btn.title = g.title || 'GIF Gönder';
-      btn.innerHTML = `<img src="${escapeHtml(g.url)}" loading="lazy" alt="${escapeHtml(g.title || 'GIF')}"><span>${escapeHtml(g.title || '')}</span>`;
+      const img = document.createElement('img');
+      img.src = g.url;
+      img.loading = 'lazy';
+      img.alt = g.title || 'GIF';
+      img.onerror = () => { btn.remove(); };
+      const lbl = document.createElement('span');
+      lbl.textContent = g.title || '';
+      btn.appendChild(img);
+      btn.appendChild(lbl);
       btn.addEventListener('click', () => sendGifMessage(g.url, g.title || 'GIF'));
       gifGrid.appendChild(btn);
     });
@@ -4724,7 +4965,6 @@ function sendGifMessage(url, title = 'GIF') {
     file_name: title
   }));
   if (gifPicker) gifPicker.style.display = 'none';
-  if (gifCustomUrl) gifCustomUrl.value = '';
 }
 
 // ==================== FILE & VOICE UPLOAD ====================
@@ -6159,9 +6399,10 @@ function setupEventListeners() {
   const openProfileModal = () => {
     pendingProfileColor = currentUser.color;
     setAvatarElement(profilePreviewAvatar, currentUser.username, pendingProfileColor, currentUser.avatar_url);
-    if (profileStatusInput) profileStatusInput.value = currentUser.status_text || '🟢 Müsait';
+    const cleanStatus = normalizeStatusText(currentUser.status_text);
+    if (profileStatusInput) profileStatusInput.value = cleanStatus;
     document.querySelectorAll('.status-preset-chip').forEach(chip => {
-      chip.classList.toggle('active', chip.dataset.status === currentUser.status_text);
+      chip.classList.toggle('active', (chip.dataset.status || '').toLowerCase() === cleanStatus.toLowerCase());
     });
     document.querySelectorAll('#profile-avatar-colors .color-dot').forEach(dot => {
       dot.classList.toggle('active', dot.dataset.color === pendingProfileColor);
@@ -6780,9 +7021,35 @@ function setupEventListeners() {
       }, 250);
     });
   }
-  if (gifCustomSendBtn && gifCustomUrl) {
-    gifCustomSendBtn.addEventListener('click', () => {
-      sendGifMessage(gifCustomUrl.value.trim(), 'Özel GIF');
+  // Friends Modal Listeners
+  if (railFriendsBtn && friendsModal) {
+    railFriendsBtn.addEventListener('click', () => {
+      loadFriends();
+      friendsModal.style.display = 'flex';
+      setTimeout(() => { if (friendHandleInput) friendHandleInput.focus(); }, 60);
+    });
+  }
+  if (closeFriendsModalBtn && friendsModal) {
+    closeFriendsModalBtn.addEventListener('click', () => { friendsModal.style.display = 'none'; });
+    friendsModal.addEventListener('click', (e) => {
+      if (e.target === friendsModal) friendsModal.style.display = 'none';
+    });
+  }
+  if (sendFriendReqBtn && friendHandleInput) {
+    sendFriendReqBtn.addEventListener('click', () => sendFriendRequest(friendHandleInput.value));
+    friendHandleInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendFriendRequest(friendHandleInput.value);
+      }
+    });
+  }
+
+  const openFileMenuBtn = document.getElementById('open-file-menu-btn');
+  if (openFileMenuBtn && fileInput) {
+    openFileMenuBtn.addEventListener('click', () => {
+      if (toolsMenu) toolsMenu.style.display = 'none';
+      fileInput.click();
     });
   }
 

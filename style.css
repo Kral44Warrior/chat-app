@@ -6233,3 +6233,325 @@ body.light-theme .mob-nav-btn.active {
   border-radius: 24px;
   padding: 8px 16px;
 }
+
+/* ===== Human-Crafted Polish, Status Icons, 16 Colors, Apps, Friends, Files & GIFs ===== */
+.nav-brand-row .rail-brand,
+.mobile-brand-icon,
+.send-btn {
+  box-shadow: none !important;
+}
+
+.feature-modal-card,
+.call-card {
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38) !important;
+  border: 1px solid rgba(134, 150, 160, 0.2) !important;
+}
+
+.avatar-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.avatar-colors .color-dot {
+  width: 26px;
+  height: 26px;
+}
+
+.status-ico {
+  font-size: 11.5px;
+  margin-right: 4px;
+}
+.status-ico.available { color: #10b981; }
+.status-ico.busy { color: #ef4444; }
+.status-ico.gaming { color: #8b5cf6; }
+.status-ico.break { color: #f59e0b; }
+.status-ico.custom { color: #00a884; font-size: 8px; vertical-align: middle; }
+
+/* Connected Popular Apps Section */
+.other-apps-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.other-apps-header {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.connected-apps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.app-integration-tile {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-sidebar);
+}
+
+.app-integration-tile i {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.app-integration-tile strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-main);
+}
+
+.app-integration-tile small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+/* Friends Modal */
+.friends-modal-card {
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.friends-modal-card .profile-modal-body {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.friend-add-box {
+  margin-bottom: 14px;
+}
+
+.friend-add-box label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.friend-add-row {
+  display: flex;
+  gap: 8px;
+}
+
+.friend-send-btn {
+  width: auto !important;
+  padding: 0 16px !important;
+  flex-shrink: 0;
+}
+
+.friends-section {
+  margin-top: 12px;
+}
+
+.friends-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.friends-list-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.friends-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.friend-req-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-sidebar);
+}
+
+.friend-req-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.friend-req-info strong {
+  display: block;
+  font-size: 13px;
+  color: var(--text-main);
+}
+
+.friend-req-info small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.friend-req-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.friend-action-accept,
+.friend-action-decline,
+.friend-action-dm {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.friend-action-accept {
+  background: #00a884;
+  color: #ffffff;
+}
+
+.friend-action-dm {
+  background: rgba(0, 168, 132, 0.16);
+  color: #00a884;
+}
+
+.friend-action-decline {
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+}
+
+.friend-pending-pill {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+}
+
+/* File Attachment Type Icons */
+.tools-icon.file {
+  background: rgba(0, 168, 132, 0.16);
+  color: #00a884;
+}
+
+.file-icon.pdf {
+  background: rgba(239, 68, 68, 0.16) !important;
+  color: #f87171 !important;
+}
+
+.file-icon.apk {
+  background: rgba(34, 197, 94, 0.16) !important;
+  color: #4ade80 !important;
+}
+
+.file-icon.zip {
+  background: rgba(245, 158, 11, 0.16) !important;
+  color: #fbbf24 !important;
+}
+
+.file-icon.doc {
+  background: rgba(59, 130, 246, 0.16) !important;
+  color: #60a5fa !important;
+}
+
+.file-icon.xls {
+  background: rgba(16, 185, 129, 0.16) !important;
+  color: #34d399 !important;
+}
+
+/* Clean, Human-Friendly GIF Picker */
+.gif-picker-container {
+  width: 370px;
+  max-width: calc(100vw - 24px);
+  border-radius: 14px !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-card) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36) !important;
+  padding: 10px !important;
+}
+
+.gif-cat-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: none;
+}
+.gif-cat-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.gif-cat-btn.active {
+  background: #00a884 !important;
+  color: #ffffff !important;
+  border-color: #00a884 !important;
+}
+
+.gif-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  max-height: 290px !important;
+  overflow-y: auto !important;
+  padding-right: 2px;
+}
+
+.gif-card-item {
+  height: 108px !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-sidebar) !important;
+  padding: 0 !important;
+  position: relative;
+}
+
+.gif-card-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.18s ease;
+}
+
+.gif-card-item:hover img {
+  transform: scale(1.04);
+}
+
+.gif-card-item span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 3px 6px;
+  font-size: 10.5px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

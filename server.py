@@ -249,6 +249,25 @@ def init_db():
         )
     """)
 
+    # Arkadaşlık İstekleri ve Arkadaşlar
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS friend_requests (
+            id TEXT PRIMARY KEY,
+            from_handle TEXT NOT NULL,
+            to_handle TEXT NOT NULL,
+            status TEXT DEFAULT 'pending',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS friendships (
+            user_a TEXT NOT NULL,
+            user_b TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_a, user_b)
+        )
+    """)
+
     # Varsayılan Odalar
     default_rooms = [
         ("genel", "Genel Sohbet", "Herkes için genel sohbet ve muhabbet odası", "💬", 0),
@@ -382,6 +401,144 @@ def get_all_profiles_map() -> dict:
         }
     conn.close()
     return res
+
+# ----------------- Friends DB Helpers & API -----------------
+def canonical_friend_pair(h1: str, h2: str) -> tuple:
+    a, b = h1.strip(), h2.strip()
+    return (a, b) if a.lower() <= b.lower() else (b, a)
+
+def get_friends_state_db(handle: str) -> dict:
+    clean_h = (handle or "").strip()
+    if not clean_h:
+        return {"friends": [], "incoming": [], "outgoing": []}
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT user_a, user_b FROM friendships
+        WHERE LOWER(user_a) = LOWER(?) OR LOWER(user_b) = LOWER(?)
+        ORDER BY created_at DESC
+    """, (clean_h, clean_h))
+    friends = []
+    for row in cursor.fetchall():
+        other = row["user_b"] if row["user_a"].lower() == clean_h.lower() else row["user_a"]
+        prof = get_profile_db(other)
+        friends.append({"handle": other, **prof})
+
+    cursor.execute("""
+        SELECT id, from_handle, to_handle, status, created_at FROM friend_requests
+        WHERE LOWER(to_handle) = LOWER(?) AND status = 'pending'
+        ORDER BY created_at DESC
+    """, (clean_h,))
+    incoming = []
+    for row in cursor.fetchall():
+        prof = get_profile_db(row["from_handle"])
+        incoming.append({
+            "id": row["id"],
+            "from_handle": row["from_handle"],
+            "to_handle": row["to_handle"],
+            "status": row["status"],
+            "profile": prof,
+        })
+
+    cursor.execute("""
+        SELECT id, from_handle, to_handle, status, created_at FROM friend_requests
+        WHERE LOWER(from_handle) = LOWER(?) AND status = 'pending'
+        ORDER BY created_at DESC
+    """, (clean_h,))
+    outgoing = []
+    for row in cursor.fetchall():
+        prof = get_profile_db(row["to_handle"])
+        outgoing.append({
+            "id": row["id"],
+            "from_handle": row["from_handle"],
+            "to_handle": row["to_handle"],
+            "status": row["status"],
+            "profile": prof,
+        })
+
+    conn.close()
+    return {"friends": friends, "incoming": incoming, "outgoing": outgoing}
+
+def send_friend_request_db(from_handle: str, to_handle: str) -> dict:
+    f_h = (from_handle or "").strip()
+    t_h = (to_handle or "").strip()
+    if not f_h or not t_h or "#" not in t_h:
+        return {"ok": False, "error": "Geçerli bir kullanıcı ID girin (ör: Ahmet#1234)."}
+    if f_h.lower() == t_h.lower():
+        return {"ok": False, "error": "Kendinize arkadaşlık isteği gönderemezsiniz."}
+
+    a, b = canonical_friend_pair(f_h, t_h)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT 1 FROM friendships WHERE LOWER(user_a) = LOWER(?) AND LOWER(user_b) = LOWER(?)", (a, b))
+    if cursor.fetchone():
+        conn.close()
+        return {"ok": False, "error": "Bu kişiyle zaten arkadaşsınız."}
+
+    # Karşı tarafın bekleyen isteği varsa direkt kabul et
+    cursor.execute("""
+        SELECT id FROM friend_requests
+        WHERE LOWER(from_handle) = LOWER(?) AND LOWER(to_handle) = LOWER(?) AND status = 'pending'
+    """, (t_h, f_h))
+    rev = cursor.fetchone()
+    if rev:
+        cursor.execute("UPDATE friend_requests SET status = 'accepted' WHERE id = ?", (rev["id"],))
+        cursor.execute("INSERT OR IGNORE INTO friendships (user_a, user_b) VALUES (?, ?)", (a, b))
+        conn.commit()
+        conn.close()
+        return {"ok": True, "auto_accepted": True, "to_handle": t_h}
+
+    cursor.execute("""
+        SELECT id FROM friend_requests
+        WHERE LOWER(from_handle) = LOWER(?) AND LOWER(to_handle) = LOWER(?) AND status = 'pending'
+    """, (f_h, t_h))
+    if cursor.fetchone():
+        conn.close()
+        return {"ok": False, "error": "Bu kişiye zaten bekleyen bir istek gönderdiniz."}
+
+    req_id = f"fr_{uuid.uuid4().hex[:10]}"
+    cursor.execute("""
+        INSERT INTO friend_requests (id, from_handle, to_handle, status)
+        VALUES (?, ?, ?, 'pending')
+    """, (req_id, f_h, t_h))
+    conn.commit()
+    conn.close()
+    return {"ok": True, "request_id": req_id, "to_handle": t_h}
+
+def respond_friend_request_db(request_id: str, actor_handle: str, accept: bool) -> dict:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM friend_requests WHERE id = ?", (request_id,))
+    row = cursor.fetchone()
+    if not row or row["status"] != "pending":
+        conn.close()
+        return {"ok": False, "error": "Arkadaşlık isteği bulunamadı."}
+    if row["to_handle"].lower() != (actor_handle or "").strip().lower():
+        conn.close()
+        return {"ok": False, "error": "Bu isteği yanıtlama yetkiniz yok."}
+
+    new_status = "accepted" if accept else "declined"
+    cursor.execute("UPDATE friend_requests SET status = ? WHERE id = ?", (new_status, request_id))
+    if accept:
+        a, b = canonical_friend_pair(row["from_handle"], row["to_handle"])
+        cursor.execute("INSERT OR IGNORE INTO friendships (user_a, user_b) VALUES (?, ?)", (a, b))
+    conn.commit()
+    conn.close()
+    return {"ok": True, "accepted": accept, "from_handle": row["from_handle"], "to_handle": row["to_handle"]}
+
+def remove_friend_db(user_handle: str, other_handle: str) -> dict:
+    a, b = canonical_friend_pair(user_handle, other_handle)
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM friendships WHERE LOWER(user_a) = LOWER(?) AND LOWER(user_b) = LOWER(?)", (a, b))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
 
 def format_watch_stream_row(row) -> dict:
     playing = bool(row["playing"])
@@ -869,6 +1026,61 @@ def search_gifs(q: str = "", category: str = ""):
             results.append(g)
     return {"ok": True, "gifs": results}
 
+@app.get("/api/friends")
+def api_get_friends(handle: str = ""):
+    return get_friends_state_db(handle)
+
+@app.post("/api/friends/request")
+async def api_send_friend_request(payload: dict):
+    from_h = str(payload.get("from_handle", "") or "").strip()
+    to_h = str(payload.get("to_handle", "") or "").strip()
+    res = send_friend_request_db(from_h, to_h)
+    if res.get("ok"):
+        await manager.send_to_user(to_h, {
+            "type": "friends_updated",
+            "event": "accepted" if res.get("auto_accepted") else "incoming_request",
+            "from_handle": from_h,
+            "to_handle": to_h,
+        })
+        await manager.send_to_user(from_h, {
+            "type": "friends_updated",
+            "event": "accepted" if res.get("auto_accepted") else "request_sent",
+            "from_handle": from_h,
+            "to_handle": to_h,
+        })
+    return res
+
+@app.post("/api/friends/respond")
+async def api_respond_friend_request(payload: dict):
+    req_id = str(payload.get("request_id", "") or "").strip()
+    actor_h = str(payload.get("handle", "") or "").strip()
+    accept = bool(payload.get("accept", False))
+    res = respond_friend_request_db(req_id, actor_h, accept)
+    if res.get("ok"):
+        ev_name = "accepted" if accept else "declined"
+        await manager.send_to_user(res["from_handle"], {
+            "type": "friends_updated",
+            "event": ev_name,
+            "from_handle": res["from_handle"],
+            "to_handle": res["to_handle"],
+        })
+        await manager.send_to_user(res["to_handle"], {
+            "type": "friends_updated",
+            "event": ev_name,
+            "from_handle": res["from_handle"],
+            "to_handle": res["to_handle"],
+        })
+    return res
+
+@app.post("/api/friends/remove")
+async def api_remove_friend(payload: dict):
+    user_h = str(payload.get("handle", "") or "").strip()
+    other_h = str(payload.get("friend_handle", "") or "").strip()
+    res = remove_friend_db(user_h, other_h)
+    await manager.send_to_user(user_h, {"type": "friends_updated", "event": "removed"})
+    await manager.send_to_user(other_h, {"type": "friends_updated", "event": "removed"})
+    return res
+
 @app.get("/api/profiles")
 def get_profiles():
     return get_all_profiles_map()
@@ -1296,12 +1508,16 @@ async def upload_file(
     sender: str = Form("Anonim"),
     caption: str = Form("")
 ):
-    ext = os.path.splitext(file.filename)[1]
+    safe_name = os.path.basename(file.filename or "dosya")
+    ext = os.path.splitext(safe_name)[1].lower()
     unique_name = f"{uuid.uuid4().hex[:12]}{ext}"
     dest_path = os.path.join(UPLOADS_DIR, unique_name)
-    
+
+    content = await file.read()
+    if len(content) > 50 * 1024 * 1024:
+        return JSONResponse(status_code=413, content={"error": "Dosya boyutu en fazla 50 MB olabilir."})
+
     with open(dest_path, "wb") as buffer:
-        content = await file.read()
         buffer.write(content)
         
     size_bytes = len(content)
