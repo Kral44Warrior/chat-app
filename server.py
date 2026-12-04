@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import json
 import os
 import random
@@ -926,7 +927,12 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 # ----------------- FastAPI App -----------------
-app = FastAPI(title="Chat App")
+_fastapi_kwargs = (
+    {"telemetry": {"tracing": False, "metrics": False, "logs": False}}
+    if "telemetry" in inspect.signature(FastAPI.__init__).parameters
+    else {}
+)
+app = FastAPI(title="Chat App", **_fastapi_kwargs)
 
 # Static files & Routes
 NO_CACHE_HEADERS = {
