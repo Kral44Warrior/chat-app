@@ -6433,6 +6433,18 @@ function setupEventListeners() {
       }, 60);
     });
   }
+  ['rail-twitch-btn', 'rail-discord-btn', 'rail-steam-btn', 'rail-netflix-btn'].forEach(btnId => {
+    const btn = document.getElementById(btnId);
+    if (btn) {
+      btn.addEventListener('click', () => {
+        openProfileModal();
+        setTimeout(() => {
+          const sec = document.getElementById('other-apps-section');
+          if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+      });
+    }
+  });
   if (mySpotifyBadge) {
     mySpotifyBadge.addEventListener('click', (e) => {
       e.stopPropagation();

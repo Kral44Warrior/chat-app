@@ -6555,3 +6555,16 @@ body.light-theme .mob-nav-btn.active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Left Rail Popular App Brand Colors & Overflow Scroll */
+.room-rail.desktop-nav-sidebar {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.room-rail.desktop-nav-sidebar::-webkit-scrollbar {
+  display: none;
+}
+.room-rail .nav-menu-btn.twitch-rail-btn i { color: #9146ff; }
+.room-rail .nav-menu-btn.discord-rail-btn i { color: #5865f2; }
+.room-rail .nav-menu-btn.steam-rail-btn i { color: #66c0f4; }
+.room-rail .nav-menu-btn.netflix-rail-btn i { color: #e50914; }
