@@ -3,6 +3,7 @@ import inspect
 import json
 import os
 import random
+import re
 import sqlite3
 import time
 import uuid
@@ -147,6 +148,11 @@ def init_db():
         "ALTER TABLE rooms ADD COLUMN password TEXT DEFAULT ''",
         "ALTER TABLE rooms ADD COLUMN created_by TEXT DEFAULT ''",
         "ALTER TABLE rooms ADD COLUMN invite_code TEXT DEFAULT ''",
+        "ALTER TABLE rooms ADD COLUMN bots_config TEXT DEFAULT '{}'",
+        "ALTER TABLE rooms ADD COLUMN rules TEXT DEFAULT ''",
+        "ALTER TABLE rooms ADD COLUMN welcome_message TEXT DEFAULT ''",
+        "ALTER TABLE rooms ADD COLUMN slowmode_seconds INTEGER DEFAULT 0",
+        "ALTER TABLE rooms ADD COLUMN banned_words TEXT DEFAULT ''",
     ]:
         try:
             cursor.execute(room_col)
@@ -158,6 +164,17 @@ def init_db():
             room_id TEXT NOT NULL,
             handle TEXT NOT NULL,
             joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (room_id, handle)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS room_xp (
+            room_id TEXT NOT NULL,
+            handle TEXT NOT NULL,
+            xp INTEGER DEFAULT 0,
+            level INTEGER DEFAULT 1,
+            messages_count INTEGER DEFAULT 0,
             PRIMARY KEY (room_id, handle)
         )
     """)
@@ -287,10 +304,10 @@ def init_db():
 
     # Varsayılan Odalar
     default_rooms = [
-        ("genel", "Genel Sohbet", "Herkes için genel sohbet ve muhabbet odası", "💬", 0),
-        ("teknoloji", "Teknoloji & Yazılım", "Yazılım, yapay zeka ve teknoloji dünyası", "💻", 0),
-        ("oyun", "Oyun Odası", "Masa oyunları, video oyunları ve etkinlikler", "🎮", 0),
-        ("muzik", "Müzik & Sanat", "Favori şarkılar, çalma listeleri ve sanat", "🎵", 0)
+        ("genel", "Genel Sohbet", "Herkes için genel sohbet ve muhabbet odası", "fa-comments", 0),
+        ("teknoloji", "Teknoloji & Yazılım", "Yazılım, yapay zeka ve teknoloji dünyası", "fa-microchip", 0),
+        ("oyun", "Oyun Odası", "Masa oyunları, video oyunları ve etkinlikler", "fa-gamepad", 0),
+        ("muzik", "Müzik & Sanat", "Favori şarkılar, çalma listeleri ve sanat", "fa-music", 0)
     ]
     for room in default_rooms:
         cursor.execute("INSERT OR IGNORE INTO rooms (id, name, description, icon, is_direct) VALUES (?, ?, ?, ?, ?)", room)
@@ -677,6 +694,100 @@ CURATED_GIFS = [
     {"id": "g28", "title": "Selam Millet", "category": "populer", "tags": "selam merhaba hey populer el salla", "url": "https://media.giphy.com/media/ASd0Ukj0y3qMM/giphy.gif"},
 ]
 
+BOT_CATALOG = [
+    {
+        "id": "welcome",
+        "name": "Karşılama Botu",
+        "icon": "fa-door-open",
+        "color": "#10b981",
+        "description": "Sunucuya katılan yeni üyeleri özelleştirilebilir hoş geldin mesajıyla karşılar.",
+        "commands": []
+    },
+    {
+        "id": "automod",
+        "name": "Moderasyon Botu",
+        "icon": "fa-shield-halved",
+        "color": "#f43f5e",
+        "description": "Yavaş mod (slowmode), yasaklı kelime filtresi ve sohbet temizleme sağlar.",
+        "commands": ["/temizle 10"]
+    },
+    {
+        "id": "fun",
+        "name": "Eğlence Botu",
+        "icon": "fa-dice",
+        "color": "#8b5cf6",
+        "description": "Sunucu içinde zar atma, yazı-tura, karar çarkı ve rastgele seçim komutları.",
+        "commands": ["/zar", "/yazitura", "/karar", "/sec", "/yardim"]
+    },
+    {
+        "id": "utility",
+        "name": "Duyuru & Anket Botu",
+        "icon": "fa-bullhorn",
+        "color": "#0ea5e9",
+        "description": "Resmi duyuru kartı yayınlar, hızlı anket açar ve sunucu kurallarını gösterir.",
+        "commands": ["/duyuru", "/anket", "/kurallar", "/bilgi"]
+    },
+    {
+        "id": "leveling",
+        "name": "Seviye Botu",
+        "icon": "fa-trophy",
+        "color": "#f59e0b",
+        "description": "Sohbette aktif üyelere XP kazandırır, seviye atlatır ve liderlik tablosu tutar.",
+        "commands": ["/seviye", "/liderlik"]
+    }
+]
+BOT_MAP = {b["id"]: b for b in BOT_CATALOG}
+DEFAULT_BOTS_CONFIG = {b["id"]: False for b in BOT_CATALOG}
+
+def parse_bots_config(raw) -> dict:
+    res = dict(DEFAULT_BOTS_CONFIG)
+    data = {}
+    if isinstance(raw, dict):
+        data = raw
+    elif isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                data = parsed
+        except Exception:
+            pass
+    for bid in DEFAULT_BOTS_CONFIG:
+        if bid in data:
+            res[bid] = bool(data[bid])
+    return res
+
+def get_room_full_db(room_id: str) -> Optional[dict]:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, name, description, icon, is_direct, password, created_by, invite_code,
+               bots_config, rules, welcome_message, slowmode_seconds, banned_words
+        FROM rooms WHERE id = ?
+    """, (room_id,))
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+    bots = parse_bots_config(row["bots_config"])
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "description": row["description"] or "",
+        "icon": row["icon"] or "fa-hashtag",
+        "is_direct": row["is_direct"],
+        "has_password": bool((row["password"] or "").strip()),
+        "invite_only": bool((row["invite_code"] or "").strip()),
+        "invite_code": (row["invite_code"] or "").strip(),
+        "created_by": (row["created_by"] or "").strip(),
+        "bots": bots,
+        "active_bots_count": sum(1 for v in bots.values() if v),
+        "rules": row["rules"] or "",
+        "welcome_message": row["welcome_message"] or "",
+        "slowmode_seconds": int(row["slowmode_seconds"] or 0),
+        "banned_words": row["banned_words"] or "",
+    }
+
 def get_rooms_list_db(handle: str = "") -> list:
     clean_h = (handle or "").strip().lower()
     conn = sqlite3.connect(DB_PATH)
@@ -687,7 +798,14 @@ def get_rooms_list_db(handle: str = "") -> list:
         cursor.execute("SELECT room_id FROM room_members WHERE LOWER(handle) = ?", (clean_h,))
         member_room_ids = {r["room_id"] for r in cursor.fetchall()}
 
-    cursor.execute("SELECT id, name, description, icon, is_direct, password, created_by, invite_code FROM rooms WHERE is_direct = 0 ORDER BY created_at ASC")
+    cursor.execute("SELECT room_id, COUNT(*) AS cnt FROM room_members GROUP BY room_id")
+    member_counts = {r["room_id"]: int(r["cnt"]) for r in cursor.fetchall()}
+
+    cursor.execute("""
+        SELECT id, name, description, icon, is_direct, password, created_by, invite_code,
+               bots_config, rules, welcome_message, slowmode_seconds, banned_words
+        FROM rooms WHERE is_direct = 0 ORDER BY created_at ASC
+    """)
     res = []
     for row in cursor.fetchall():
         rid = row["id"]
@@ -697,6 +815,7 @@ def get_rooms_list_db(handle: str = "") -> list:
         is_member = bool(clean_h and (owner.lower() == clean_h or rid in member_room_ids))
         if not is_default and inv and not is_member:
             continue
+        bots = parse_bots_config(row["bots_config"])
         res.append({
             "id": rid,
             "name": row["name"],
@@ -707,6 +826,13 @@ def get_rooms_list_db(handle: str = "") -> list:
             "invite_only": bool(inv),
             "invite_code": inv if (is_member or not inv) else "",
             "created_by": owner,
+            "bots": bots,
+            "active_bots_count": sum(1 for v in bots.values() if v),
+            "rules": row["rules"] or "",
+            "welcome_message": row["welcome_message"] or "",
+            "slowmode_seconds": int(row["slowmode_seconds"] or 0),
+            "banned_words": row["banned_words"] or "",
+            "member_count": max(member_counts.get(rid, 0), 1 if owner else 0),
         })
     conn.close()
     return res
@@ -723,6 +849,8 @@ class ConnectionManager:
         self.socket_rooms: Dict[WebSocket, str] = {}
         # room_id -> { handle_lower: member_dict }
         self.voice_rooms: Dict[str, Dict[str, dict]] = {}
+        # (room_id, handle_lower) -> last send timestamp for slowmode
+        self.slowmode_last_sent: Dict[tuple, float] = {}
 
     def get_voice_rooms_snapshot(self) -> dict:
         return {
@@ -957,6 +1085,315 @@ def get_js():
 
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
+async def save_and_broadcast_bot_message(room_id: str, bot_id: str, content: str, extra: Optional[dict] = None, broadcast: bool = True) -> dict:
+    bot = BOT_MAP.get(bot_id, {"id": bot_id, "name": "Sunucu Botu", "icon": "fa-robot", "color": "#6366f1"})
+    msg_id = uuid.uuid4().hex[:10]
+    now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    extra_data = {
+        "bot_id": bot["id"],
+        "bot_name": bot["name"],
+        "bot_icon": bot["icon"],
+        "bot_color": bot["color"],
+    }
+    if isinstance(extra, dict):
+        extra_data.update(extra)
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO messages
+        (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
+        VALUES (?, ?, ?, ?, 'bot', NULL, NULL, NULL, NULL, NULL, NULL, ?, '{}', 'delivered', 0, 0, ?)
+    """, (msg_id, room_id, bot["name"], content, now_iso, json.dumps(extra_data)))
+    conn.commit()
+    conn.close()
+
+    out_msg = {
+        "type": "new_message",
+        "id": msg_id,
+        "room_id": room_id,
+        "sender": bot["name"],
+        "content": content,
+        "msg_type": "bot",
+        "file_url": None,
+        "file_name": None,
+        "file_size": None,
+        "reply_to_id": None,
+        "reply_to_text": None,
+        "reply_to_sender": None,
+        "timestamp": now_iso,
+        "reactions": {},
+        "status": "delivered",
+        "edited": False,
+        "deleted": False,
+        "extra_data": extra_data
+    }
+    if broadcast:
+        await manager.broadcast_to_room(room_id, out_msg)
+    return out_msg
+
+def add_room_xp_db(room_id: str, handle: str, gain: int = 15) -> dict:
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT xp, level, messages_count FROM room_xp WHERE room_id = ? AND LOWER(handle) = LOWER(?)", (room_id, handle))
+    row = cursor.fetchone()
+    if row:
+        old_xp, old_lvl, cnt = int(row[0] or 0), int(row[1] or 1), int(row[2] or 0)
+        new_xp = old_xp + gain
+        new_lvl = 1 + (new_xp // 100)
+        cursor.execute("""
+            UPDATE room_xp SET xp = ?, level = ?, messages_count = ?, handle = ?
+            WHERE room_id = ? AND LOWER(handle) = LOWER(?)
+        """, (new_xp, new_lvl, cnt + 1, handle, room_id, handle))
+    else:
+        old_lvl = 1
+        new_xp = gain
+        new_lvl = 1 + (new_xp // 100)
+        cursor.execute("""
+            INSERT INTO room_xp (room_id, handle, xp, level, messages_count)
+            VALUES (?, ?, ?, ?, 1)
+        """, (room_id, handle, new_xp, new_lvl))
+    conn.commit()
+    conn.close()
+    return {"xp": new_xp, "level": new_lvl, "leveled_up": new_lvl > old_lvl}
+
+async def broadcast_rooms_refresh():
+    for h in list(manager.online_users.keys()):
+        await manager.send_to_user(h, {"type": "rooms_updated", "rooms": get_rooms_list_db(h)})
+
+def get_room_settings_payload(room_id: str, handle: str = "") -> dict:
+    room = get_room_full_db(room_id)
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Sunucu bulunamadı."}
+    clean_h = (handle or "").strip().lower()
+    owner = room["created_by"]
+    is_owner = bool(clean_h and owner and clean_h == owner.lower())
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT handle, joined_at FROM room_members WHERE room_id = ? ORDER BY joined_at ASC", (room_id,))
+    member_rows = cursor.fetchall()
+    cursor.execute("SELECT handle, xp, level, messages_count FROM room_xp WHERE room_id = ?", (room_id,))
+    xp_map = {r["handle"].lower(): {"xp": int(r["xp"] or 0), "level": int(r["level"] or 1), "messages_count": int(r["messages_count"] or 0)} for r in cursor.fetchall()}
+    conn.close()
+
+    online_handles = {k.lower() for k in manager.online_users.keys()}
+    seen = set()
+    members = []
+    def add_member_item(mh, joined_at=""):
+        ml = (mh or "").strip().lower()
+        if not ml or ml in seen:
+            return
+        seen.add(ml)
+        prof = get_profile_db(mh)
+        xp_info = xp_map.get(ml, {"xp": 0, "level": 1, "messages_count": 0})
+        members.append({
+            "handle": prof.get("handle") or mh,
+            "username": prof.get("username") or mh.split("#")[0],
+            "tag": prof.get("tag") or "",
+            "avatar_url": prof.get("avatar_url") or "",
+            "color": prof.get("color") or "#6366f1",
+            "is_owner": bool(owner and ml == owner.lower()),
+            "online": ml in online_handles,
+            "xp": xp_info["xp"],
+            "level": xp_info["level"],
+            "messages_count": xp_info["messages_count"],
+            "joined_at": joined_at,
+        })
+
+    if owner:
+        add_member_item(owner, "")
+    for mr in member_rows:
+        add_member_item(mr["handle"], str(mr["joined_at"] or ""))
+
+    return {
+        "ok": True,
+        "room": room,
+        "catalog": BOT_CATALOG,
+        "bots": room["bots"],
+        "rules": room["rules"],
+        "welcome_message": room["welcome_message"],
+        "slowmode_seconds": room["slowmode_seconds"],
+        "banned_words": room["banned_words"],
+        "members": members,
+        "is_owner": is_owner,
+    }
+
+async def handle_bot_command(room_id: str, handle: str, username: str, text: str, room_cfg: dict) -> bool:
+    bots = room_cfg.get("bots", {})
+    parts = text.strip().split(maxsplit=1)
+    cmd = parts[0].lower()
+    arg = parts[1].strip() if len(parts) > 1 else ""
+
+    if cmd == "/yardim":
+        if not any(bots.values()):
+            return False
+        lines = ["Sunucuda aktif olan bot komutları:"]
+        if bots.get("fun"):
+            lines.append("Eğlence Botu: /zar [üst], /yazitura, /karar <soru>, /sec <a, b, c>")
+        if bots.get("utility"):
+            lines.append("Duyuru Botu: /duyuru <metin>, /anket <soru> | <s1> | <s2>, /kurallar, /bilgi")
+        if bots.get("leveling"):
+            lines.append("Seviye Botu: /seviye, /liderlik")
+        if bots.get("automod"):
+            lines.append("Moderasyon Botu: /temizle <sayı> (Kurucu)")
+        await save_and_broadcast_bot_message(room_id, "fun" if bots.get("fun") else next((k for k, v in bots.items() if v), "utility"), "\n".join(lines), {"bot_card": "help"})
+        return True
+
+    # Fun Bot
+    if cmd in ("/zar", "/yazitura", "/karar", "/sec"):
+        if not bots.get("fun"):
+            await manager.send_to_user(handle, {"type": "toast_error", "message": "Eğlence Botu bu sunucuda aktif değil. Sunucu Botları menüsünden açabilirsiniz."})
+            return True
+        if cmd == "/zar":
+            max_n = 100
+            if arg.isdigit():
+                max_n = max(2, min(10000, int(arg)))
+            val = random.randint(1, max_n)
+            await save_and_broadcast_bot_message(room_id, "fun", f"{username} 1-{max_n} arası zar attı: {val}")
+            return True
+        if cmd == "/yazitura":
+            res = random.choice(["Yazı", "Tura"])
+            await save_and_broadcast_bot_message(room_id, "fun", f"{username} yazı-tura attı: {res}")
+            return True
+        if cmd == "/karar":
+            answers = ["Kesinlikle evet.", "Büyük ihtimalle evet.", "Görünüşe göre iyi.", "Şimdi emin değilim, tekrar sor.", "Bana pek öyle gelmiyor.", "Kesinlikle hayır."]
+            pick = random.choice(answers)
+            q_part = f'"{arg}" sorusuna yanıt: ' if arg else "Karar: "
+            await save_and_broadcast_bot_message(room_id, "fun", f"{username} sordu -> {q_part}{pick}")
+            return True
+        if cmd == "/sec":
+            opts = [o.strip() for o in re.split(r"[,|]", arg) if o.strip()] if arg else []
+            if len(opts) < 2:
+                await save_and_broadcast_bot_message(room_id, "fun", "Kullanım: /sec Pizza, Burger, Kebap")
+                return True
+            chosen = random.choice(opts)
+            await save_and_broadcast_bot_message(room_id, "fun", f"{username} için seçimim: {chosen}")
+            return True
+
+    # Utility Bot
+    if cmd in ("/duyuru", "/anket", "/kurallar", "/bilgi"):
+        if not bots.get("utility"):
+            await manager.send_to_user(handle, {"type": "toast_error", "message": "Duyuru & Anket Botu bu sunucuda aktif değil."})
+            return True
+        if cmd == "/duyuru":
+            if not arg:
+                await save_and_broadcast_bot_message(room_id, "utility", "Kullanım: /duyuru Duyuru metniniz")
+                return True
+            await save_and_broadcast_bot_message(room_id, "utility", arg, {"bot_card": "announcement", "author": username})
+            return True
+        if cmd == "/kurallar":
+            rules_txt = room_cfg.get("rules", "").strip() or "Bu sunucu için henüz özel kural tanımlanmadı. Saygılı ve keyifli sohbetler!"
+            await save_and_broadcast_bot_message(room_id, "utility", rules_txt, {"bot_card": "rules", "title": f"{room_cfg.get('name', 'Sunucu')} Kuralları"})
+            return True
+        if cmd == "/bilgi":
+            active_names = [BOT_MAP[bid]["name"] for bid, on in bots.items() if on and bid in BOT_MAP]
+            info_txt = f"Sunucu: {room_cfg.get('name')} | Kurucu: {room_cfg.get('created_by') or 'Sistem'} | Yavaş Mod: {room_cfg.get('slowmode_seconds', 0)} sn | Aktif Botlar: {', '.join(active_names) if active_names else 'Yok'}"
+            await save_and_broadcast_bot_message(room_id, "utility", info_txt)
+            return True
+        if cmd == "/anket":
+            segs = [s.strip() for s in arg.split("|") if s.strip()]
+            if len(segs) < 3:
+                await save_and_broadcast_bot_message(room_id, "utility", "Kullanım: /anket Akşam ne oynayalım? | Valorant | CS2 | Minecraft")
+                return True
+            q = segs[0][:200]
+            opts = segs[1:7]
+            poll_id = uuid.uuid4().hex[:10]
+            now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            extra_data = {
+                "question": q,
+                "multi": False,
+                "options": [{"id": f"opt_{idx}", "text": opt[:100], "votes": []} for idx, opt in enumerate(opts)]
+            }
+            conn = sqlite3.connect(DB_PATH)
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO messages
+                (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
+                VALUES (?, ?, ?, ?, 'poll', NULL, NULL, NULL, NULL, NULL, NULL, ?, '{}', 'delivered', 0, 0, ?)
+            """, (poll_id, room_id, handle, q, now_iso, json.dumps(extra_data)))
+            conn.commit()
+            conn.close()
+            await manager.broadcast_to_room(room_id, {
+                "type": "new_message",
+                "id": poll_id,
+                "room_id": room_id,
+                "sender": handle,
+                "content": q,
+                "msg_type": "poll",
+                "file_url": None,
+                "file_name": None,
+                "file_size": None,
+                "reply_to_id": None,
+                "reply_to_text": None,
+                "reply_to_sender": None,
+                "timestamp": now_iso,
+                "reactions": {},
+                "status": "delivered",
+                "edited": False,
+                "deleted": False,
+                "extra_data": extra_data
+            })
+            return True
+
+    # Leveling Bot
+    if cmd in ("/seviye", "/liderlik"):
+        if not bots.get("leveling"):
+            await manager.send_to_user(handle, {"type": "toast_error", "message": "Seviye Botu bu sunucuda aktif değil."})
+            return True
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        if cmd == "/seviye":
+            cursor.execute("SELECT xp, level, messages_count FROM room_xp WHERE room_id = ? AND LOWER(handle) = LOWER(?)", (room_id, handle))
+            row = cursor.fetchone()
+            conn.close()
+            xp, lvl, cnt = (int(row[0]), int(row[1]), int(row[2])) if row else (0, 1, 0)
+            await save_and_broadcast_bot_message(room_id, "leveling", f"{username} -> Seviye {lvl} | Toplam {xp} XP | {cnt} mesaj")
+            return True
+        if cmd == "/liderlik":
+            cursor.execute("SELECT handle, xp, level FROM room_xp WHERE room_id = ? ORDER BY xp DESC LIMIT 5", (room_id,))
+            rows = cursor.fetchall()
+            conn.close()
+            if not rows:
+                await save_and_broadcast_bot_message(room_id, "leveling", "Henüz sunucu XP kaydı yok. Mesaj yazarak XP kazanmaya başlayın.")
+                return True
+            leaders = [{"rank": idx + 1, "handle": r[0], "name": r[0].split("#")[0], "xp": int(r[1]), "level": int(r[2])} for idx, r in enumerate(rows)]
+            summary = " | ".join([f"#{l['rank']} {l['name']} (Sv.{l['level']} - {l['xp']} XP)" for l in leaders])
+            await save_and_broadcast_bot_message(room_id, "leveling", f"Liderlik Tablosu: {summary}", {"bot_card": "leaderboard", "leaders": leaders})
+            return True
+
+    # AutoMod Clear Command
+    if cmd == "/temizle":
+        if not bots.get("automod"):
+            await manager.send_to_user(handle, {"type": "toast_error", "message": "Moderasyon Botu bu sunucuda aktif değil."})
+            return True
+        owner = room_cfg.get("created_by", "")
+        if owner and handle.lower() != owner.lower():
+            await manager.send_to_user(handle, {"type": "toast_error", "message": "/temizle komutunu sadece sunucu kurucusu kullanabilir."})
+            return True
+        count = 10
+        if arg.isdigit():
+            count = max(1, min(50, int(arg)))
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id FROM messages
+            WHERE room_id = ? AND deleted = 0
+            ORDER BY rowid DESC LIMIT ?
+        """, (room_id, count))
+        ids = [r[0] for r in cursor.fetchall()]
+        if ids:
+            placeholders = ",".join(["?"] * len(ids))
+            cursor.execute(f"UPDATE messages SET deleted = 1 WHERE id IN ({placeholders})", ids)
+            conn.commit()
+        conn.close()
+        await manager.broadcast_to_room(room_id, {"type": "room_cleared", "room_id": room_id, "cleared_ids": ids})
+        await save_and_broadcast_bot_message(room_id, "automod", f"{username} son {len(ids)} mesajı temizledi.")
+        return True
+
+    return False
+
 @app.get("/api/rooms")
 def get_rooms(handle: str = ""):
     return get_rooms_list_db(handle)
@@ -968,6 +1405,14 @@ async def create_custom_room(payload: dict = Body(...)):
     icon = str(payload.get("icon", "fa-hashtag") or "fa-hashtag").strip()[:32]
     password = str(payload.get("password", "") or "").strip()[:32]
     created_by = str(payload.get("created_by", "") or "").strip()[:60]
+    bots = parse_bots_config(payload.get("bots"))
+    rules = str(payload.get("rules", "") or "").strip()[:1000]
+    welcome_message = str(payload.get("welcome_message", "") or "").strip()[:300]
+    try:
+        slowmode_seconds = max(0, min(300, int(payload.get("slowmode_seconds", 0) or 0)))
+    except Exception:
+        slowmode_seconds = 0
+    banned_words = str(payload.get("banned_words", "") or "").strip()[:500]
 
     if len(name) < 2:
         return {"ok": False, "error": "Oda adı en az 2 karakter olmalıdır."}
@@ -977,19 +1422,29 @@ async def create_custom_room(payload: dict = Body(...)):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO rooms (id, name, description, icon, is_direct, password, created_by, invite_code)
-        VALUES (?, ?, ?, ?, 0, ?, ?, ?)
-    """, (room_id, name, description or "Davet linkiyle özel sohbet odası", icon, password, created_by, invite_code))
+        INSERT INTO rooms (id, name, description, icon, is_direct, password, created_by, invite_code, bots_config, rules, welcome_message, slowmode_seconds, banned_words)
+        VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (room_id, name, description or "Davet linkiyle özel sunucu", icon, password, created_by, invite_code, json.dumps(bots), rules, welcome_message, slowmode_seconds, banned_words))
     if created_by:
         cursor.execute("INSERT OR IGNORE INTO room_members (room_id, handle) VALUES (?, ?)", (room_id, created_by))
     conn.commit()
     conn.close()
 
+    if bots.get("welcome"):
+        creator_name = created_by.split("#")[0] if created_by else "Kurucu"
+        await save_and_broadcast_bot_message(
+            room_id,
+            "welcome",
+            f"{name} sunucusu {creator_name} tarafından kuruldu. Sunucu Botları menüsünden yeni özellikler yönetilebilir.",
+            broadcast=False
+        )
+
     rooms_list = get_rooms_list_db(created_by)
     created_room = next((r for r in rooms_list if r["id"] == room_id), {
         "id": room_id, "name": name, "description": description, "icon": icon,
         "is_direct": 0, "has_password": bool(password), "invite_only": True,
-        "invite_code": invite_code, "created_by": created_by
+        "invite_code": invite_code, "created_by": created_by, "bots": bots,
+        "active_bots_count": sum(1 for v in bots.values() if v),
     })
     if created_by:
         await manager.send_to_user(created_by, {"type": "rooms_updated", "rooms": rooms_list})
@@ -1006,7 +1461,7 @@ async def join_room_by_invite(payload: dict = Body(...)):
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    cursor.execute("SELECT id, name, invite_code FROM rooms WHERE id = ? AND is_direct = 0", (room_id,))
+    cursor.execute("SELECT id, name, invite_code, bots_config, welcome_message FROM rooms WHERE id = ? AND is_direct = 0", (room_id,))
     row = cursor.fetchone()
     if not row:
         conn.close()
@@ -1016,14 +1471,126 @@ async def join_room_by_invite(payload: dict = Body(...)):
         conn.close()
         return {"ok": False, "error": "Davet kodu geçersiz."}
 
-    cursor.execute("INSERT OR IGNORE INTO room_members (room_id, handle) VALUES (?, ?)", (room_id, handle))
+    cursor.execute("SELECT 1 FROM room_members WHERE room_id = ? AND LOWER(handle) = LOWER(?)", (room_id, handle))
+    already_member = cursor.fetchone() is not None
+    if not already_member:
+        cursor.execute("INSERT OR IGNORE INTO room_members (room_id, handle) VALUES (?, ?)", (room_id, handle))
     conn.commit()
     conn.close()
+
+    bots = parse_bots_config(row["bots_config"])
+    if not already_member and bots.get("welcome"):
+        uname = handle.split("#")[0]
+        tpl = (row["welcome_message"] or "").strip() or "{user} {server} sunucusuna katıldı. Hoş geldin!"
+        welcome_txt = tpl.replace("{user}", uname).replace("{server}", row["name"])
+        await save_and_broadcast_bot_message(room_id, "welcome", welcome_txt)
 
     rooms_list = get_rooms_list_db(handle)
     joined_room = next((r for r in rooms_list if r["id"] == room_id), {"id": room_id, "name": row["name"]})
     await manager.send_to_user(handle, {"type": "rooms_updated", "rooms": rooms_list})
     return {"ok": True, "room": joined_room, "rooms": rooms_list}
+
+@app.get("/api/rooms/{room_id}/settings")
+def get_room_settings(room_id: str, handle: str = ""):
+    return get_room_settings_payload(room_id, handle)
+
+@app.post("/api/rooms/{room_id}/settings")
+async def update_room_settings(room_id: str, payload: dict = Body(...)):
+    if room_id in DEFAULT_ROOM_IDS:
+        return {"ok": False, "error": "Varsayılan odaların bot ayarları değiştirilemez."}
+    handle = str(payload.get("handle", "") or "").strip()
+    room = get_room_full_db(room_id)
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Sunucu bulunamadı."}
+    owner = room["created_by"]
+    if owner and handle.lower() != owner.lower():
+        return {"ok": False, "error": "Sunucu ayarlarını sadece kurucu düzenleyebilir."}
+
+    new_name = str(payload.get("name", room["name"]) or room["name"]).strip()[:36]
+    if len(new_name) < 2:
+        return {"ok": False, "error": "Sunucu adı en az 2 karakter olmalıdır."}
+    new_desc = str(payload.get("description", room["description"]) if "description" in payload else room["description"]).strip()[:90]
+    new_icon = str(payload.get("icon", room["icon"]) or room["icon"]).strip()[:32]
+    new_bots = parse_bots_config(payload["bots"]) if "bots" in payload else room["bots"]
+    new_rules = str(payload.get("rules", room["rules"]) if "rules" in payload else room["rules"]).strip()[:1000]
+    new_welcome = str(payload.get("welcome_message", room["welcome_message"]) if "welcome_message" in payload else room["welcome_message"]).strip()[:300]
+    try:
+        new_slow = max(0, min(300, int(payload.get("slowmode_seconds", room["slowmode_seconds"]) or 0)))
+    except Exception:
+        new_slow = room["slowmode_seconds"]
+    new_banned = str(payload.get("banned_words", room["banned_words"]) if "banned_words" in payload else room["banned_words"]).strip()[:500]
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        UPDATE rooms
+        SET name = ?, description = ?, icon = ?, bots_config = ?, rules = ?, welcome_message = ?, slowmode_seconds = ?, banned_words = ?
+        WHERE id = ?
+    """, (new_name, new_desc, new_icon, json.dumps(new_bots), new_rules, new_welcome, new_slow, new_banned, room_id))
+    conn.commit()
+    conn.close()
+
+    settings_payload = get_room_settings_payload(room_id, handle)
+    await manager.broadcast_to_room(room_id, {
+        "type": "room_settings_updated",
+        "room_id": room_id,
+        "room": settings_payload.get("room"),
+    })
+    await broadcast_rooms_refresh()
+    return settings_payload
+
+@app.post("/api/rooms/{room_id}/kick")
+async def kick_room_member(room_id: str, payload: dict = Body(...)):
+    handle = str(payload.get("handle", "") or "").strip()
+    target_handle = str(payload.get("target_handle", "") or "").strip()
+    room = get_room_full_db(room_id)
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Sunucu bulunamadı."}
+    owner = room["created_by"]
+    if not owner or handle.lower() != owner.lower():
+        return {"ok": False, "error": "Üye çıkarma yetkisi sadece kurucuya aittir."}
+    if not target_handle or target_handle.lower() == owner.lower():
+        return {"ok": False, "error": "Sunucu kurucusu çıkarılamaz."}
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM room_members WHERE room_id = ? AND LOWER(handle) = LOWER(?)", (room_id, target_handle))
+    conn.commit()
+    conn.close()
+
+    await manager.send_to_user(target_handle, {
+        "type": "room_kicked",
+        "room_id": room_id,
+        "room_name": room["name"],
+    })
+    await manager.send_to_user(target_handle, {
+        "type": "rooms_updated",
+        "rooms": get_rooms_list_db(target_handle)
+    })
+    if room["bots"].get("automod"):
+        await save_and_broadcast_bot_message(room_id, "automod", f"{target_handle.split('#')[0]} sunucudan çıkarıldı.")
+    await broadcast_rooms_refresh()
+    return get_room_settings_payload(room_id, handle)
+
+@app.post("/api/rooms/{room_id}/regenerate_invite")
+async def regenerate_room_invite(room_id: str, payload: dict = Body(...)):
+    handle = str(payload.get("handle", "") or "").strip()
+    room = get_room_full_db(room_id)
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Sunucu bulunamadı."}
+    owner = room["created_by"]
+    if owner and handle.lower() != owner.lower():
+        return {"ok": False, "error": "Davet linkini sadece sunucu kurucusu yenileyebilir."}
+
+    new_code = uuid.uuid4().hex[:10]
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("UPDATE rooms SET invite_code = ? WHERE id = ?", (new_code, room_id))
+    conn.commit()
+    conn.close()
+
+    await broadcast_rooms_refresh()
+    return {"ok": True, "invite_code": new_code}
 
 @app.post("/api/rooms/verify_password")
 def verify_room_password(payload: dict = Body(...)):
@@ -1058,6 +1625,7 @@ async def delete_custom_room(room_id: str, handle: str = ""):
         return {"ok": False, "error": "Bu odayı sadece kurucusu silebilir!"}
     cursor.execute("DELETE FROM rooms WHERE id = ?", (room_id,))
     cursor.execute("DELETE FROM room_members WHERE room_id = ?", (room_id,))
+    cursor.execute("DELETE FROM room_xp WHERE room_id = ?", (room_id,))
     cursor.execute("DELETE FROM watch_streams WHERE room_id = ?", (room_id,))
     cursor.execute("DELETE FROM pinned_messages WHERE room_id = ?", (room_id,))
     conn.commit()
@@ -1067,8 +1635,8 @@ async def delete_custom_room(room_id: str, handle: str = ""):
         del manager.voice_rooms[room_id]
         await manager.broadcast_voice_rooms()
 
-    rooms_list = get_rooms_list_db()
-    await manager.broadcast_all({"type": "rooms_updated", "rooms": rooms_list})
+    await broadcast_rooms_refresh()
+    rooms_list = get_rooms_list_db(handle)
     await manager.broadcast_all({"type": "room_deleted", "room_id": room_id})
     return {"ok": True, "rooms": rooms_list}
 
@@ -1825,6 +2393,38 @@ async def websocket_endpoint(websocket: WebSocket):
                 reply_to_sender = payload.get("reply_to_sender")
                 raw_extra = payload.get("extra_data")
                 extra_data = raw_extra if isinstance(raw_extra, dict) else {}
+
+                room_cfg = None
+                if room_id and not str(room_id).startswith("dm_"):
+                    room_cfg = get_room_full_db(room_id)
+                    if room_cfg and room_cfg["bots"].get("automod"):
+                        owner_lower = (room_cfg.get("created_by") or "").lower()
+                        is_room_owner = bool(owner_lower and handle.lower() == owner_lower)
+                        if not is_room_owner:
+                            slow_sec = int(room_cfg.get("slowmode_seconds") or 0)
+                            if slow_sec > 0:
+                                sm_key = (room_id, handle.lower())
+                                last_ts = manager.slowmode_last_sent.get(sm_key, 0.0)
+                                diff = time.time() - last_ts
+                                if diff < slow_sec:
+                                    wait_sec = max(1, int(slow_sec - diff + 0.99))
+                                    await manager.send_to_user(handle, {
+                                        "type": "toast_error",
+                                        "message": f"Yavaş mod aktif: {wait_sec} sn sonra tekrar mesaj gönderebilirsiniz."
+                                    })
+                                    continue
+                            banned_raw = room_cfg.get("banned_words") or ""
+                            banned_list = [w.strip().lower() for w in banned_raw.split(",") if w.strip()]
+                            if banned_list and msg_type == "text":
+                                lower_msg = str(content or "").lower()
+                                if any(bw in lower_msg for bw in banned_list):
+                                    await manager.send_to_user(handle, {
+                                        "type": "toast_error",
+                                        "message": "Mesajın yasaklı kelime içerdiği için Moderasyon Botu tarafından engellendi."
+                                    })
+                                    continue
+                            manager.slowmode_last_sent[(room_id, handle.lower())] = time.time()
+
                 now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 msg_status = compute_msg_status(room_id, handle, username, websocket)
 
@@ -1859,6 +2459,20 @@ async def websocket_endpoint(websocket: WebSocket):
                     "extra_data": extra_data
                 }
                 await manager.broadcast_to_room(room_id, out_msg)
+
+                if room_cfg:
+                    txt_stripped = str(content or "").strip()
+                    handled_cmd = False
+                    if msg_type == "text" and txt_stripped.startswith("/"):
+                        handled_cmd = await handle_bot_command(room_id, handle, username, txt_stripped, room_cfg)
+                    if not handled_cmd and room_cfg["bots"].get("leveling"):
+                        xp_res = add_room_xp_db(room_id, handle, 15)
+                        if xp_res["leveled_up"]:
+                            await save_and_broadcast_bot_message(
+                                room_id,
+                                "leveling",
+                                f"Tebrikler {username}! Seviye {xp_res['level']} seviyesine ulaştın ({xp_res['xp']} XP)."
+                            )
 
             elif action == "edit_message":
                 msg_id = payload.get("msg_id")

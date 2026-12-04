@@ -5,20 +5,20 @@
 
 // ==================== DEFAULT ROOMS, LANGUAGES & EMOJIS ====================
 const SUPPORTED_LANGUAGES = {
-  en: { label: '🇬🇧 English', name: 'English' },
-  tr: { label: '🇹🇷 Türkçe', name: 'Türkçe' },
-  ar: { label: '🇸🇦 العربية', name: 'العربية' },
-  fa: { label: '🇮🇷 فارسی', name: 'فارسی' },
-  de: { label: '🇩🇪 Deutsch', name: 'Deutsch' },
-  fr: { label: '🇫🇷 Français', name: 'Français' },
-  zh: { label: '🇨🇳 中文', name: '中文' },
-  hi: { label: '🇮🇳 हिन्दी', name: 'हिन्दी' },
-  ku: { label: 'KU Kurmancî', name: 'Kurmancî' },
-  ckb: { label: 'CKB سۆرانی', name: 'سۆرانی (Soranî)' },
-  zza: { label: 'ZZA Zazakî', name: 'Zazakî' },
-  pt: { label: '🇵🇹 Português', name: 'Português' },
-  es: { label: '🇪🇸 Español', name: 'Español' },
-  ru: { label: '🇷🇺 Русский', name: 'Русский' }
+  en: { label: 'EN • English', name: 'English' },
+  tr: { label: 'TR • Türkçe', name: 'Türkçe' },
+  ar: { label: 'AR • العربية', name: 'العربية' },
+  fa: { label: 'FA • فارسی', name: 'فارسی' },
+  de: { label: 'DE • Deutsch', name: 'Deutsch' },
+  fr: { label: 'FR • Français', name: 'Français' },
+  zh: { label: 'ZH • 中文', name: '中文' },
+  hi: { label: 'HI • हिन्दी', name: 'हिन्दी' },
+  ku: { label: 'KU • Kurmancî', name: 'Kurmancî' },
+  ckb: { label: 'CKB • سۆرانی', name: 'سۆرانی (Soranî)' },
+  zza: { label: 'ZZA • Zazakî', name: 'Zazakî' },
+  pt: { label: 'PT • Português', name: 'Português' },
+  es: { label: 'ES • Español', name: 'Español' },
+  ru: { label: 'RU • Русский', name: 'Русский' }
 };
 const RTL_LANGUAGES = new Set(['ar', 'fa', 'ckb']);
 
@@ -1154,10 +1154,10 @@ function openLanguagePickerModal(allowClose = true) {
 }
 
 const DEFAULT_ROOMS = [
-  { id: 'genel', name: 'Genel Sohbet', description: 'Herkes için genel sohbet ve muhabbet odası', icon: '💬' },
-  { id: 'teknoloji', name: 'Teknoloji & Yazılım', description: 'Yazılım, yapay zeka ve teknoloji dünyası', icon: '💻' },
-  { id: 'oyun', name: 'Oyun Odası', description: 'Masa oyunları, video oyunları ve etkinlikler', icon: '🎮' },
-  { id: 'muzik', name: 'Müzik & Sanat', description: 'Favori şarkılar, çalma listeleri ve sanat', icon: '🎵' }
+  { id: 'genel', name: 'Genel Sohbet', description: 'Herkes için genel sohbet ve muhabbet odası', icon: 'fa-comments' },
+  { id: 'teknoloji', name: 'Teknoloji & Yazılım', description: 'Yazılım, yapay zeka ve teknoloji dünyası', icon: 'fa-microchip' },
+  { id: 'oyun', name: 'Oyun Odası', description: 'Masa oyunları, video oyunları ve etkinlikler', icon: 'fa-gamepad' },
+  { id: 'muzik', name: 'Müzik & Sanat', description: 'Favori şarkılar, çalma listeleri ve sanat', icon: 'fa-music' }
 ];
 
 const EMOJI_CATEGORIES = [
@@ -1386,7 +1386,7 @@ function renderRoomIconHtml(icon) {
   if (val.startsWith('fa-')) {
     return `<i class="fa-solid ${escapeHtml(val)}"></i>`;
   }
-  return escapeHtml(val || '💬');
+  return '<i class="fa-solid fa-hashtag"></i>';
 }
 let voiceRoomsMap = {};
 let currentVoiceRoomId = null;
@@ -1837,12 +1837,15 @@ function openMiniMediaWindow(platform = 'youtube') {
 }
 
 let friendsState = { friends: [], incoming: [], outgoing: [] };
-let mySpotifyBadge, myYoutubeBadge, myTwitchBadge, railYoutubeBtn, railSpotifyBtn, railFriendsBtn, friendsReqBadge;
+let mySpotifyBadge, myYoutubeBadge, myTwitchBadge, railFriendsBtn, friendsReqBadge;
 let friendsModal, closeFriendsModalBtn, friendHandleInput, sendFriendReqBtn, friendsIncomingList, friendsOutgoingList, friendsListContainer;
 let profileSpotifyPreview, clearSpotifyBtn;
 let profileYoutubePreview, clearYoutubeBtn;
 let broadcastAlertContainer;
-let railAddRoomBtn, deleteRoomBtn, headerVoiceBtn;
+let railAddRoomBtn, deleteRoomBtn, headerVoiceBtn, serverBotsBtn, serverBotsBadge;
+let serverSettingsModal, closeServerSettingsBtn, srvModalTitle, srvBotsList, srvMembersList;
+let srvNameInput, srvDescInput, srvWelcomeInput, srvRulesInput, srvSlowmodeSelect, srvBannedWordsInput;
+let srvInviteLinkInput, srvCopyInviteBtn, srvRegenInviteBtn, srvSaveSettingsBtn;
 let voiceChannelBox, voiceChannelTitle, voiceChannelCount, voiceChannelMembers, voiceJoinBtn, voiceActiveControls, voiceMuteBtn, voiceDeafenBtn, voiceLeaveBtn, voiceRemoteAudios;
 let gifBtn, gifPicker, closeGifPickerBtn, gifSearchInput, gifCatChips, gifGrid;
 let createRoomModal, closeCreateRoomBtn, newRoomIconPicker, newRoomName, newRoomDesc, createRoomSubmitBtn;
@@ -1851,7 +1854,7 @@ let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardSt
 let navChatsBtn, navRoomsBtn, navPeopleBtn, navUnreadPill, navOnlinePill, sidebarAddRoomBtn;
 let storiesList, storiesAddStatusBtn, roomsSectionTitle, usersSectionTitle;
 let toggleRightPanelBtn, closeRightPanelBtn, rightInfoPanel, rpanelAvatar, rpanelTitle, rpanelSubtitle, rpanelAction1, rpanelAction2, rpanelAction3, rpanelMediaGrid, rpanelPinnedBox, rpanelAboutText, rpanelSpotifySlot, rpanelYoutubeSlot, rpanelTwitchSlot;
-let mobileBottomNav, mobNavHome, mobNavRooms, mobNavYoutube, mobNavSearch, mobNavProfile;
+let mobileBottomNav, mobNavHome, mobNavRooms, mobNavSettings, mobNavSearch, mobNavProfile;
 let chatSearch, navTabs, tabContents, roomsList, railRoomsList, usersList, onlineCount;
 let themeModal, openThemeBtn, railThemeBtn, closeThemeModalBtn;
 let activeChatAvatar, activeChatTitle, activeChatStatus, mobileBackBtn, scrollBottomBtn;
@@ -1904,8 +1907,6 @@ function cacheDomElements() {
   mmTabTwitch = document.getElementById('mm-tab-twitch');
   twitchConnectBar = document.getElementById('twitch-connect-bar');
   twitchLoginBtn = document.getElementById('twitch-login-btn');
-  railYoutubeBtn = document.getElementById('rail-youtube-btn');
-  railSpotifyBtn = document.getElementById('rail-spotify-btn');
   railFriendsBtn = document.getElementById('rail-friends-btn');
   friendsReqBadge = document.getElementById('friends-req-badge');
   friendsModal = document.getElementById('friends-modal');
@@ -1935,6 +1936,23 @@ function cacheDomElements() {
   copyInviteBtn = document.getElementById('copy-invite-btn');
   deleteRoomBtn = document.getElementById('delete-room-btn');
   headerVoiceBtn = document.getElementById('header-voice-btn');
+  serverBotsBtn = document.getElementById('server-bots-btn');
+  serverBotsBadge = document.getElementById('server-bots-badge');
+  serverSettingsModal = document.getElementById('server-settings-modal');
+  closeServerSettingsBtn = document.getElementById('close-server-settings-btn');
+  srvModalTitle = document.getElementById('srv-modal-title');
+  srvBotsList = document.getElementById('srv-bots-list');
+  srvMembersList = document.getElementById('srv-members-list');
+  srvNameInput = document.getElementById('srv-name-input');
+  srvDescInput = document.getElementById('srv-desc-input');
+  srvWelcomeInput = document.getElementById('srv-welcome-input');
+  srvRulesInput = document.getElementById('srv-rules-input');
+  srvSlowmodeSelect = document.getElementById('srv-slowmode-select');
+  srvBannedWordsInput = document.getElementById('srv-banned-words-input');
+  srvInviteLinkInput = document.getElementById('srv-invite-link-input');
+  srvCopyInviteBtn = document.getElementById('srv-copy-invite-btn');
+  srvRegenInviteBtn = document.getElementById('srv-regen-invite-btn');
+  srvSaveSettingsBtn = document.getElementById('srv-save-settings-btn');
   voiceChannelBox = document.getElementById('voice-channel-box');
   voiceChannelTitle = document.getElementById('voice-channel-title');
   voiceChannelCount = document.getElementById('voice-channel-count');
@@ -2007,7 +2025,7 @@ function cacheDomElements() {
   mobileBottomNav = document.getElementById('mobile-bottom-nav');
   mobNavHome = document.getElementById('mob-nav-home');
   mobNavRooms = document.getElementById('mob-nav-rooms');
-  mobNavYoutube = document.getElementById('mob-nav-youtube');
+  mobNavSettings = document.getElementById('mob-nav-settings');
   mobNavSearch = document.getElementById('mob-nav-search');
   mobNavProfile = document.getElementById('mob-nav-profile');
   themeToggle = document.getElementById('theme-toggle');
@@ -2443,54 +2461,75 @@ async function loadProfiles() {
 
 // ==================== THEME MANAGEMENT ====================
 function initTheme() {
-  const savedPreset = localStorage.getItem('chat_theme_preset') || (localStorage.getItem('chat_theme') === 'light' ? 'light' : 'midnight');
+  const savedPreset = localStorage.getItem('chat_theme_preset') || (localStorage.getItem('chat_theme') === 'light' ? 'light' : 'obsidian');
   applyThemePreset(savedPreset);
   const savedWp = localStorage.getItem('chat_wallpaper') || 'default';
   applyWallpaper(savedWp);
 }
 
 function applyWallpaper(wp) {
-  document.body.classList.remove('wp-default', 'wp-aurora', 'wp-grid', 'wp-stars', 'wp-solid');
-  document.body.classList.add(`wp-${wp || 'default'}`);
-  localStorage.setItem('chat_wallpaper', wp || 'default');
+  const normalized = wp === 'stars' ? 'dots' : (wp || 'default');
+  document.body.classList.remove('wp-default', 'wp-aurora', 'wp-grid', 'wp-dots', 'wp-stars', 'wp-waves', 'wp-solid');
+  document.body.classList.add(`wp-${normalized}`);
+  localStorage.setItem('chat_wallpaper', normalized);
   document.querySelectorAll('[data-wallpaper]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.wallpaper === wp);
+    btn.classList.toggle('active', btn.dataset.wallpaper === normalized);
   });
 }
 
 function spawnFloatingCallEmoji(emoji) {
   const box = document.getElementById('active-call-screen-box');
   if (!box || !emoji) return;
+  const labelMap = {
+    love: '<i class="fa-solid fa-heart" style="color:#f43f5e;"></i>',
+    laugh: '<i class="fa-solid fa-face-laugh" style="color:#f59e0b;"></i>',
+    fire: '<i class="fa-solid fa-fire" style="color:#fb923c;"></i>',
+    clap: '<i class="fa-solid fa-hands-clapping" style="color:#38bdf8;"></i>'
+  };
   const el = document.createElement('div');
   el.className = 'floating-call-emoji';
-  el.textContent = emoji;
+  if (labelMap[emoji]) el.innerHTML = labelMap[emoji];
+  else el.textContent = emoji;
   el.style.left = `${20 + Math.random() * 60}%`;
   box.appendChild(el);
   setTimeout(() => el.remove(), 2200);
 }
 
 function applyThemePreset(preset) {
-  document.body.classList.remove('light-theme', 'dark-theme', 'theme-midnight', 'theme-cyberpunk', 'theme-ocean');
-  if (preset === 'light') {
+  const normalized = preset === 'midnight' ? 'obsidian' : (preset || 'obsidian');
+  document.body.classList.remove(
+    'light-theme',
+    'dark-theme',
+    'theme-obsidian',
+    'theme-midnight',
+    'theme-emerald',
+    'theme-crimson',
+    'theme-amber',
+    'theme-ocean',
+    'theme-cyberpunk'
+  );
+  if (normalized === 'light') {
     document.body.classList.add('light-theme');
     if (themeToggle) themeToggle.innerHTML = '<i class="fa-solid fa-sun"></i>';
     localStorage.setItem('chat_theme', 'light');
   } else {
     document.body.classList.add('dark-theme');
-    if (preset === 'cyberpunk') document.body.classList.add('theme-cyberpunk');
-    else if (preset === 'ocean') document.body.classList.add('theme-ocean');
-    else document.body.classList.add('theme-midnight');
+    if (['emerald', 'crimson', 'amber', 'ocean', 'cyberpunk'].includes(normalized)) {
+      document.body.classList.add(`theme-${normalized}`);
+    } else {
+      document.body.classList.add('theme-obsidian');
+    }
     if (themeToggle) themeToggle.innerHTML = '<i class="fa-solid fa-moon"></i>';
     localStorage.setItem('chat_theme', 'dark');
   }
-  localStorage.setItem('chat_theme_preset', preset);
+  localStorage.setItem('chat_theme_preset', normalized);
   document.querySelectorAll('.theme-option-card').forEach(card => {
-    card.classList.toggle('active', card.dataset.themePreset === preset);
+    card.classList.toggle('active', card.dataset.themePreset === normalized);
   });
 }
 
 function applyTheme(theme) {
-  applyThemePreset(theme === 'light' ? 'light' : 'midnight');
+  applyThemePreset(theme === 'light' ? 'light' : 'obsidian');
 }
 
 // ==================== INITIALIZATION & LOGIN ====================
@@ -2768,6 +2807,36 @@ function handleSocketMessage(data) {
     if (Array.isArray(data.rooms)) {
       rooms = data.rooms;
       renderRoomsList();
+      const curRoom = rooms.find(r => r.id === activeChat.id);
+      if (!activeChat.isDirect && curRoom && serverBotsBadge) {
+        const cnt = Number(curRoom.active_bots_count || 0);
+        serverBotsBadge.textContent = String(cnt);
+        serverBotsBadge.style.display = cnt > 0 ? 'inline-flex' : 'none';
+      }
+    }
+  } else if (data.type === 'room_settings_updated') {
+    if (data.room && data.room.id) {
+      const idx = rooms.findIndex(r => r.id === data.room.id);
+      if (idx >= 0) rooms[idx] = { ...rooms[idx], ...data.room };
+      renderRoomsList();
+      if (activeChat.id === data.room.id) {
+        if (activeChatTitle) activeChatTitle.textContent = data.room.name || activeChat.name;
+        if (serverBotsBadge) {
+          const cnt = Number(data.room.active_bots_count || 0);
+          serverBotsBadge.textContent = String(cnt);
+          serverBotsBadge.style.display = cnt > 0 ? 'inline-flex' : 'none';
+        }
+      }
+    }
+  } else if (data.type === 'room_kicked') {
+    showToast(`"${data.room_name || 'Sunucu'}" sunucusundan çıkarıldınız.`);
+    if (data.room_id && activeChat.id === data.room_id) {
+      switchChat('genel', 'Genel Sohbet', false);
+    }
+    loadRooms();
+  } else if (data.type === 'room_cleared') {
+    if (data.room_id === activeChat.id && Array.isArray(data.cleared_ids)) {
+      data.cleared_ids.forEach(cid => handleMessageDeletedDOM(cid));
     }
   } else if (data.type === 'room_deleted') {
     if (data.room_id && activeChat.id === data.room_id) {
@@ -2885,12 +2954,13 @@ function renderRoomsList() {
 
     const unread = unreadCounts[r.id] || 0;
     const voiceCnt = Array.isArray(voiceRoomsMap[r.id]) ? voiceRoomsMap[r.id].length : 0;
+    const botCnt = Number(r.active_bots_count || 0);
 
     item.innerHTML = `
       <div class="avatar room-avatar-icon">${renderRoomIconHtml(r.icon)}</div>
       <div class="chat-item-info">
         <div class="top-row">
-          <span class="name">${escapeHtml(r.name)} ${r.invite_only ? '<i class="fa-solid fa-link" style="font-size:10px;opacity:0.75;" title="Davet Linkiyle Özel Oda"></i>' : ''}</span>
+          <span class="name">${escapeHtml(r.name)} ${r.invite_only ? '<i class="fa-solid fa-link" style="font-size:10px;opacity:0.75;" title="Davet Linkiyle Özel Sunucu"></i>' : ''}${botCnt > 0 ? `<span class="room-bot-pill" title="Aktif Botlar"><i class="fa-solid fa-robot"></i> ${botCnt}</span>` : ''}</span>
           <span class="time">${voiceCnt > 0 ? `<span class="voice-room-pill"><i class="fa-solid fa-volume-high"></i> ${voiceCnt}</span>` : ''}</span>
         </div>
         <div class="bottom-row">
@@ -3228,8 +3298,17 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
 
   if (activeChatTitle) activeChatTitle.textContent = name;
   const roomObjForHeader = !isDirect ? rooms.find(r => r.id === roomId) : null;
+  const isDefault = ['genel', 'teknoloji', 'oyun', 'muzik'].includes(roomId);
+  if (serverBotsBtn) {
+    const showBotsBtn = !isDirect && !isDefault && !!roomObjForHeader;
+    serverBotsBtn.style.display = showBotsBtn ? 'inline-flex' : 'none';
+    if (serverBotsBadge) {
+      const botCnt = Number((roomObjForHeader && roomObjForHeader.active_bots_count) || 0);
+      serverBotsBadge.textContent = String(botCnt);
+      serverBotsBadge.style.display = showBotsBtn && botCnt > 0 ? 'inline-flex' : 'none';
+    }
+  }
   if (deleteRoomBtn) {
-    const isDefault = ['genel', 'teknoloji', 'oyun', 'muzik'].includes(roomId);
     const canDelete = !!(roomObjForHeader && !isDefault && roomObjForHeader.created_by && roomObjForHeader.created_by.toLowerCase() === currentUser.handle.toLowerCase());
     deleteRoomBtn.style.display = canDelete ? 'inline-flex' : 'none';
   }
@@ -3255,7 +3334,7 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
     const roomObj = roomObjForHeader;
     if (activeChatAvatar) {
       activeChatAvatar.innerHTML = renderRoomIconHtml(roomObj && roomObj.icon);
-      activeChatAvatar.style.background = '#2563eb';
+      activeChatAvatar.style.background = 'var(--accent)';
     }
     if (activeChatStatus) {
       const lockTxt = (roomObj && roomObj.invite_only) ? 'Davetle Özel Oda • ' : '';
@@ -3543,13 +3622,13 @@ function buildGameBodyHTML(m) {
 
     let statusText = '';
     if (g.status === 'win') {
-      statusText = `🏆 ${(g.winner || '').split('#')[0]} Kazandı!`;
+      statusText = `${(g.winner || '').split('#')[0]} Kazandı!`;
     } else if (g.status === 'draw') {
-      statusText = '🤝 Berabere Bitti!';
+      statusText = 'Berabere Bitti!';
     } else {
       statusText = g.turn === 'X'
-        ? `Sıra: ❌ ${pxName}`
-        : (g.player_o ? `Sıra: ⭕ ${poName}` : 'Sıra: ⭕ (Katılmak için kareye tıkla)');
+        ? `Sıra: X (${pxName})`
+        : (g.player_o ? `Sıra: O (${poName})` : 'Sıra: O (Katılmak için kareye tıkla)');
     }
 
     const cellsHTML = board.map((cell, idx) => {
@@ -3564,7 +3643,7 @@ function buildGameBodyHTML(m) {
     return `
       <div class="game-card">
         <div class="game-card-header">
-          <span>⭕❌ XOX Oyunu</span>
+          <span><i class="fa-solid fa-table-cells"></i> XOX Oyunu</span>
           <span class="game-round-pill">${g.round || 1}. El</span>
         </div>
         <div class="game-status-text">${escapeHtml(statusText)}</div>
@@ -3576,7 +3655,7 @@ function buildGameBodyHTML(m) {
   }
 
   if (type === 'rps') {
-    const icons = { rock: '🪨 Taş', paper: '📄 Kağıt', scissors: '✂️ Makas' };
+    const icons = { rock: 'Taş', paper: 'Kağıt', scissors: 'Makas' };
     const localKey = `${m.id}_r${g.round || 1}`;
     const myLocal = myLocalRpsPicks[localKey] || '';
     const pickedUsers = g.picked_users || [];
@@ -3588,7 +3667,7 @@ function buildGameBodyHTML(m) {
       statusText = g.last_result || 'Sonuç Açıklandı!';
     } else if (pickedUsers.length === 1) {
       const who = pickedUsers[0].split('#')[0];
-      statusText = iPicked ? 'Seçimin kilitlendi! Rakip bekleniyor...' : `✅ ${who} seçti, şimdi sen seç!`;
+      statusText = iPicked ? 'Seçimin kilitlendi! Rakip bekleniyor...' : `${who} seçti, şimdi sen seç!`;
     }
 
     let contentHTML = '';
@@ -3602,15 +3681,15 @@ function buildGameBodyHTML(m) {
       contentHTML = `<div class="rps-reveal-box">${rows}</div>`;
     } else {
       const choices = [
-        { k: 'rock', e: '🪨', l: 'Taş' },
-        { k: 'paper', e: '📄', l: 'Kağıt' },
-        { k: 'scissors', e: '✂️', l: 'Makas' }
+        { k: 'rock', ico: 'fa-hand-back-fist', l: 'Taş' },
+        { k: 'paper', ico: 'fa-hand', l: 'Kağıt' },
+        { k: 'scissors', ico: 'fa-hand-scissors', l: 'Makas' }
       ];
       contentHTML = `
         <div class="rps-choices-row">
           ${choices.map(c => `
             <button type="button" class="rps-choice-btn ${myLocal === c.k ? 'picked' : ''}" data-rps-pick="${c.k}" ${iPicked ? 'disabled' : ''}>
-              <span>${c.e}</span>
+              <span><i class="fa-solid ${c.ico}"></i></span>
               <small>${c.l}</small>
             </button>
           `).join('')}
@@ -3622,7 +3701,7 @@ function buildGameBodyHTML(m) {
     return `
       <div class="game-card">
         <div class="game-card-header">
-          <span>✊✋✌️ Taş-Kağıt-Makas</span>
+          <span><i class="fa-solid fa-hand-back-fist"></i> Taş-Kağıt-Makas</span>
           <span class="game-round-pill">${g.round || 1}. El</span>
         </div>
         <div class="game-status-text">${escapeHtml(statusText)}</div>
@@ -3640,11 +3719,11 @@ function buildGameBodyHTML(m) {
     const maxWrong = g.max_wrong || 6;
     const livesLeft = Math.max(0, maxWrong - wrong.length);
 
-    let statusText = `💡 İpucu: ${g.hint || 'Genel'}`;
+    let statusText = `İpucu: ${g.hint || 'Genel'}`;
     if (g.status === 'won') {
-      statusText = `🎉 ${(g.winner || '').split('#')[0]} kelimeyi bildi: ${g.revealed_word || ''}`;
+      statusText = `${(g.winner || '').split('#')[0]} kelimeyi bildi: ${g.revealed_word || ''}`;
     } else if (g.status === 'lost') {
-      statusText = `💀 Hak bitti! Kelime: ${g.revealed_word || ''}`;
+      statusText = `Hak bitti! Kelime: ${g.revealed_word || ''}`;
     }
 
     const wordBoxes = masked.map(ch =>
@@ -3665,8 +3744,8 @@ function buildGameBodyHTML(m) {
     return `
       <div class="game-card word-game-card">
         <div class="game-card-header">
-          <span>🔤 Kelime Oyunu</span>
-          <span class="game-round-pill">❤️ ${livesLeft}/${maxWrong}</span>
+          <span><i class="fa-solid fa-font"></i> Kelime Oyunu</span>
+          <span class="game-round-pill">${livesLeft}/${maxWrong} Hak</span>
         </div>
         <div class="game-status-text">${escapeHtml(statusText)}</div>
         <div class="word-masked-row">${wordBoxes}</div>
@@ -3692,6 +3771,40 @@ function buildGameBodyHTML(m) {
 function buildMessageBodyHTML(m) {
   if (m.deleted) {
     return `<div class="msg-deleted"><i class="fa-solid fa-ban"></i> Bu mesaj silindi</div>`;
+  }
+  if (m.msg_type === 'bot') {
+    const ex = m.extra_data || {};
+    if (ex.bot_card === 'announcement') {
+      return `
+        <div class="bot-card-box">
+          <div class="bot-card-title"><i class="fa-solid fa-bullhorn"></i> Resmi Duyuru</div>
+          <div>${linkify(escapeHtml(m.content || ''))}</div>
+        </div>
+      `;
+    }
+    if (ex.bot_card === 'rules') {
+      return `
+        <div class="bot-card-box">
+          <div class="bot-card-title"><i class="fa-solid fa-scroll"></i> ${escapeHtml(ex.title || 'Sunucu Kuralları')}</div>
+          <div>${linkify(escapeHtml(m.content || ''))}</div>
+        </div>
+      `;
+    }
+    if (ex.bot_card === 'leaderboard' && Array.isArray(ex.leaders)) {
+      const rowsHtml = ex.leaders.map(l => `
+        <div class="bot-leader-row">
+          <span><strong>#${l.rank}</strong> ${escapeHtml(l.name)}</span>
+          <span>Sv.${l.level} • ${l.xp} XP</span>
+        </div>
+      `).join('');
+      return `
+        <div class="bot-card-box">
+          <div class="bot-card-title"><i class="fa-solid fa-trophy"></i> Sunucu Sıralaması</div>
+          ${rowsHtml}
+        </div>
+      `;
+    }
+    return `<div class="msg-text">${linkify(escapeHtml(m.content || ''))}</div>`;
   }
   if (m.msg_type === 'poll') {
     return buildPollBodyHTML(m);
@@ -3908,14 +4021,20 @@ function appendMessage(m, skipPanelRefresh = false) {
   if (welcome) welcome.remove();
 
   messagesStore[m.id] = m;
-  const isMe = m.sender === currentUser.handle || m.sender === currentUser.username;
+  const isBotMsg = m.msg_type === 'bot';
+  const isMe = !isBotMsg && (m.sender === currentUser.handle || m.sender === currentUser.username);
+  const botExtra = (isBotMsg && m.extra_data) ? m.extra_data : {};
+  const isFramelessMedia = !m.deleted && ((m.msg_type === 'gif' && !!m.file_url) || (m.msg_type === 'image' && !!m.file_url && !m.content));
   const row = document.createElement('div');
-  row.className = `message-row ${isMe ? 'me' : 'other'}`;
+  row.className = `message-row ${isMe ? 'me' : 'other'}${isBotMsg ? ' bot-msg' : ''}`;
   row.dataset.msgId = m.id;
+  if (isBotMsg && botExtra.bot_color) {
+    row.style.setProperty('--bot-color', botExtra.bot_color);
+  }
 
   const timeStr = m.timestamp ? m.timestamp.split(' ')[1].slice(0, 5) : '';
   const displaySender = m.sender ? m.sender.split('#')[0] : '';
-  const senderProf = getProfileFor(m.sender);
+  const senderProf = isBotMsg ? null : getProfileFor(m.sender);
   const senderTitle = senderProf && senderProf.status_text ? `title="${escapeHtml(senderProf.status_text)}"` : '';
 
   let replyHTML = '';
@@ -3928,10 +4047,14 @@ function appendMessage(m, skipPanelRefresh = false) {
     `;
   }
 
+  const senderHeaderHtml = isBotMsg
+    ? `<span class="bot-sender-head"><span class="sender-name" style="color: ${escapeHtml(botExtra.bot_color || 'var(--accent)')}">${escapeHtml(displaySender || 'Sunucu Botu')}</span><span class="bot-tag-pill">BOT</span></span>`
+    : (!isMe && !activeChat.isDirect ? `<span class="sender-name clickable-sender" ${senderTitle} style="color: ${stringToColor(displaySender)}">${escapeHtml(displaySender)}</span>` : '');
+
   row.innerHTML = `
     <div class="msg-bubble-wrap">
-      <div class="message-bubble bubble">
-        ${!isMe && !activeChat.isDirect ? `<span class="sender-name clickable-sender" ${senderTitle} style="color: ${stringToColor(displaySender)}">${escapeHtml(displaySender)}</span>` : ''}
+      <div class="message-bubble bubble ${isFramelessMedia ? 'media-frameless' : ''}">
+        ${senderHeaderHtml}
         ${replyHTML}
         <div class="bubble-body">${buildMessageBodyHTML(m)}</div>
         <div class="bubble-meta">
@@ -3943,18 +4066,23 @@ function appendMessage(m, skipPanelRefresh = false) {
       </div>
       <div class="msg-actions">${renderMessageActionsHTML(m, isMe)}</div>
     </div>
-    ${!isMe ? `<div class="avatar msg-sender-avatar" data-sender-handle="${escapeHtml(m.sender || '')}" title="${escapeHtml(displaySender)}"></div>` : ''}
+    ${!isMe ? `<div class="avatar msg-sender-avatar ${isBotMsg ? 'bot-avatar-badge' : ''}" data-sender-handle="${escapeHtml(m.sender || '')}" title="${escapeHtml(displaySender)}"></div>` : ''}
   `;
 
   messagesContainer.appendChild(row);
-  if (!isMe && m.sender) {
+  if (!isMe) {
     const msgAvatarEl = row.querySelector('.msg-sender-avatar');
     if (msgAvatarEl) {
-      setAvatarElement(msgAvatarEl, displaySender, senderProf && senderProf.color, senderProf && senderProf.avatar_url);
-      msgAvatarEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openUserProfileCard(m.sender);
-      });
+      if (isBotMsg) {
+        msgAvatarEl.innerHTML = `<i class="fa-solid ${escapeHtml(botExtra.bot_icon || 'fa-robot')}"></i>`;
+        msgAvatarEl.style.background = botExtra.bot_color || '#6366f1';
+      } else if (m.sender) {
+        setAvatarElement(msgAvatarEl, displaySender, senderProf && senderProf.color, senderProf && senderProf.avatar_url);
+        msgAvatarEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openUserProfileCard(m.sender);
+        });
+      }
     }
   }
   const senderLabelEl = row.querySelector('.sender-name.clickable-sender');
@@ -5107,7 +5235,7 @@ function openUserProfileCard(handleOrName) {
     pcardStatusDot.className = `pcard-status-dot ${isOnline ? 'online' : 'offline'}`;
   }
   if (pcardOnlineLabel) {
-    pcardOnlineLabel.textContent = isOnline ? '🟢 Çevrimiçi' : '⚫ Çevrimdışı';
+    pcardOnlineLabel.textContent = isOnline ? 'Çevrimiçi' : 'Çevrimdışı';
   }
   if (pcardName) pcardName.textContent = displayName;
   if (pcardTag) pcardTag.textContent = tagNum || '#0000';
@@ -6705,38 +6833,6 @@ function setupEventListeners() {
 
   if (openProfileBtn) openProfileBtn.addEventListener('click', openProfileModal);
   if (editProfileBtn) editProfileBtn.addEventListener('click', openProfileModal);
-  if (railSpotifyBtn) {
-    railSpotifyBtn.addEventListener('click', () => {
-      openProfileModal();
-      setTimeout(() => {
-        const sec = document.getElementById('spotify-profile-section');
-        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 60);
-    });
-  }
-  if (railYoutubeBtn) {
-    railYoutubeBtn.addEventListener('click', () => {
-      openMiniMediaWindow('youtube');
-    });
-  }
-  const railTwitchBtnEl = document.getElementById('rail-twitch-btn');
-  if (railTwitchBtnEl) {
-    railTwitchBtnEl.addEventListener('click', () => {
-      openMiniMediaWindow('twitch');
-    });
-  }
-  ['rail-discord-btn', 'rail-steam-btn', 'rail-netflix-btn'].forEach(btnId => {
-    const btn = document.getElementById(btnId);
-    if (btn) {
-      btn.addEventListener('click', () => {
-        openProfileModal();
-        setTimeout(() => {
-          const sec = document.getElementById('other-apps-section');
-          if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 60);
-      });
-    }
-  });
   if (mmTabYoutube) mmTabYoutube.addEventListener('click', () => setMiniMediaPlatform('youtube'));
   if (mmTabTwitch) mmTabTwitch.addEventListener('click', () => setMiniMediaPlatform('twitch'));
   if (miniMediaOpenBtn && miniMediaInput) {
@@ -7451,9 +7547,13 @@ function setupEventListeners() {
       const rName = newRoomName ? newRoomName.value.trim() : '';
       const rDesc = newRoomDesc ? newRoomDesc.value.trim() : '';
       if (rName.length < 2) {
-        showToast('Oda adı en az 2 karakter olmalıdır.');
+        showToast('Sunucu adı en az 2 karakter olmalıdır.');
         return;
       }
+      const initialBots = {};
+      document.querySelectorAll('#create-room-bots-grid input[data-create-bot]').forEach(cb => {
+        initialBots[cb.dataset.createBot] = !!cb.checked;
+      });
       createRoomSubmitBtn.disabled = true;
       try {
         const res = await fetch('/api/rooms/create', {
@@ -7463,7 +7563,8 @@ function setupEventListeners() {
             name: rName,
             description: rDesc,
             icon: selectedCreateRoomIcon,
-            created_by: currentUser.handle
+            created_by: currentUser.handle,
+            bots: initialBots
           })
         });
         const data = await res.json();
@@ -7480,15 +7581,252 @@ function setupEventListeners() {
           }
           showToast(invUrl
             ? `"${data.room.name}" oluşturuldu! Davet linki kopyalandı.`
-            : `"${data.room.name}" odası oluşturuldu!`);
+            : `"${data.room.name}" sunucusu oluşturuldu!`);
           await switchChat(data.room.id, data.room.name, false);
         } else {
-          showToast(data.error || 'Oda oluşturulamadı.');
+          showToast(data.error || 'Sunucu oluşturulamadı.');
         }
       } catch (e) {
-        showToast('Oda oluşturulurken bağlantı hatası oluştu.');
+        showToast('Sunucu oluşturulurken bağlantı hatası oluştu.');
       } finally {
         createRoomSubmitBtn.disabled = false;
+      }
+    });
+  }
+
+  // Server Bots & Features Settings Modal
+  let currentServerSettingsState = null;
+  const switchSrvTab = (tabName) => {
+    document.querySelectorAll('[data-srv-tab]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.srvTab === tabName);
+    });
+    ['bots', 'features', 'members'].forEach(p => {
+      const pane = document.getElementById(`srv-pane-${p}`);
+      if (pane) pane.style.display = p === tabName ? 'block' : 'none';
+    });
+  };
+  document.querySelectorAll('[data-srv-tab]').forEach(btn => {
+    btn.addEventListener('click', () => switchSrvTab(btn.dataset.srvTab));
+  });
+
+  const renderServerSettingsContent = (st) => {
+    currentServerSettingsState = st;
+    if (!st || !st.room) return;
+    const isOwner = !!st.is_owner;
+    const room = st.room;
+    if (srvModalTitle) srvModalTitle.textContent = `${room.name} — Botlar & Özellikler`;
+
+    if (srvBotsList) {
+      srvBotsList.innerHTML = '';
+      const catalog = Array.isArray(st.catalog) ? st.catalog : [];
+      const botsMap = st.bots || {};
+      catalog.forEach(bot => {
+        const enabled = !!botsMap[bot.id];
+        const card = document.createElement('div');
+        card.className = `bot-card-item ${enabled ? 'enabled' : ''}`;
+        const cmdsHtml = Array.isArray(bot.commands) && bot.commands.length
+          ? `<div class="bot-cmds-row">${bot.commands.map(c => `<button type="button" class="bot-cmd-chip" data-bot-cmd="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div>`
+          : '';
+        card.innerHTML = `
+          <div class="bot-card-top">
+            <span class="bot-card-icon" style="background:${escapeHtml(bot.color || '#6366f1')}"><i class="fa-solid ${escapeHtml(bot.icon || 'fa-robot')}"></i></span>
+            <div class="bot-card-meta">
+              <strong>${escapeHtml(bot.name)}</strong>
+              <small>${escapeHtml(bot.description)}</small>
+            </div>
+            <label class="bot-switch" title="${isOwner ? 'Botu Aç / Kapat' : 'Sadece sunucu kurucusu değiştirebilir'}">
+              <input type="checkbox" data-bot-toggle="${escapeHtml(bot.id)}" ${enabled ? 'checked' : ''} ${isOwner ? '' : 'disabled'}>
+              <span class="bot-slider"></span>
+            </label>
+          </div>
+          ${cmdsHtml}
+        `;
+        const toggleInput = card.querySelector(`input[data-bot-toggle="${bot.id}"]`);
+        if (toggleInput && isOwner) {
+          toggleInput.addEventListener('change', async () => {
+            const nextBots = { ...(currentServerSettingsState.bots || {}), [bot.id]: toggleInput.checked };
+            try {
+              const res = await fetch(`/api/rooms/${encodeURIComponent(room.id)}/settings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ handle: currentUser.handle, bots: nextBots })
+              });
+              const updated = await res.json();
+              if (updated.ok) {
+                renderServerSettingsContent(updated);
+                showToast(`${bot.name} ${toggleInput.checked ? 'eklendi' : 'kaldırıldı'}.`);
+              } else {
+                toggleInput.checked = !toggleInput.checked;
+                showToast(updated.error || 'Bot güncellenemedi.');
+              }
+            } catch (err) {
+              toggleInput.checked = !toggleInput.checked;
+              showToast('Bot ayarı kaydedilemedi.');
+            }
+          });
+        }
+        card.querySelectorAll('.bot-cmd-chip').forEach(chip => {
+          chip.addEventListener('click', () => {
+            if (messageInput) {
+              messageInput.value = chip.dataset.botCmd + ' ';
+              messageInput.focus();
+            }
+            if (serverSettingsModal) serverSettingsModal.style.display = 'none';
+          });
+        });
+        srvBotsList.appendChild(card);
+      });
+    }
+
+    if (srvNameInput) { srvNameInput.value = room.name || ''; srvNameInput.disabled = !isOwner; }
+    if (srvDescInput) { srvDescInput.value = room.description || ''; srvDescInput.disabled = !isOwner; }
+    if (srvWelcomeInput) { srvWelcomeInput.value = st.welcome_message || ''; srvWelcomeInput.disabled = !isOwner; }
+    if (srvRulesInput) { srvRulesInput.value = st.rules || ''; srvRulesInput.disabled = !isOwner; }
+    if (srvSlowmodeSelect) { srvSlowmodeSelect.value = String(st.slowmode_seconds || 0); srvSlowmodeSelect.disabled = !isOwner; }
+    if (srvBannedWordsInput) { srvBannedWordsInput.value = st.banned_words || ''; srvBannedWordsInput.disabled = !isOwner; }
+    if (srvInviteLinkInput) {
+      srvInviteLinkInput.value = room.invite_code
+        ? `${location.origin}/?join=${encodeURIComponent(room.id)}&code=${encodeURIComponent(room.invite_code)}`
+        : '';
+    }
+    if (srvRegenInviteBtn) srvRegenInviteBtn.style.display = isOwner ? 'inline-flex' : 'none';
+    if (srvSaveSettingsBtn) srvSaveSettingsBtn.style.display = isOwner ? 'flex' : 'none';
+
+    if (srvMembersList) {
+      srvMembersList.innerHTML = '';
+      const members = Array.isArray(st.members) ? st.members : [];
+      members.forEach(mem => {
+        const mRow = document.createElement('div');
+        mRow.className = 'srv-member-row';
+        mRow.innerHTML = `
+          <div class="avatar msg-sender-avatar" data-srv-av="1"></div>
+          <div class="srv-member-info">
+            <div class="srv-member-name">
+              <span>${escapeHtml(mem.username)}</span>
+              ${mem.is_owner ? '<span class="srv-owner-badge"><i class="fa-solid fa-crown"></i> Kurucu</span>' : ''}
+            </div>
+            <div class="srv-member-sub">
+              ${mem.online ? 'Çevrimiçi' : 'Çevrimdışı'} • Sv.${mem.level || 1} (${mem.xp || 0} XP)
+            </div>
+          </div>
+          ${(isOwner && !mem.is_owner) ? `<button type="button" class="feature-btn-danger-outline" data-kick-handle="${escapeHtml(mem.handle)}"><i class="fa-solid fa-user-xmark"></i> Çıkar</button>` : ''}
+        `;
+        const avEl = mRow.querySelector('[data-srv-av="1"]');
+        if (avEl) setAvatarElement(avEl, mem.username, mem.color, mem.avatar_url);
+        const kickBtn = mRow.querySelector('[data-kick-handle]');
+        if (kickBtn) {
+          kickBtn.addEventListener('click', async () => {
+            if (!confirm(`${mem.username} sunucudan çıkarılsın mı?`)) return;
+            try {
+              const res = await fetch(`/api/rooms/${encodeURIComponent(room.id)}/kick`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ handle: currentUser.handle, target_handle: mem.handle })
+              });
+              const updated = await res.json();
+              if (updated.ok) {
+                renderServerSettingsContent(updated);
+                showToast(`${mem.username} sunucudan çıkarıldı.`);
+              } else {
+                showToast(updated.error || 'Üye çıkarılamadı.');
+              }
+            } catch (err) {
+              showToast('Üye çıkarılırken hata oluştu.');
+            }
+          });
+        }
+        srvMembersList.appendChild(mRow);
+      });
+    }
+  };
+
+  window.openServerSettingsModal = async (roomId) => {
+    const targetId = roomId || activeChat.id;
+    if (!targetId || activeChat.isDirect) return;
+    try {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(targetId)}/settings?handle=${encodeURIComponent(currentUser.handle || '')}`);
+      const st = await res.json();
+      if (!st.ok) {
+        showToast(st.error || 'Sunucu ayarları alınamadı.');
+        return;
+      }
+      renderServerSettingsContent(st);
+      switchSrvTab('bots');
+      if (serverSettingsModal) serverSettingsModal.style.display = 'flex';
+    } catch (e) {
+      showToast('Sunucu ayarlarına bağlanılamadı.');
+    }
+  };
+
+  if (serverBotsBtn) {
+    serverBotsBtn.addEventListener('click', () => window.openServerSettingsModal(activeChat.id));
+  }
+  if (closeServerSettingsBtn && serverSettingsModal) {
+    closeServerSettingsBtn.addEventListener('click', () => { serverSettingsModal.style.display = 'none'; });
+    serverSettingsModal.addEventListener('click', (e) => {
+      if (e.target === serverSettingsModal) serverSettingsModal.style.display = 'none';
+    });
+  }
+  if (srvCopyInviteBtn && srvInviteLinkInput) {
+    srvCopyInviteBtn.addEventListener('click', () => {
+      if (!srvInviteLinkInput.value) return;
+      navigator.clipboard.writeText(srvInviteLinkInput.value).then(() => {
+        showToast('Davet bağlantısı kopyalandı.');
+      }).catch(() => showToast(srvInviteLinkInput.value));
+    });
+  }
+  if (srvRegenInviteBtn) {
+    srvRegenInviteBtn.addEventListener('click', async () => {
+      if (!currentServerSettingsState || !currentServerSettingsState.room) return;
+      const rid = currentServerSettingsState.room.id;
+      try {
+        const res = await fetch(`/api/rooms/${encodeURIComponent(rid)}/regenerate_invite`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handle: currentUser.handle })
+        });
+        const data = await res.json();
+        if (data.ok && data.invite_code) {
+          currentServerSettingsState.room.invite_code = data.invite_code;
+          if (srvInviteLinkInput) {
+            srvInviteLinkInput.value = `${location.origin}/?join=${encodeURIComponent(rid)}&code=${encodeURIComponent(data.invite_code)}`;
+          }
+          showToast('Yeni davet bağlantısı oluşturuldu.');
+        } else {
+          showToast(data.error || 'Link yenilenemedi.');
+        }
+      } catch (e) {
+        showToast('Link yenilenirken hata oluştu.');
+      }
+    });
+  }
+  if (srvSaveSettingsBtn) {
+    srvSaveSettingsBtn.addEventListener('click', async () => {
+      if (!currentServerSettingsState || !currentServerSettingsState.room) return;
+      const rid = currentServerSettingsState.room.id;
+      try {
+        const res = await fetch(`/api/rooms/${encodeURIComponent(rid)}/settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            handle: currentUser.handle,
+            name: srvNameInput ? srvNameInput.value.trim() : '',
+            description: srvDescInput ? srvDescInput.value.trim() : '',
+            welcome_message: srvWelcomeInput ? srvWelcomeInput.value.trim() : '',
+            rules: srvRulesInput ? srvRulesInput.value.trim() : '',
+            slowmode_seconds: srvSlowmodeSelect ? Number(srvSlowmodeSelect.value || 0) : 0,
+            banned_words: srvBannedWordsInput ? srvBannedWordsInput.value.trim() : ''
+          })
+        });
+        const updated = await res.json();
+        if (updated.ok) {
+          renderServerSettingsContent(updated);
+          showToast('Sunucu ayarları kaydedildi.');
+        } else {
+          showToast(updated.error || 'Ayarlar kaydedilemedi.');
+        }
+      } catch (e) {
+        showToast('Ayarlar kaydedilirken hata oluştu.');
       }
     });
   }
@@ -7640,9 +7978,10 @@ function setupEventListeners() {
       setSidebarFilter('rooms');
     });
   }
-  if (mobNavYoutube) {
-    mobNavYoutube.addEventListener('click', () => {
-      if (railYoutubeBtn) railYoutubeBtn.click();
+  if (mobNavSettings) {
+    mobNavSettings.addEventListener('click', () => {
+      if (railThemeBtn) railThemeBtn.click();
+      else if (themeModal) themeModal.style.display = 'flex';
     });
   }
   if (mobNavSearch) {
