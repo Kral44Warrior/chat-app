@@ -1378,7 +1378,16 @@ let watchStreamReceivedAt = {};
 let pendingJumpStreamId = null;
 let unlockedRoomIds = new Set();
 let pendingPasswordRoom = null;
-let selectedCreateRoomIcon = '🔥';
+let selectedCreateRoomIcon = 'fa-hashtag';
+let copyInviteBtn = null;
+
+function renderRoomIconHtml(icon) {
+  const val = (icon || '').trim();
+  if (val.startsWith('fa-')) {
+    return `<i class="fa-solid ${escapeHtml(val)}"></i>`;
+  }
+  return escapeHtml(val || '💬');
+}
 let voiceRoomsMap = {};
 let currentVoiceRoomId = null;
 let voiceLocalStream = null;
@@ -1836,7 +1845,7 @@ let broadcastAlertContainer;
 let railAddRoomBtn, deleteRoomBtn, headerVoiceBtn;
 let voiceChannelBox, voiceChannelTitle, voiceChannelCount, voiceChannelMembers, voiceJoinBtn, voiceActiveControls, voiceMuteBtn, voiceDeafenBtn, voiceLeaveBtn, voiceRemoteAudios;
 let gifBtn, gifPicker, closeGifPickerBtn, gifSearchInput, gifCatChips, gifGrid;
-let createRoomModal, closeCreateRoomBtn, newRoomIconPicker, newRoomName, newRoomDesc, newRoomPassword, createRoomSubmitBtn;
+let createRoomModal, closeCreateRoomBtn, newRoomIconPicker, newRoomName, newRoomDesc, createRoomSubmitBtn;
 let roomPasswordModal, closeRoomPwBtn, roomPwTitle, roomPwInput, roomPwSubmitBtn;
 let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardStatusDot, pcardOnlineLabel, pcardName, pcardTag, pcardStatusText, pcardSpotifyBox, pcardYoutubeBox, pcardTwitchBox, pcardDmBtn, pcardVoiceBtn, pcardVideoBtn, pcardAddFriendBtn, pcardEditSelfBtn;
 let navChatsBtn, navRoomsBtn, navPeopleBtn, navUnreadPill, navOnlinePill, sidebarAddRoomBtn;
@@ -1923,6 +1932,7 @@ function cacheDomElements() {
   saveProfileBtn = document.getElementById('save-profile-btn');
   broadcastAlertContainer = document.getElementById('broadcast-alert-container');
   railAddRoomBtn = document.getElementById('rail-add-room-btn');
+  copyInviteBtn = document.getElementById('copy-invite-btn');
   deleteRoomBtn = document.getElementById('delete-room-btn');
   headerVoiceBtn = document.getElementById('header-voice-btn');
   voiceChannelBox = document.getElementById('voice-channel-box');
@@ -1946,7 +1956,6 @@ function cacheDomElements() {
   newRoomIconPicker = document.getElementById('new-room-icon-picker');
   newRoomName = document.getElementById('new-room-name');
   newRoomDesc = document.getElementById('new-room-desc');
-  newRoomPassword = document.getElementById('new-room-password');
   createRoomSubmitBtn = document.getElementById('create-room-submit-btn');
   roomPasswordModal = document.getElementById('room-password-modal');
   closeRoomPwBtn = document.getElementById('close-room-pw-btn');
@@ -2590,8 +2599,31 @@ function enterApp() {
   loadProfiles();
 
   renderRoomsList();
-  loadRooms().finally(() => {
+  loadRooms().finally(async () => {
     connectWebSocket();
+    const urlParams = new URLSearchParams(location.search);
+    const joinRoomId = urlParams.get('join');
+    const joinCode = urlParams.get('code');
+    if (joinRoomId && joinCode) {
+      try {
+        const res = await fetch('/api/rooms/join_invite', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room_id: joinRoomId, code: joinCode, handle: currentUser.handle })
+        });
+        const jData = await res.json();
+        if (jData.ok && jData.room) {
+          if (Array.isArray(jData.rooms)) rooms = jData.rooms;
+          renderRoomsList();
+          history.replaceState({}, '', '/');
+          switchChat(jData.room.id, jData.room.name, false);
+          showToast(`${jData.room.name} odasına davetle katıldınız!`);
+          return;
+        } else if (jData.error) {
+          showToast(jData.error);
+        }
+      } catch (e) {}
+    }
     switchChat('genel', 'Genel Sohbet', false);
   });
 }
@@ -2809,7 +2841,7 @@ function handleSocketMessage(data) {
 // ==================== ROOMS & NAVIGATION ====================
 async function loadRooms() {
   try {
-    const res = await fetch('/api/rooms');
+    const res = await fetch(`/api/rooms?handle=${encodeURIComponent(currentUser.handle || '')}`);
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
@@ -2855,10 +2887,10 @@ function renderRoomsList() {
     const voiceCnt = Array.isArray(voiceRoomsMap[r.id]) ? voiceRoomsMap[r.id].length : 0;
 
     item.innerHTML = `
-      <div class="avatar" style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">${r.icon || '💬'}</div>
+      <div class="avatar room-avatar-icon">${renderRoomIconHtml(r.icon)}</div>
       <div class="chat-item-info">
         <div class="top-row">
-          <span class="name">${escapeHtml(r.name)} ${r.has_password ? '<i class="fa-solid fa-lock" style="font-size:10px;opacity:0.75;"></i>' : ''}</span>
+          <span class="name">${escapeHtml(r.name)} ${r.invite_only ? '<i class="fa-solid fa-link" style="font-size:10px;opacity:0.75;" title="Davet Linkiyle Özel Oda"></i>' : ''}</span>
           <span class="time">${voiceCnt > 0 ? `<span class="voice-room-pill"><i class="fa-solid fa-volume-high"></i> ${voiceCnt}</span>` : ''}</span>
         </div>
         <div class="bottom-row">
@@ -2971,8 +3003,8 @@ function updateRightInfoPanel() {
   } else {
     const roomObj = rooms.find(r => r.id === activeChat.id);
     if (rpanelAvatar) {
-      rpanelAvatar.textContent = (roomObj && roomObj.icon) || '💬';
-      rpanelAvatar.style.background = 'linear-gradient(135deg, #6366f1, #8b5cf6)';
+      rpanelAvatar.innerHTML = renderRoomIconHtml(roomObj && roomObj.icon);
+      rpanelAvatar.style.background = '#2563eb';
     }
     if (rpanelTitle) rpanelTitle.textContent = activeChat.name;
     const voiceCnt = Array.isArray(voiceRoomsMap[activeChat.id]) ? voiceRoomsMap[activeChat.id].length : 0;
@@ -3195,11 +3227,23 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
   updateBadge(roomId);
 
   if (activeChatTitle) activeChatTitle.textContent = name;
+  const roomObjForHeader = !isDirect ? rooms.find(r => r.id === roomId) : null;
   if (deleteRoomBtn) {
-    const roomObj = !isDirect ? rooms.find(r => r.id === roomId) : null;
     const isDefault = ['genel', 'teknoloji', 'oyun', 'muzik'].includes(roomId);
-    const canDelete = !!(roomObj && !isDefault && roomObj.created_by && roomObj.created_by.toLowerCase() === currentUser.handle.toLowerCase());
+    const canDelete = !!(roomObjForHeader && !isDefault && roomObjForHeader.created_by && roomObjForHeader.created_by.toLowerCase() === currentUser.handle.toLowerCase());
     deleteRoomBtn.style.display = canDelete ? 'inline-flex' : 'none';
+  }
+  if (copyInviteBtn) {
+    const hasInv = !!(roomObjForHeader && roomObjForHeader.invite_code);
+    copyInviteBtn.style.display = hasInv ? 'inline-flex' : 'none';
+    copyInviteBtn.onclick = hasInv ? () => {
+      const invUrl = `${location.origin}/?join=${encodeURIComponent(roomObjForHeader.id)}&code=${encodeURIComponent(roomObjForHeader.invite_code)}`;
+      navigator.clipboard.writeText(invUrl).then(() => {
+        showToast('Davet linki kopyalandı! Sadece linke sahip olanlar katılabilir.');
+      }).catch(() => {
+        showToast(invUrl);
+      });
+    } : null;
   }
   if (isDirect) {
     const prof = getProfileFor(recipient || name);
@@ -3208,13 +3252,13 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
     }
     updateActiveChatStatus();
   } else {
-    const roomObj = rooms.find(r => r.id === roomId);
+    const roomObj = roomObjForHeader;
     if (activeChatAvatar) {
-      activeChatAvatar.textContent = (roomObj && roomObj.icon) || '💬';
-      activeChatAvatar.style.background = '#3b82f6';
+      activeChatAvatar.innerHTML = renderRoomIconHtml(roomObj && roomObj.icon);
+      activeChatAvatar.style.background = '#2563eb';
     }
     if (activeChatStatus) {
-      const lockTxt = (roomObj && roomObj.has_password) ? '🔒 Özel Oda • ' : '';
+      const lockTxt = (roomObj && roomObj.invite_only) ? 'Davetle Özel Oda • ' : '';
       activeChatStatus.textContent = lockTxt + ((roomObj && roomObj.description) || 'Herkes için sohbet odası');
     }
   }
@@ -7378,18 +7422,20 @@ function setupEventListeners() {
     });
   }
 
-  // Custom Private Rooms Listeners
+  // Custom Invite-Only Rooms Listeners
   if (railAddRoomBtn && createRoomModal) {
     railAddRoomBtn.addEventListener('click', () => {
       if (newRoomName) newRoomName.value = '';
       if (newRoomDesc) newRoomDesc.value = '';
-      if (newRoomPassword) newRoomPassword.value = '';
       createRoomModal.style.display = 'flex';
       setTimeout(() => { if (newRoomName) newRoomName.focus(); }, 60);
     });
   }
   if (closeCreateRoomBtn && createRoomModal) {
     closeCreateRoomBtn.addEventListener('click', () => { createRoomModal.style.display = 'none'; });
+    createRoomModal.addEventListener('click', (e) => {
+      if (e.target === createRoomModal) createRoomModal.style.display = 'none';
+    });
   }
   if (newRoomIconPicker) {
     newRoomIconPicker.addEventListener('click', (e) => {
@@ -7397,14 +7443,13 @@ function setupEventListeners() {
       if (!opt) return;
       document.querySelectorAll('.room-icon-opt').forEach(b => b.classList.remove('active'));
       opt.classList.add('active');
-      selectedCreateRoomIcon = opt.dataset.roomIcon || '🔥';
+      selectedCreateRoomIcon = opt.dataset.roomIcon || 'fa-hashtag';
     });
   }
   if (createRoomSubmitBtn) {
     createRoomSubmitBtn.addEventListener('click', async () => {
       const rName = newRoomName ? newRoomName.value.trim() : '';
       const rDesc = newRoomDesc ? newRoomDesc.value.trim() : '';
-      const rPass = newRoomPassword ? newRoomPassword.value.trim() : '';
       if (rName.length < 2) {
         showToast('Oda adı en az 2 karakter olmalıdır.');
         return;
@@ -7418,7 +7463,6 @@ function setupEventListeners() {
             name: rName,
             description: rDesc,
             icon: selectedCreateRoomIcon,
-            password: rPass,
             created_by: currentUser.handle
           })
         });
@@ -7428,7 +7472,15 @@ function setupEventListeners() {
           if (Array.isArray(data.rooms)) rooms = data.rooms;
           renderRoomsList();
           if (createRoomModal) createRoomModal.style.display = 'none';
-          showToast(`${data.room.icon} "${data.room.name}" odası oluşturuldu!`);
+          const invUrl = data.room.invite_code
+            ? `${location.origin}/?join=${encodeURIComponent(data.room.id)}&code=${encodeURIComponent(data.room.invite_code)}`
+            : '';
+          if (invUrl && navigator.clipboard) {
+            navigator.clipboard.writeText(invUrl).catch(() => {});
+          }
+          showToast(invUrl
+            ? `"${data.room.name}" oluşturuldu! Davet linki kopyalandı.`
+            : `"${data.room.name}" odası oluşturuldu!`);
           await switchChat(data.room.id, data.room.name, false);
         } else {
           showToast(data.error || 'Oda oluşturulamadı.');

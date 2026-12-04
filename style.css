@@ -7042,3 +7042,87 @@ body.light-theme .message-row.me .msg-edited-badge {
 .mob-nav-btn.active {
   color: #2563eb !important;
 }
+
+/* ===== Clean Vector Room Icon Picker, Invite-Only Note & UI Polish ===== */
+.room-icon-picker {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+.room-icon-opt {
+  width: 100% !important;
+  height: 42px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--border-color) !important;
+  background: var(--bg-sidebar) !important;
+  color: var(--text-muted) !important;
+  font-size: 16px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.room-icon-opt:hover {
+  color: var(--text-main) !important;
+  border-color: rgba(37, 99, 235, 0.5) !important;
+}
+
+.room-icon-opt.active {
+  background: rgba(37, 99, 235, 0.16) !important;
+  border-color: #2563eb !important;
+  color: #60a5fa !important;
+}
+
+.invite-only-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.invite-only-note i {
+  color: #60a5fa;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.room-avatar-icon {
+  background: #27272f !important;
+  color: #e4e4e7 !important;
+  font-size: 15px !important;
+}
+
+.chat-item.active .room-avatar-icon {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+/* Subtle Slate/Indigo UI Refresh */
+.create-room-modal-card {
+  max-width: 440px !important;
+  border-radius: 16px !important;
+}
+
+.chat-header {
+  border-bottom: 1px solid var(--border-color);
+  backdrop-filter: blur(8px);
+}
+
+.chat-input-bar {
+  border-top: 1px solid var(--border-color);
+  gap: 8px;
+}
+
+.input-wrapper {
+  background: var(--bg-input) !important;
+  border: 1px solid var(--border-color);
+}

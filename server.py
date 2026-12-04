@@ -138,17 +138,28 @@ def init_db():
             is_direct INTEGER DEFAULT 0,
             password TEXT DEFAULT '',
             created_by TEXT DEFAULT '',
+            invite_code TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
     for room_col in [
         "ALTER TABLE rooms ADD COLUMN password TEXT DEFAULT ''",
         "ALTER TABLE rooms ADD COLUMN created_by TEXT DEFAULT ''",
+        "ALTER TABLE rooms ADD COLUMN invite_code TEXT DEFAULT ''",
     ]:
         try:
             cursor.execute(room_col)
         except Exception:
             pass
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS room_members (
+            room_id TEXT NOT NULL,
+            handle TEXT NOT NULL,
+            joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (room_id, handle)
+        )
+    """)
 
     # Mesajlar tablosu
     cursor.execute("""
@@ -665,21 +676,36 @@ CURATED_GIFS = [
     {"id": "g28", "title": "Selam Millet", "category": "populer", "tags": "selam merhaba hey populer el salla", "url": "https://media.giphy.com/media/ASd0Ukj0y3qMM/giphy.gif"},
 ]
 
-def get_rooms_list_db() -> list:
+def get_rooms_list_db(handle: str = "") -> list:
+    clean_h = (handle or "").strip().lower()
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    cursor.execute("SELECT id, name, description, icon, is_direct, password, created_by FROM rooms WHERE is_direct = 0 ORDER BY created_at ASC")
+    member_room_ids = set()
+    if clean_h:
+        cursor.execute("SELECT room_id FROM room_members WHERE LOWER(handle) = ?", (clean_h,))
+        member_room_ids = {r["room_id"] for r in cursor.fetchall()}
+
+    cursor.execute("SELECT id, name, description, icon, is_direct, password, created_by, invite_code FROM rooms WHERE is_direct = 0 ORDER BY created_at ASC")
     res = []
     for row in cursor.fetchall():
+        rid = row["id"]
+        inv = (row["invite_code"] or "").strip()
+        owner = (row["created_by"] or "").strip()
+        is_default = rid in DEFAULT_ROOM_IDS
+        is_member = bool(clean_h and (owner.lower() == clean_h or rid in member_room_ids))
+        if not is_default and inv and not is_member:
+            continue
         res.append({
-            "id": row["id"],
+            "id": rid,
             "name": row["name"],
             "description": row["description"] or "",
-            "icon": row["icon"] or "💬",
+            "icon": row["icon"] or "fa-hashtag",
             "is_direct": row["is_direct"],
             "has_password": bool((row["password"] or "").strip()),
-            "created_by": row["created_by"] or "",
+            "invite_only": bool(inv),
+            "invite_code": inv if (is_member or not inv) else "",
+            "created_by": owner,
         })
     conn.close()
     return res
@@ -926,14 +952,14 @@ def get_js():
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 @app.get("/api/rooms")
-def get_rooms():
-    return get_rooms_list_db()
+def get_rooms(handle: str = ""):
+    return get_rooms_list_db(handle)
 
 @app.post("/api/rooms/create")
 async def create_custom_room(payload: dict = Body(...)):
     name = str(payload.get("name", "") or "").strip()[:36]
     description = str(payload.get("description", "") or "").strip()[:90]
-    icon = str(payload.get("icon", "🔥") or "🔥").strip()[:8]
+    icon = str(payload.get("icon", "fa-hashtag") or "fa-hashtag").strip()[:32]
     password = str(payload.get("password", "") or "").strip()[:32]
     created_by = str(payload.get("created_by", "") or "").strip()[:60]
 
@@ -941,22 +967,57 @@ async def create_custom_room(payload: dict = Body(...)):
         return {"ok": False, "error": "Oda adı en az 2 karakter olmalıdır."}
 
     room_id = f"room_{uuid.uuid4().hex[:8]}"
+    invite_code = uuid.uuid4().hex[:10]
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO rooms (id, name, description, icon, is_direct, password, created_by)
-        VALUES (?, ?, ?, ?, 0, ?, ?)
-    """, (room_id, name, description or "Özel sohbet odası", icon, password, created_by))
+        INSERT INTO rooms (id, name, description, icon, is_direct, password, created_by, invite_code)
+        VALUES (?, ?, ?, ?, 0, ?, ?, ?)
+    """, (room_id, name, description or "Davet linkiyle özel sohbet odası", icon, password, created_by, invite_code))
+    if created_by:
+        cursor.execute("INSERT OR IGNORE INTO room_members (room_id, handle) VALUES (?, ?)", (room_id, created_by))
     conn.commit()
     conn.close()
 
-    rooms_list = get_rooms_list_db()
+    rooms_list = get_rooms_list_db(created_by)
     created_room = next((r for r in rooms_list if r["id"] == room_id), {
         "id": room_id, "name": name, "description": description, "icon": icon,
-        "is_direct": 0, "has_password": bool(password), "created_by": created_by
+        "is_direct": 0, "has_password": bool(password), "invite_only": True,
+        "invite_code": invite_code, "created_by": created_by
     })
-    await manager.broadcast_all({"type": "rooms_updated", "rooms": rooms_list})
+    if created_by:
+        await manager.send_to_user(created_by, {"type": "rooms_updated", "rooms": rooms_list})
     return {"ok": True, "room": created_room, "rooms": rooms_list}
+
+@app.post("/api/rooms/join_invite")
+async def join_room_by_invite(payload: dict = Body(...)):
+    room_id = str(payload.get("room_id", "") or "").strip()
+    code = str(payload.get("code", "") or "").strip()
+    handle = str(payload.get("handle", "") or "").strip()
+    if not room_id or not code or not handle:
+        return {"ok": False, "error": "Geçersiz davet bağlantısı."}
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name, invite_code FROM rooms WHERE id = ? AND is_direct = 0", (room_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return {"ok": False, "error": "Oda bulunamadı veya silinmiş."}
+    stored_code = (row["invite_code"] or "").strip()
+    if stored_code and code != stored_code:
+        conn.close()
+        return {"ok": False, "error": "Davet kodu geçersiz."}
+
+    cursor.execute("INSERT OR IGNORE INTO room_members (room_id, handle) VALUES (?, ?)", (room_id, handle))
+    conn.commit()
+    conn.close()
+
+    rooms_list = get_rooms_list_db(handle)
+    joined_room = next((r for r in rooms_list if r["id"] == room_id), {"id": room_id, "name": row["name"]})
+    await manager.send_to_user(handle, {"type": "rooms_updated", "rooms": rooms_list})
+    return {"ok": True, "room": joined_room, "rooms": rooms_list}
 
 @app.post("/api/rooms/verify_password")
 def verify_room_password(payload: dict = Body(...)):
@@ -990,6 +1051,7 @@ async def delete_custom_room(room_id: str, handle: str = ""):
         conn.close()
         return {"ok": False, "error": "Bu odayı sadece kurucusu silebilir!"}
     cursor.execute("DELETE FROM rooms WHERE id = ?", (room_id,))
+    cursor.execute("DELETE FROM room_members WHERE room_id = ?", (room_id,))
     cursor.execute("DELETE FROM watch_streams WHERE room_id = ?", (room_id,))
     cursor.execute("DELETE FROM pinned_messages WHERE room_id = ?", (room_id,))
     conn.commit()

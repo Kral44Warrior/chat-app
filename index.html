@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20260415">
+  <link rel="stylesheet" href="/static/style.css?v=20260416">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -358,6 +358,9 @@
           </div>
         </div>
         <div class="chat-header-actions">
+          <button class="icon-btn" id="copy-invite-btn" title="Oda Davet Linkini Kopyala" style="display: none;">
+            <i class="fa-solid fa-link"></i>
+          </button>
           <button class="icon-btn danger-header-btn" id="delete-room-btn" title="Özel Odayı Sil" style="display: none;">
             <i class="fa-solid fa-trash"></i>
           </button>
@@ -1129,16 +1132,16 @@
         <div class="form-group">
           <label data-i18n="create_room_icon">Oda İkonu Seç</label>
           <div class="room-icon-picker" id="new-room-icon-picker">
-            <button type="button" class="room-icon-opt active" data-room-icon="🔥">🔥</button>
-            <button type="button" class="room-icon-opt" data-room-icon="🎮">🎮</button>
-            <button type="button" class="room-icon-opt" data-room-icon="🎧">🎧</button>
-            <button type="button" class="room-icon-opt" data-room-icon="🎬">🎬</button>
-            <button type="button" class="room-icon-opt" data-room-icon="☕">☕</button>
-            <button type="button" class="room-icon-opt" data-room-icon="🚀">🚀</button>
-            <button type="button" class="room-icon-opt" data-room-icon="👑">👑</button>
-            <button type="button" class="room-icon-opt" data-room-icon="⚽">⚽</button>
-            <button type="button" class="room-icon-opt" data-room-icon="🌙">🌙</button>
-            <button type="button" class="room-icon-opt" data-room-icon="🔒">🔒</button>
+            <button type="button" class="room-icon-opt active" data-room-icon="fa-hashtag" title="Genel"><i class="fa-solid fa-hashtag"></i></button>
+            <button type="button" class="room-icon-opt" data-room-icon="fa-gamepad" title="Oyun"><i class="fa-solid fa-gamepad"></i></button>
+            <button type="button" class="room-icon-opt" data-room-icon="fa-headphones" title="Müzik"><i class="fa-solid fa-headphones"></i></button>
+            <button type="button" class="room-icon-opt" data-room-icon="fa-film" title="Sinema"><i class="fa-solid fa-film"></i></button>
+            <button type="button" class="room-icon-opt" data-room-icon="fa-mug-hot" title="Sohbet"><i class="fa-solid fa-mug-hot"></i></button>
+            <button type="button" class="room-icon-opt" data-room-icon="fa-rocket" title="Teknoloji"><i class="fa-solid fa-rocket"></i></button>
+            <button type="button" class="room-icon-opt" data-room-icon="fa-crown" title="VIP"><i class="fa-solid fa-crown"></i></button>
+            <button type="button" class="room-icon-opt" data-room-icon="fa-futbol" title="Spor"><i class="fa-solid fa-futbol"></i></button>
+            <button type="button" class="room-icon-opt" data-room-icon="fa-moon" title="Gece"><i class="fa-solid fa-moon"></i></button>
+            <button type="button" class="room-icon-opt" data-room-icon="fa-lock" title="Özel"><i class="fa-solid fa-lock"></i></button>
           </div>
         </div>
         <div class="form-group">
@@ -1149,9 +1152,9 @@
           <label for="new-room-desc" data-i18n="create_room_desc">Açıklama (İsteğe bağlı)</label>
           <input type="text" id="new-room-desc" class="feature-input" placeholder="Oda hakkında kısa açıklama" maxlength="90">
         </div>
-        <div class="form-group">
-          <label for="new-room-password" data-i18n="create_room_pw">Oda Şifresi (İsteğe bağlı — Boş bırakırsan herkese açık)</label>
-          <input type="password" id="new-room-password" class="feature-input" placeholder="Şifreli özel oda için şifre belirle" maxlength="32">
+        <div class="invite-only-note">
+          <i class="fa-solid fa-link"></i>
+          <span>Oda oluşturulduğunda özel davet linki hazırlanır. Sadece bu linke sahip üyeler katılabilir.</span>
         </div>
         <button type="button" class="btn-primary w-100" id="create-room-submit-btn">
           <i class="fa-solid fa-plus"></i> <span data-i18n="create_room_btn">Odayı Oluştur</span>
@@ -1312,6 +1315,6 @@
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/app.js?v=20260415"></script>
+  <script src="/static/app.js?v=20260416"></script>
 </body>
 </html>
