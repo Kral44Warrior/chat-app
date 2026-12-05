@@ -1,10 +1,12 @@
 import asyncio
 import inspect
+import ipaddress
 import json
 import os
 import random
 import re
 import sqlite3
+import socket
 import time
 import uuid
 import sys
@@ -153,11 +155,39 @@ def init_db():
         "ALTER TABLE rooms ADD COLUMN welcome_message TEXT DEFAULT ''",
         "ALTER TABLE rooms ADD COLUMN slowmode_seconds INTEGER DEFAULT 0",
         "ALTER TABLE rooms ADD COLUMN banned_words TEXT DEFAULT ''",
+        "ALTER TABLE rooms ADD COLUMN room_kind TEXT DEFAULT 'server'",
     ]:
         try:
             cursor.execute(room_col)
         except Exception:
             pass
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS room_invites (
+            id TEXT PRIMARY KEY,
+            room_id TEXT NOT NULL,
+            from_handle TEXT NOT NULL,
+            to_handle TEXT NOT NULL,
+            status TEXT DEFAULT 'pending',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS room_custom_bots (
+            id TEXT PRIMARY KEY,
+            room_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            trigger_cmd TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            reply_text TEXT DEFAULT '',
+            webhook_url TEXT DEFAULT '',
+            icon TEXT DEFAULT 'fa-robot',
+            color TEXT DEFAULT '#6366f1',
+            created_by TEXT DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS room_members (
@@ -761,9 +791,12 @@ BOT_CATALOG = [
 BOT_MAP = {b["id"]: b for b in BOT_CATALOG}
 DEFAULT_BOTS_CONFIG = {b["id"]: False for b in BOT_CATALOG}
 
-SUBCHANNEL_TYPES = {"text", "voice", "poll", "netflix", "facebook"}
+SUBCHANNEL_TYPES = {"text", "quiet", "fun", "announcement", "voice", "poll", "netflix", "facebook"}
 SUBCHANNEL_DEFAULT_ICONS = {
     "text": "fa-hashtag",
+    "quiet": "fa-volume-xmark",
+    "fun": "fa-face-laugh",
+    "announcement": "fa-bullhorn",
     "voice": "fa-volume-high",
     "poll": "fa-square-poll-vertical",
     "netflix": "fa-film",
@@ -822,6 +855,27 @@ def parse_subchannel_config(raw) -> dict:
         "allow_member_links": bool(data.get("allow_member_links", True)),
         "links": clean_links,
     }
+
+def validate_public_webhook_url(raw_url: str) -> str:
+    """Accept only HTTPS webhooks on public hosts, never local-network targets."""
+    from urllib.parse import urlparse
+    value = str(raw_url or "").strip()[:400]
+    parsed = urlparse(value)
+    if parsed.scheme.lower() != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return ""
+    host = parsed.hostname.rstrip(".").lower()
+    if host in {"localhost", "localhost.localdomain"} or "." not in host:
+        return ""
+    try:
+        try:
+            addresses = {ipaddress.ip_address(host)}
+        except ValueError:
+            addresses = {ipaddress.ip_address(item[4][0]) for item in socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)}
+    except Exception:
+        return ""
+    if not addresses or any(not addr.is_global for addr in addresses):
+        return ""
+    return value
 
 def format_subchannel_row(row) -> dict:
     ctype = str(row["channel_type"] or "text").strip().lower()
@@ -884,13 +938,70 @@ def parse_bots_config(raw) -> dict:
             res[bid] = bool(data[bid])
     return res
 
+def get_room_custom_bots_db(room_id: str) -> list:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, room_id, name, trigger_cmd, description, reply_text, webhook_url, icon, color, created_by
+        FROM room_custom_bots
+        WHERE room_id = ?
+        ORDER BY created_at ASC
+    """, (room_id,))
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def format_custom_bot_public(bot: dict) -> dict:
+    return {
+        "id": bot.get("id", ""),
+        "name": bot.get("name", ""),
+        "trigger_cmd": bot.get("trigger_cmd", ""),
+        "description": bot.get("description", ""),
+        "icon": bot.get("icon", "fa-robot"),
+        "color": bot.get("color", "#6366f1"),
+        "has_webhook": bool(bot.get("webhook_url")),
+    }
+
+def get_room_invites_for_user_db(handle: str) -> list:
+    clean_h = (handle or "").strip()
+    if not clean_h:
+        return []
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT ri.id, ri.room_id, ri.from_handle, ri.to_handle, ri.status, ri.created_at,
+               r.name AS room_name, r.icon AS room_icon, r.room_kind AS room_kind, r.description AS room_description
+        FROM room_invites ri
+        JOIN rooms r ON r.id = ri.room_id
+        WHERE LOWER(ri.to_handle) = LOWER(?) AND ri.status = 'pending' AND r.is_direct = 0
+        ORDER BY ri.created_at DESC
+    """, (clean_h,))
+    rows = cursor.fetchall()
+    conn.close()
+    return [
+        {
+            "id": r["id"],
+            "room_id": r["room_id"],
+            "from_handle": r["from_handle"],
+            "to_handle": r["to_handle"],
+            "status": r["status"],
+            "room_name": r["room_name"],
+            "room_icon": r["room_icon"] or "fa-hashtag",
+            "room_kind": r["room_kind"] or "server",
+            "room_description": r["room_description"] or "",
+        }
+        for r in rows
+    ]
+
 def get_room_full_db(room_id: str) -> Optional[dict]:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
     cursor.execute("""
         SELECT id, name, description, icon, is_direct, password, created_by, invite_code,
-               bots_config, rules, welcome_message, slowmode_seconds, banned_words
+               bots_config, rules, welcome_message, slowmode_seconds, banned_words, room_kind
         FROM rooms WHERE id = ?
     """, (room_id,))
     row = cursor.fetchone()
@@ -898,18 +1009,21 @@ def get_room_full_db(room_id: str) -> Optional[dict]:
     if not row:
         return None
     bots = parse_bots_config(row["bots_config"])
+    custom_bots = get_room_custom_bots_db(row["id"])
     return {
         "id": row["id"],
         "name": row["name"],
         "description": row["description"] or "",
         "icon": row["icon"] or "fa-hashtag",
+        "room_kind": (row["room_kind"] or "server") if (row["room_kind"] or "server") in ("server", "group") else "server",
         "is_direct": row["is_direct"],
         "has_password": bool((row["password"] or "").strip()),
         "invite_only": bool((row["invite_code"] or "").strip()),
         "invite_code": (row["invite_code"] or "").strip(),
         "created_by": (row["created_by"] or "").strip(),
         "bots": bots,
-        "active_bots_count": sum(1 for v in bots.values() if v),
+        "custom_bots": custom_bots,
+        "active_bots_count": sum(1 for v in bots.values() if v) + len(custom_bots),
         "rules": row["rules"] or "",
         "welcome_message": row["welcome_message"] or "",
         "slowmode_seconds": int(row["slowmode_seconds"] or 0),
@@ -940,8 +1054,17 @@ def get_rooms_list_db(handle: str = "") -> list:
         subchannels_map.setdefault(srow["parent_room_id"], []).append(format_subchannel_row(srow))
 
     cursor.execute("""
+        SELECT id, room_id, name, trigger_cmd, description, reply_text, webhook_url, icon, color, created_by
+        FROM room_custom_bots
+        ORDER BY created_at ASC
+    """)
+    custom_bots_map: Dict[str, list] = {}
+    for cbrow in cursor.fetchall():
+        custom_bots_map.setdefault(cbrow["room_id"], []).append(dict(cbrow))
+
+    cursor.execute("""
         SELECT id, name, description, icon, is_direct, password, created_by, invite_code,
-               bots_config, rules, welcome_message, slowmode_seconds, banned_words
+               bots_config, rules, welcome_message, slowmode_seconds, banned_words, room_kind
         FROM rooms WHERE is_direct = 0 ORDER BY created_at ASC
     """)
     res = []
@@ -955,18 +1078,24 @@ def get_rooms_list_db(handle: str = "") -> list:
         if inv and not is_member:
             continue
         bots = parse_bots_config(row["bots_config"])
+        cbots = custom_bots_map.get(rid, [])
+        rkind = (row["room_kind"] or "server").strip().lower()
+        if rkind not in ("server", "group"):
+            rkind = "server"
         res.append({
             "id": rid,
             "name": row["name"],
             "description": row["description"] or "",
             "icon": row["icon"] or "fa-hashtag",
+            "room_kind": rkind,
             "is_direct": row["is_direct"],
             "has_password": bool((row["password"] or "").strip()),
             "invite_only": bool(inv),
             "invite_code": inv if (is_member or not inv) else "",
             "created_by": owner,
             "bots": bots,
-            "active_bots_count": sum(1 for v in bots.values() if v),
+            "custom_bots": [format_custom_bot_public(bot) for bot in cbots],
+            "active_bots_count": sum(1 for v in bots.values() if v) + len(cbots),
             "rules": row["rules"] or "",
             "welcome_message": row["welcome_message"] or "",
             "slowmode_seconds": int(row["slowmode_seconds"] or 0),
@@ -1363,6 +1492,7 @@ def get_room_settings_payload(room_id: str, handle: str = "") -> dict:
     clean_h = (handle or "").strip().lower()
     owner = room["created_by"]
     is_owner = bool(clean_h and owner and clean_h == owner.lower())
+    room["custom_bots"] = [format_custom_bot_public(bot) for bot in room.get("custom_bots", [])]
 
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -1411,6 +1541,7 @@ def get_room_settings_payload(room_id: str, handle: str = "") -> dict:
         "welcome_message": room["welcome_message"],
         "slowmode_seconds": room["slowmode_seconds"],
         "banned_words": room["banned_words"],
+        "custom_bots": room.get("custom_bots", []),
         "subchannels": room.get("subchannels", []),
         "members": members,
         "is_owner": is_owner,
@@ -1423,9 +1554,10 @@ async def handle_bot_command(room_id: str, handle: str, username: str, text: str
     arg = parts[1].strip() if len(parts) > 1 else ""
 
     if cmd == "/yardim":
-        if not any(bots.values()):
+        custom_bots = room_cfg.get("custom_bots") or []
+        if not any(bots.values()) and not custom_bots:
             return False
-        lines = ["Sunucuda aktif olan bot komutları:"]
+        lines = ["Odada aktif olan bot komutları:"]
         if bots.get("fun"):
             lines.append("Eğlence Botu: /zar [üst], /yazitura, /karar <soru>, /sec <a, b, c>")
         if bots.get("utility"):
@@ -1434,6 +1566,8 @@ async def handle_bot_command(room_id: str, handle: str, username: str, text: str
             lines.append("Seviye Botu: /seviye, /liderlik")
         if bots.get("automod"):
             lines.append("Moderasyon Botu: /temizle <sayı> (Kurucu)")
+        for cb in custom_bots:
+            lines.append(f"{cb['name']}: {cb['trigger_cmd']} — {cb.get('description') or 'Özel Bot'}")
         await save_and_broadcast_bot_message(room_id, "fun" if bots.get("fun") else next((k for k, v in bots.items() if v), "utility"), "\n".join(lines), {"bot_card": "help"})
         return True
 
@@ -1589,6 +1723,91 @@ async def handle_bot_command(room_id: str, handle: str, username: str, text: str
         await save_and_broadcast_bot_message(room_id, "automod", f"{username} son {len(ids)} mesajı temizledi.")
         return True
 
+    # Custom Personal Bots
+    custom_bots = room_cfg.get("custom_bots") or []
+    matched_cb = next((cb for cb in custom_bots if (cb.get("trigger_cmd") or "").lower() == cmd), None)
+    if matched_cb:
+        reply_msg = ""
+        wh_url = (matched_cb.get("webhook_url") or "").strip()
+        if wh_url and validate_public_webhook_url(wh_url) == wh_url:
+            def _call_webhook():
+                import urllib.request
+                class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+                    def redirect_request(self, req, fp, code, msg, headers, newurl):
+                        return None
+                req = urllib.request.Request(
+                    wh_url,
+                    data=json.dumps({
+                        "room_id": room_id,
+                        "room_name": room_cfg.get("name", ""),
+                        "sender": handle,
+                        "username": username,
+                        "command": cmd,
+                        "arg": arg,
+                        "text": text,
+                    }).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "User-Agent": "ChatCustomBot/1.0"},
+                    method="POST"
+                )
+                opener = urllib.request.build_opener(NoRedirectHandler())
+                with opener.open(req, timeout=3) as resp:
+                    raw_body = resp.read(8192).decode("utf-8", errors="replace").strip()
+                    try:
+                        j = json.loads(raw_body)
+                        if isinstance(j, dict):
+                            return str(j.get("reply") or j.get("message") or j.get("text") or "").strip()
+                    except Exception:
+                        pass
+                    return raw_body[:800]
+            try:
+                reply_msg = await asyncio.to_thread(_call_webhook)
+            except Exception:
+                reply_msg = ""
+        if not reply_msg:
+            tpl = (matched_cb.get("reply_text") or "").strip() or f"{matched_cb['name']} komutu çalıştırıldı."
+            reply_msg = tpl.replace("{user}", username).replace("{arg}", arg).replace("{server}", room_cfg.get("name", ""))
+
+        bot_override_id = f"custom_{matched_cb['id']}"
+        msg_id = uuid.uuid4().hex[:10]
+        now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        extra_data = {
+            "bot_id": bot_override_id,
+            "bot_name": matched_cb["name"],
+            "bot_icon": matched_cb.get("icon") or "fa-robot",
+            "bot_color": matched_cb.get("color") or "#6366f1",
+            "custom_bot": True,
+        }
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO messages
+            (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
+            VALUES (?, ?, ?, ?, 'bot', NULL, NULL, NULL, NULL, NULL, NULL, ?, '{}', 'delivered', 0, 0, ?)
+        """, (msg_id, room_id, matched_cb["name"], reply_msg, now_iso, json.dumps(extra_data)))
+        conn.commit()
+        conn.close()
+        await manager.broadcast_to_room(room_id, {
+            "type": "new_message",
+            "id": msg_id,
+            "room_id": room_id,
+            "sender": matched_cb["name"],
+            "content": reply_msg,
+            "msg_type": "bot",
+            "file_url": None,
+            "file_name": None,
+            "file_size": None,
+            "reply_to_id": None,
+            "reply_to_text": None,
+            "reply_to_sender": None,
+            "timestamp": now_iso,
+            "reactions": {},
+            "status": "delivered",
+            "edited": False,
+            "deleted": False,
+            "extra_data": extra_data
+        })
+        return True
+
     return False
 
 @app.get("/api/rooms")
@@ -1600,9 +1819,14 @@ async def create_custom_room(payload: dict = Body(...)):
     name = str(payload.get("name", "") or "").strip()[:36]
     description = str(payload.get("description", "") or "").strip()[:90]
     icon = str(payload.get("icon", "fa-hashtag") or "fa-hashtag").strip()[:32]
+    room_kind = str(payload.get("room_kind", "server") or "server").strip().lower()
+    if room_kind not in ("server", "group"):
+        room_kind = "server"
     password = str(payload.get("password", "") or "").strip()[:32]
     created_by = str(payload.get("created_by", "") or "").strip()[:60]
     bots = parse_bots_config(payload.get("bots"))
+    if room_kind == "group":
+        bots = dict(DEFAULT_BOTS_CONFIG)
     rules = str(payload.get("rules", "") or "").strip()[:1000]
     welcome_message = str(payload.get("welcome_message", "") or "").strip()[:300]
     try:
@@ -1616,12 +1840,13 @@ async def create_custom_room(payload: dict = Body(...)):
 
     room_id = f"room_{uuid.uuid4().hex[:8]}"
     invite_code = uuid.uuid4().hex[:10]
+    default_desc = "Davetli özel arkadaş grubu" if room_kind == "group" else "Çok kanallı özel sunucu"
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO rooms (id, name, description, icon, is_direct, password, created_by, invite_code, bots_config, rules, welcome_message, slowmode_seconds, banned_words)
-        VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (room_id, name, description or "Davet linkiyle özel sunucu", icon, password, created_by, invite_code, json.dumps(bots), rules, welcome_message, slowmode_seconds, banned_words))
+        INSERT INTO rooms (id, name, description, icon, is_direct, password, created_by, invite_code, bots_config, rules, welcome_message, slowmode_seconds, banned_words, room_kind)
+        VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (room_id, name, description or default_desc, icon, password, created_by, invite_code, json.dumps(bots), rules, welcome_message, slowmode_seconds, banned_words, room_kind))
     if created_by:
         cursor.execute("INSERT OR IGNORE INTO room_members (room_id, handle) VALUES (?, ?)", (room_id, created_by))
     conn.commit()
@@ -1629,10 +1854,11 @@ async def create_custom_room(payload: dict = Body(...)):
 
     if bots.get("welcome"):
         creator_name = created_by.split("#")[0] if created_by else "Kurucu"
+        kind_lbl = "grubu" if room_kind == "group" else "sunucusu"
         await save_and_broadcast_bot_message(
             room_id,
             "welcome",
-            f"{name} sunucusu {creator_name} tarafından kuruldu. Sunucu Botları menüsünden yeni özellikler yönetilebilir.",
+            f"{name} {kind_lbl} {creator_name} tarafından kuruldu. Alt taraftaki bot çubuğundan veya ayarlar menüsünden botlar yönetilebilir.",
             broadcast=False
         )
 
@@ -1699,6 +1925,8 @@ async def update_room_settings(room_id: str, payload: dict = Body(...)):
     room = get_room_full_db(room_id)
     if not room or room["is_direct"]:
         return {"ok": False, "error": "Sunucu bulunamadı."}
+    if room.get("room_kind") == "group":
+        return {"ok": False, "error": "Grup sohbetlerinde sunucu ayarları ve botlar bulunmaz."}
     owner = room["created_by"]
     if owner and handle.lower() != owner.lower():
         return {"ok": False, "error": "Sunucu ayarlarını sadece kurucu düzenleyebilir."}
@@ -1735,6 +1963,57 @@ async def update_room_settings(room_id: str, payload: dict = Body(...)):
     })
     await broadcast_rooms_refresh()
     return settings_payload
+
+@app.post("/api/rooms/{room_id}/bots/custom")
+async def add_custom_room_bot(room_id: str, payload: dict = Body(...)):
+    room = get_room_full_db(room_id)
+    handle = str(payload.get("handle", "") or "").strip()
+    if not room or room["is_direct"] or room.get("room_kind") == "group":
+        return {"ok": False, "error": "Harici botlar yalnızca sunuculara eklenebilir."}
+    if not room.get("created_by") or handle.lower() != room["created_by"].lower():
+        return {"ok": False, "error": "Botları yalnızca sunucu kurucusu ekleyebilir."}
+    name = str(payload.get("name", "") or "").strip()[:32]
+    command = str(payload.get("trigger_cmd", "") or "").strip().lower()[:25]
+    webhook_url = validate_public_webhook_url(payload.get("webhook_url", "")) if payload.get("webhook_url") else ""
+    reply_text = str(payload.get("reply_text", "") or "").strip()[:500]
+    if len(name) < 2:
+        return {"ok": False, "error": "Bot adı en az 2 karakter olmalı."}
+    if not re.fullmatch(r"/[a-z0-9_-]{1,24}", command):
+        return {"ok": False, "error": "Komut / ile başlamalı ve yalnızca harf, rakam, _ veya - içermeli."}
+    if payload.get("webhook_url") and not webhook_url:
+        return {"ok": False, "error": "HTTPS adresi geçersiz veya herkese açık değil."}
+    if not webhook_url and not reply_text:
+        return {"ok": False, "error": "Bir HTTPS webhook adresi veya bot yanıtı ekle."}
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT 1 FROM room_custom_bots WHERE room_id = ? AND LOWER(trigger_cmd) = ?", (room_id, command))
+    if cursor.fetchone():
+        conn.close()
+        return {"ok": False, "error": "Bu komut sunucuda zaten kullanılıyor."}
+    bot_id = f"cb_{uuid.uuid4().hex[:10]}"
+    cursor.execute("""INSERT INTO room_custom_bots
+        (id, room_id, name, trigger_cmd, description, reply_text, webhook_url, icon, color, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'fa-robot', '#6366f1', ?)""",
+        (bot_id, room_id, name, command, str(payload.get("description", "") or "").strip()[:120], reply_text, webhook_url, handle))
+    conn.commit()
+    conn.close()
+    await broadcast_rooms_refresh()
+    return get_room_settings_payload(room_id, handle)
+
+@app.delete("/api/rooms/{room_id}/bots/custom/{bot_id}")
+async def delete_custom_room_bot(room_id: str, bot_id: str, handle: str = ""):
+    room = get_room_full_db(room_id)
+    if not room or room["is_direct"] or room.get("room_kind") == "group":
+        return {"ok": False, "error": "Sunucu bulunamadı."}
+    if not room.get("created_by") or handle.strip().lower() != room["created_by"].lower():
+        return {"ok": False, "error": "Botları yalnızca sunucu kurucusu kaldırabilir."}
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM room_custom_bots WHERE id = ? AND room_id = ?", (bot_id, room_id))
+    conn.commit()
+    conn.close()
+    await broadcast_rooms_refresh()
+    return get_room_settings_payload(room_id, handle)
 
 @app.post("/api/rooms/{room_id}/kick")
 async def kick_room_member(room_id: str, payload: dict = Body(...)):
@@ -1864,6 +2143,8 @@ async def create_room_subchannel(room_id: str, payload: dict = Body(...)):
     room = get_room_full_db(room_id)
     if not room or room["is_direct"]:
         return {"ok": False, "error": "Sunucu bulunamadı."}
+    if room.get("room_kind") == "group":
+        return {"ok": False, "error": "Grup sohbetlerinde alt kanal oluşturulamaz."}
     owner = (room.get("created_by") or "").strip()
     if not owner or handle.lower() != owner.lower():
         return {"ok": False, "error": "Alt kanalları sadece sunucu kurucusu ekleyebilir."}
@@ -1915,6 +2196,8 @@ async def update_room_subchannel(room_id: str, channel_id: str, payload: dict = 
     room = get_room_full_db(room_id)
     if not room or room["is_direct"]:
         return {"ok": False, "error": "Sunucu bulunamadı."}
+    if room.get("room_kind") == "group":
+        return {"ok": False, "error": "Grup sohbetlerinde alt kanal bulunmaz."}
     owner = (room.get("created_by") or "").strip()
     if not owner or handle.lower() != owner.lower():
         return {"ok": False, "error": "Alt kanalı sadece sunucu kurucusu düzenleyebilir."}
@@ -2833,12 +3116,21 @@ async def websocket_endpoint(websocket: WebSocket):
 
                 room_cfg = None
                 if room_id and not str(room_id).startswith("dm_"):
+                    sub_info = None
                     if str(room_id).startswith("ch_"):
                         sub_info = get_subchannel_db(room_id)
                         if sub_info:
                             room_cfg = get_room_full_db(sub_info["parent_room_id"])
                     else:
                         room_cfg = get_room_full_db(room_id)
+                    if sub_info and sub_info.get("channel_type") == "announcement" and room_cfg:
+                        owner_lower = (room_cfg.get("created_by") or "").lower()
+                        if owner_lower and handle.lower() != owner_lower:
+                            await manager.send_to_user(handle, {
+                                "type": "toast_error",
+                                "message": "Duyuru odasında yalnızca sunucu kurucusu paylaşım yapabilir."
+                            })
+                            continue
                     if room_cfg and room_cfg["bots"].get("automod"):
                         owner_lower = (room_cfg.get("created_by") or "").lower()
                         is_room_owner = bool(owner_lower and handle.lower() == owner_lower)

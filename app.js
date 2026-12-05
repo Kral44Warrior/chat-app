@@ -1405,7 +1405,10 @@ function renderRoomIconHtml(icon) {
 }
 
 const SUBCHANNEL_TYPE_META = {
-  text: { label: 'Metin Kanalı', icon: 'fa-hashtag', color: '#6366f1' },
+  text: { label: 'Normal sohbet', icon: 'fa-hashtag', color: '#6366f1' },
+  quiet: { label: 'Sessiz sohbet', icon: 'fa-volume-xmark', color: '#64748b' },
+  fun: { label: 'Eğlence', icon: 'fa-face-laugh', color: '#f59e0b' },
+  announcement: { label: 'Duyuru', icon: 'fa-bullhorn', color: '#0ea5e9' },
   voice: { label: 'Sesli Oda', icon: 'fa-volume-high', color: '#10b981' },
   poll: { label: 'Anket Odası', icon: 'fa-square-poll-vertical', color: '#f59e0b' },
   netflix: { label: 'Netflix / Sinema Odası', icon: 'fa-film', color: '#e50914' },
@@ -2027,6 +2030,18 @@ function cacheDomElements() {
   newRoomName = document.getElementById('new-room-name');
   newRoomDesc = document.getElementById('new-room-desc');
   createRoomSubmitBtn = document.getElementById('create-room-submit-btn');
+  const createRoomChoice = document.getElementById('create-room-choice');
+  const createRoomForm = document.getElementById('create-room-form');
+  const createRoomHeading = document.getElementById('create-room-heading');
+  const createRoomBackBtn = document.getElementById('create-room-back-btn');
+  const createRoomKindTitle = document.getElementById('create-room-kind-title');
+  const createRoomKindDescription = document.getElementById('create-room-kind-description');
+  const createRoomKindIcon = document.getElementById('create-room-kind-icon');
+  const createRoomNameLabel = document.getElementById('new-room-name-label');
+  const createRoomServerOptions = document.getElementById('server-create-options');
+  const createRoomIconGroup = document.getElementById('new-room-icon-group');
+  const createRoomDescGroup = document.getElementById('new-room-desc-group');
+  let createRoomKind = 'server';
   roomPasswordModal = document.getElementById('room-password-modal');
   closeRoomPwBtn = document.getElementById('close-room-pw-btn');
   roomPwTitle = document.getElementById('room-pw-title');
@@ -2807,24 +2822,30 @@ function handleSocketMessage(data) {
       refreshMessageAvatars(data.handle);
     }
   } else if (data.type === 'new_message') {
+    const quietSub = findSubchannelById(data.room_id);
+    const isQuietRoom = !!(quietSub && quietSub.channel && quietSub.channel.channel_type === 'quiet');
     if (data.room_id === activeChat.id) {
       appendMessage(data);
       scrollToBottom();
       if (activeChat.channelType === 'poll') updateSubPollCount();
       if (data.sender !== currentUser.handle && data.sender !== currentUser.username) {
-        playNotificationSound();
-        const displaySender = data.sender.split('#')[0];
-        sendSystemNotification(`💬 ${displaySender}`, data.content || 'Yeni bildirim');
-        startTitleFlash(`💬 ${displaySender}: ${data.content || 'Yeni Mesaj'}`);
+        if (!isQuietRoom) {
+          playNotificationSound();
+          const displaySender = data.sender.split('#')[0];
+          sendSystemNotification(`💬 ${displaySender}`, data.content || 'Yeni bildirim');
+          startTitleFlash(`💬 ${displaySender}: ${data.content || 'Yeni Mesaj'}`);
+        }
         markActiveRoomAsRead();
       }
     } else {
       unreadCounts[data.room_id] = (unreadCounts[data.room_id] || 0) + 1;
       updateBadge(data.room_id);
-      playNotificationSound();
-      const displaySender = data.sender.split('#')[0];
-      sendSystemNotification(`💬 ${displaySender}`, data.content || 'Yeni mesaj');
-      startTitleFlash(`🔔 (1) Yeni Mesaj - ${displaySender}`);
+      if (!isQuietRoom) {
+        playNotificationSound();
+        const displaySender = data.sender.split('#')[0];
+        sendSystemNotification(`💬 ${displaySender}`, data.content || 'Yeni mesaj');
+        startTitleFlash(`🔔 (1) Yeni Mesaj - ${displaySender}`);
+      }
     }
   } else if (data.type === 'message_edited') {
     if (data.room_id === activeChat.id) {
@@ -3155,7 +3176,7 @@ function renderRoomsList() {
   }
 
   rooms.forEach(r => {
-    const isCustomServer = true;
+    const isCustomServer = r.room_kind !== 'group';
     const owner = isRoomOwner(r);
     const subs = Array.isArray(r.subchannels) ? r.subchannels : [];
     const showTree = isCustomServer && (subs.length > 0 || owner);
@@ -3181,7 +3202,7 @@ function renderRoomsList() {
           <span class="name">
             ${showTree ? `<button type="button" class="server-expand-btn" title="${isExpanded ? 'Alt kanalları gizle' : 'Alt kanalları göster'}"><i class="fa-solid ${isExpanded ? 'fa-chevron-down' : 'fa-chevron-right'}"></i></button>` : ''}
             ${escapeHtml(r.name)}
-            ${r.invite_only ? '<i class="fa-solid fa-link" style="font-size:10px;opacity:0.75;" title="Davet Linkiyle Özel Sunucu"></i>' : ''}
+            ${r.invite_only ? `<i class="fa-solid fa-link" style="font-size:10px;opacity:0.75;" title="Davet bağlantısıyla özel ${r.room_kind === 'group' ? 'grup' : 'sunucu'}"></i>` : ''}
             ${botCnt > 0 ? `<span class="room-bot-pill" title="Aktif Botlar"><i class="fa-solid fa-robot"></i> ${botCnt}</span>` : ''}
           </span>
           <span class="time">
@@ -3699,7 +3720,7 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
   const isDefault = false;
   if (serverBotsBtn) {
     const showBotsBtn = !isDirect && !isDefault && !!parentRoomObj;
-    serverBotsBtn.style.display = showBotsBtn ? 'inline-flex' : 'none';
+    serverBotsBtn.style.display = showBotsBtn && parentRoomObj.room_kind !== 'group' ? 'inline-flex' : 'none';
     if (serverBotsBadge) {
       const botCnt = Number((parentRoomObj && parentRoomObj.active_bots_count) || 0);
       serverBotsBadge.textContent = String(botCnt);
@@ -8041,10 +8062,43 @@ function setupEventListeners() {
     railAddRoomBtn.addEventListener('click', () => {
       if (newRoomName) newRoomName.value = '';
       if (newRoomDesc) newRoomDesc.value = '';
+      createRoomKind = 'server';
+      if (createRoomChoice) createRoomChoice.style.display = 'grid';
+      if (createRoomForm) createRoomForm.style.display = 'none';
+      if (createRoomBackBtn) createRoomBackBtn.style.display = 'none';
+      if (createRoomHeading) createRoomHeading.innerHTML = '<i class="fa-solid fa-plus"></i> Ne oluşturmak istersin?';
       createRoomModal.style.display = 'flex';
-      setTimeout(() => { if (newRoomName) newRoomName.focus(); }, 60);
     });
   }
+  const openCreateRoomForm = (kind) => {
+    createRoomKind = kind === 'group' ? 'group' : 'server';
+    if (createRoomChoice) createRoomChoice.style.display = 'none';
+    if (createRoomForm) createRoomForm.style.display = 'block';
+    if (createRoomBackBtn) createRoomBackBtn.style.display = 'inline-flex';
+    const isServer = createRoomKind === 'server';
+    if (createRoomHeading) createRoomHeading.innerHTML = isServer ? '<i class="fa-solid fa-server"></i> Sunucu kur' : '<i class="fa-solid fa-user-group"></i> Grup kur';
+    if (createRoomKindTitle) createRoomKindTitle.textContent = isServer ? 'Yeni sunucu' : 'Yeni grup sohbeti';
+    if (createRoomKindDescription) createRoomKindDescription.textContent = isServer ? 'Odaları ve botları şimdi veya daha sonra ekleyebilirsin.' : 'Grubun tek bir sohbet alanı olur; davet bağlantısını oluşturduktan sonra paylaşabilirsin.';
+    if (createRoomKindIcon) createRoomKindIcon.innerHTML = isServer ? '<i class="fa-solid fa-server"></i>' : '<i class="fa-solid fa-user-group"></i>';
+    if (createRoomNameLabel) createRoomNameLabel.textContent = isServer ? 'Sunucu adı' : 'Grup adı';
+    if (newRoomName) newRoomName.placeholder = isServer ? 'Örn: Oyun ekibim' : 'Örn: Hafta sonu planı';
+    if (createRoomServerOptions) createRoomServerOptions.style.display = isServer ? 'block' : 'none';
+    if (createRoomIconGroup) createRoomIconGroup.style.display = isServer ? 'block' : 'none';
+    if (createRoomDescGroup) createRoomDescGroup.style.display = isServer ? 'block' : 'none';
+    const submitLabel = createRoomSubmitBtn && createRoomSubmitBtn.querySelector('span');
+    if (submitLabel) submitLabel.textContent = isServer ? 'Sunucuyu oluştur' : 'Grubu oluştur';
+    setTimeout(() => { if (newRoomName) newRoomName.focus(); }, 60);
+  };
+  const createServerChoice = document.getElementById('create-server-choice');
+  const createGroupChoice = document.getElementById('create-group-choice');
+  if (createServerChoice) createServerChoice.addEventListener('click', () => openCreateRoomForm('server'));
+  if (createGroupChoice) createGroupChoice.addEventListener('click', () => openCreateRoomForm('group'));
+  if (createRoomBackBtn) createRoomBackBtn.addEventListener('click', () => {
+    if (createRoomForm) createRoomForm.style.display = 'none';
+    if (createRoomChoice) createRoomChoice.style.display = 'grid';
+    if (createRoomBackBtn) createRoomBackBtn.style.display = 'none';
+    if (createRoomHeading) createRoomHeading.innerHTML = '<i class="fa-solid fa-plus"></i> Ne oluşturmak istersin?';
+  });
   if (closeCreateRoomBtn && createRoomModal) {
     closeCreateRoomBtn.addEventListener('click', () => { createRoomModal.style.display = 'none'; });
     createRoomModal.addEventListener('click', (e) => {
@@ -8065,13 +8119,15 @@ function setupEventListeners() {
       const rName = newRoomName ? newRoomName.value.trim() : '';
       const rDesc = newRoomDesc ? newRoomDesc.value.trim() : '';
       if (rName.length < 2) {
-        showToast('Sunucu adı en az 2 karakter olmalıdır.');
+        showToast(`${createRoomKind === 'group' ? 'Grup' : 'Sunucu'} adı en az 2 karakter olmalıdır.`);
         return;
       }
       const initialBots = {};
-      document.querySelectorAll('#create-room-bots-grid input[data-create-bot]').forEach(cb => {
-        initialBots[cb.dataset.createBot] = !!cb.checked;
-      });
+      if (createRoomKind === 'server') {
+        document.querySelectorAll('#create-room-bots-grid input[data-create-bot]').forEach(cb => {
+          initialBots[cb.dataset.createBot] = !!cb.checked;
+        });
+      }
       createRoomSubmitBtn.disabled = true;
       try {
         const res = await fetch('/api/rooms/create', {
@@ -8082,7 +8138,8 @@ function setupEventListeners() {
             description: rDesc,
             icon: selectedCreateRoomIcon,
             created_by: currentUser.handle,
-            bots: initialBots
+            bots: initialBots,
+            room_kind: createRoomKind
           })
         });
         const data = await res.json();
@@ -8098,8 +8155,8 @@ function setupEventListeners() {
             navigator.clipboard.writeText(invUrl).catch(() => {});
           }
           showToast(invUrl
-            ? `"${data.room.name}" oluşturuldu! Davet linki kopyalandı.`
-            : `"${data.room.name}" sunucusu oluşturuldu!`);
+            ? `"${data.room.name}" ${createRoomKind === 'group' ? 'grubu' : 'sunucusu'} oluşturuldu! Davet linki kopyalandı.`
+            : `"${data.room.name}" oluşturuldu!`);
           await switchChat(data.room.id, data.room.name, false);
         } else {
           showToast(data.error || 'Sunucu oluşturulamadı.');
@@ -8205,6 +8262,63 @@ function setupEventListeners() {
     const room = st.room;
     if (srvModalTitle) srvModalTitle.textContent = `${room.name} — Botlar & Özellikler`;
     renderSrvChannelsList(room, st.subchannels || room.subchannels || [], isOwner);
+
+    const externalBotPanel = document.getElementById('external-bot-panel');
+    const externalBotList = document.getElementById('external-bot-list');
+    const externalBotAddBtn = document.getElementById('external-bot-add-btn');
+    const externalBotName = document.getElementById('external-bot-name');
+    const externalBotCommand = document.getElementById('external-bot-command');
+    const externalBotWebhook = document.getElementById('external-bot-webhook');
+    const externalBotReply = document.getElementById('external-bot-reply');
+    const customBots = Array.isArray(st.custom_bots) ? st.custom_bots : [];
+    if (externalBotPanel) externalBotPanel.style.display = room.room_kind === 'group' ? 'none' : '';
+    if (externalBotList) {
+      externalBotList.innerHTML = customBots.length ? customBots.map(bot => `
+        <div class="external-bot-row">
+          <span class="external-bot-row-icon"><i class="fa-solid ${escapeHtml(bot.icon || 'fa-robot')}"></i></span>
+          <span class="external-bot-row-info"><strong>${escapeHtml(bot.name)}</strong><small>${escapeHtml(bot.trigger_cmd)}${bot.has_webhook ? ' · webhook' : ' · sabit yanıt'}</small></span>
+          ${isOwner ? `<button type="button" class="feature-btn-danger-outline external-bot-remove" data-custom-bot-remove="${escapeHtml(bot.id)}" title="Botu kaldır"><i class="fa-solid fa-trash"></i></button>` : ''}
+        </div>`).join('') : '<div class="external-bot-empty">Henüz harici bot eklenmedi.</div>';
+      externalBotList.querySelectorAll('[data-custom-bot-remove]').forEach(button => button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          const response = await fetch(`/api/rooms/${encodeURIComponent(room.id)}/bots/custom/${encodeURIComponent(button.dataset.customBotRemove)}?handle=${encodeURIComponent(currentUser.handle)}`, { method: 'DELETE' });
+          const updated = await response.json();
+          if (updated.ok) { renderServerSettingsContent(updated); showToast('Harici bot kaldırıldı.'); }
+          else { button.disabled = false; showToast(updated.error || 'Bot kaldırılamadı.'); }
+        } catch (err) { button.disabled = false; showToast('Bot kaldırılamadı.'); }
+      }));
+    }
+    if (externalBotAddBtn) {
+      externalBotAddBtn.style.display = isOwner && room.room_kind !== 'group' ? '' : 'none';
+      externalBotAddBtn.onclick = async () => {
+        const name = externalBotName ? externalBotName.value.trim() : '';
+        const command = externalBotCommand ? externalBotCommand.value.trim() : '';
+        const webhookUrl = externalBotWebhook ? externalBotWebhook.value.trim() : '';
+        const replyText = externalBotReply ? externalBotReply.value.trim() : '';
+        if (name.length < 2 || !/^\/[a-z0-9_-]{1,24}$/i.test(command) || (!webhookUrl && !replyText)) {
+          showToast('Bot adı, /komut ve webhook adresi veya yanıt metni gerekli.');
+          return;
+        }
+        externalBotAddBtn.disabled = true;
+        try {
+          const response = await fetch(`/api/rooms/${encodeURIComponent(room.id)}/bots/custom`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ handle: currentUser.handle, name, trigger_cmd: command, webhook_url: webhookUrl, reply_text: replyText })
+          });
+          const updated = await response.json();
+          if (updated.ok) {
+            if (externalBotName) externalBotName.value = '';
+            if (externalBotCommand) externalBotCommand.value = '';
+            if (externalBotWebhook) externalBotWebhook.value = '';
+            if (externalBotReply) externalBotReply.value = '';
+            renderServerSettingsContent(updated);
+            showToast(`${name} sunucuya eklendi.`);
+          } else showToast(updated.error || 'Bot eklenemedi.');
+        } catch (err) { showToast('Bot eklenirken bağlantı hatası oluştu.'); }
+        finally { externalBotAddBtn.disabled = false; }
+      };
+    }
 
     if (srvBotsList) {
       srvBotsList.innerHTML = '';
@@ -9075,7 +9189,7 @@ function renderSubchannelWorkspace() {
   const parentRoom = rooms.find(r => r.id === activeChat.parentRoomId) || { id: activeChat.parentRoomId, created_by: '' };
   const ctype = sub.channel_type;
 
-  if (ctype === 'text') {
+  if (['text', 'quiet', 'fun', 'announcement'].includes(ctype)) {
     ws.style.display = 'none';
     return;
   }

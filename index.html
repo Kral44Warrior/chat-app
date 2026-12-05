@@ -995,17 +995,6 @@
           </div>
         </div>
 
-        <div class="youtube-profile-box" id="youtube-profile-section">
-          <div class="youtube-box-header">
-            <span><i class="fa-brands fa-youtube"></i> YouTube — Şu An İzliyorum</span>
-            <button type="button" class="youtube-clear-btn" id="clear-youtube-btn" title="YouTube Durumunu Temizle">
-              <i class="fa-solid fa-xmark"></i> Temizle
-            </button>
-          </div>
-          <p class="auto-sync-note" id="youtube-auto-note">YouTube bağlandığında izlediğin video burada otomatik görünür.</p>
-          <div class="youtube-preview-chip" id="profile-youtube-preview" style="display: none;"></div>
-        </div>
-
         <div class="other-apps-box" id="other-apps-section">
           <div class="other-apps-header">
             <span><i class="fa-solid fa-plug"></i> Popüler Bağlı Uygulamalar</span>
@@ -1333,74 +1322,69 @@
     </div>
   </div>
 
-  <!-- Create Custom Server / Room Modal -->
+  <!-- Server and group creation -->
   <div id="create-room-modal" class="modal-overlay" style="display: none;">
     <div class="call-card feature-modal-card create-room-modal-card">
       <div class="call-picker-header">
-        <h3><i class="fa-solid fa-server"></i> <span data-i18n="create_room_title">Sunucu / Grup Kur</span></h3>
-        <button class="icon-btn close-btn-sm" id="close-create-room-btn"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" class="icon-btn close-btn-sm" id="create-room-back-btn" style="display:none" aria-label="Geri"><i class="fa-solid fa-arrow-left"></i></button>
+        <h3 id="create-room-heading"><i class="fa-solid fa-plus"></i> Ne oluşturmak istersin?</h3>
+        <button class="icon-btn close-btn-sm" id="close-create-room-btn" aria-label="Kapat"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="profile-modal-body">
-        <div class="form-group">
-          <label data-i18n="create_room_icon">Sunucu İkonu Seç</label>
-          <div class="room-icon-picker" id="new-room-icon-picker">
-            <button type="button" class="room-icon-opt active" data-room-icon="fa-hashtag" title="Genel"><i class="fa-solid fa-hashtag"></i></button>
-            <button type="button" class="room-icon-opt" data-room-icon="fa-gamepad" title="Oyun"><i class="fa-solid fa-gamepad"></i></button>
-            <button type="button" class="room-icon-opt" data-room-icon="fa-headphones" title="Müzik"><i class="fa-solid fa-headphones"></i></button>
-            <button type="button" class="room-icon-opt" data-room-icon="fa-film" title="Sinema"><i class="fa-solid fa-film"></i></button>
-            <button type="button" class="room-icon-opt" data-room-icon="fa-mug-hot" title="Sohbet"><i class="fa-solid fa-mug-hot"></i></button>
-            <button type="button" class="room-icon-opt" data-room-icon="fa-rocket" title="Teknoloji"><i class="fa-solid fa-rocket"></i></button>
-            <button type="button" class="room-icon-opt" data-room-icon="fa-crown" title="VIP"><i class="fa-solid fa-crown"></i></button>
-            <button type="button" class="room-icon-opt" data-room-icon="fa-futbol" title="Spor"><i class="fa-solid fa-futbol"></i></button>
-            <button type="button" class="room-icon-opt" data-room-icon="fa-moon" title="Gece"><i class="fa-solid fa-moon"></i></button>
-            <button type="button" class="room-icon-opt" data-room-icon="fa-lock" title="Özel"><i class="fa-solid fa-lock"></i></button>
+        <div id="create-room-choice" class="create-room-choice-grid">
+          <button type="button" class="create-room-choice-card" id="create-server-choice">
+            <span class="create-room-choice-icon"><i class="fa-solid fa-server"></i></span>
+            <strong>Sunucu kur</strong>
+            <small>Birden fazla sohbet odası, duyuru ve bot ekle.</small>
+            <span class="create-room-choice-arrow"><i class="fa-solid fa-arrow-right"></i></span>
+          </button>
+          <button type="button" class="create-room-choice-card group-choice" id="create-group-choice">
+            <span class="create-room-choice-icon"><i class="fa-solid fa-user-group"></i></span>
+            <strong>Grup kur</strong>
+            <small>Arkadaşlarınla tek bir grup sohbeti oluştur.</small>
+            <span class="create-room-choice-arrow"><i class="fa-solid fa-arrow-right"></i></span>
+          </button>
+        </div>
+        <div id="create-room-form" style="display:none">
+          <div class="create-room-form-intro"><span id="create-room-kind-icon"><i class="fa-solid fa-server"></i></span><div><strong id="create-room-kind-title">Yeni sunucu</strong><small id="create-room-kind-description">Sohbet odalarını ve botları daha sonra da düzenleyebilirsin.</small></div></div>
+          <div class="form-group" id="new-room-icon-group">
+            <label>Sunucu simgesi</label>
+            <div class="room-icon-picker" id="new-room-icon-picker">
+              <button type="button" class="room-icon-opt active" data-room-icon="fa-hashtag" title="Genel"><i class="fa-solid fa-hashtag"></i></button>
+              <button type="button" class="room-icon-opt" data-room-icon="fa-gamepad" title="Oyun"><i class="fa-solid fa-gamepad"></i></button>
+              <button type="button" class="room-icon-opt" data-room-icon="fa-headphones" title="Müzik"><i class="fa-solid fa-headphones"></i></button>
+              <button type="button" class="room-icon-opt" data-room-icon="fa-film" title="Sinema"><i class="fa-solid fa-film"></i></button>
+              <button type="button" class="room-icon-opt" data-room-icon="fa-mug-hot" title="Sohbet"><i class="fa-solid fa-mug-hot"></i></button>
+              <button type="button" class="room-icon-opt" data-room-icon="fa-rocket" title="Teknoloji"><i class="fa-solid fa-rocket"></i></button>
+              <button type="button" class="room-icon-opt" data-room-icon="fa-crown" title="VIP"><i class="fa-solid fa-crown"></i></button>
+              <button type="button" class="room-icon-opt" data-room-icon="fa-futbol" title="Spor"><i class="fa-solid fa-futbol"></i></button>
+              <button type="button" class="room-icon-opt" data-room-icon="fa-moon" title="Gece"><i class="fa-solid fa-moon"></i></button>
+              <button type="button" class="room-icon-opt" data-room-icon="fa-lock" title="Özel"><i class="fa-solid fa-lock"></i></button>
+            </div>
           </div>
-        </div>
-        <div class="form-group">
-          <label for="new-room-name" data-i18n="create_room_name">Sunucu Adı</label>
-          <input type="text" id="new-room-name" class="feature-input" placeholder="Örn: Gece Tayfası, Valorant Ekibi..." maxlength="36">
-        </div>
-        <div class="form-group">
-          <label for="new-room-desc" data-i18n="create_room_desc">Açıklama (İsteğe bağlı)</label>
-          <input type="text" id="new-room-desc" class="feature-input" placeholder="Sunucu hakkında kısa açıklama" maxlength="90">
-        </div>
-        <div class="form-group">
-          <label>Başlangıç Botları (Sonradan Yönetilebilir)</label>
-          <div class="create-bots-grid" id="create-room-bots-grid">
-            <label class="create-bot-toggle">
-              <input type="checkbox" data-create-bot="welcome" checked>
-              <i class="fa-solid fa-door-open" style="color:#10b981;"></i>
-              <span>Karşılama</span>
-            </label>
-            <label class="create-bot-toggle">
-              <input type="checkbox" data-create-bot="fun" checked>
-              <i class="fa-solid fa-dice" style="color:#8b5cf6;"></i>
-              <span>Eğlence (/zar)</span>
-            </label>
-            <label class="create-bot-toggle">
-              <input type="checkbox" data-create-bot="automod">
-              <i class="fa-solid fa-shield-halved" style="color:#f43f5e;"></i>
-              <span>Moderasyon</span>
-            </label>
-            <label class="create-bot-toggle">
-              <input type="checkbox" data-create-bot="utility">
-              <i class="fa-solid fa-bullhorn" style="color:#0ea5e9;"></i>
-              <span>Duyuru &amp; Anket</span>
-            </label>
-            <label class="create-bot-toggle">
-              <input type="checkbox" data-create-bot="leveling">
-              <i class="fa-solid fa-trophy" style="color:#f59e0b;"></i>
-              <span>Seviye &amp; XP</span>
-            </label>
+          <div class="form-group">
+            <label for="new-room-name" id="new-room-name-label">Sunucu adı</label>
+            <input type="text" id="new-room-name" class="feature-input" placeholder="Örn: Oyun ekibim" maxlength="36">
           </div>
+          <div class="form-group" id="new-room-desc-group">
+            <label for="new-room-desc">Açıklama <span class="optional-label">· isteğe bağlı</span></label>
+            <input type="text" id="new-room-desc" class="feature-input" placeholder="Bu alanı daha sonra da düzenleyebilirsin" maxlength="90">
+          </div>
+          <div id="server-create-options">
+            <div class="form-group">
+              <label>Başlangıç botları <span class="optional-label">· sonradan değiştirilebilir</span></label>
+              <div class="create-bots-grid" id="create-room-bots-grid">
+                <label class="create-bot-toggle"><input type="checkbox" data-create-bot="welcome" checked><i class="fa-solid fa-door-open" style="color:#10b981;"></i><span>Karşılama</span></label>
+                <label class="create-bot-toggle"><input type="checkbox" data-create-bot="fun" checked><i class="fa-solid fa-dice" style="color:#8b5cf6;"></i><span>Eğlence (/zar)</span></label>
+                <label class="create-bot-toggle"><input type="checkbox" data-create-bot="automod"><i class="fa-solid fa-shield-halved" style="color:#f43f5e;"></i><span>Moderasyon</span></label>
+                <label class="create-bot-toggle"><input type="checkbox" data-create-bot="utility"><i class="fa-solid fa-bullhorn" style="color:#0ea5e9;"></i><span>Duyuru &amp; anket</span></label>
+                <label class="create-bot-toggle"><input type="checkbox" data-create-bot="leveling"><i class="fa-solid fa-trophy" style="color:#f59e0b;"></i><span>Seviye &amp; XP</span></label>
+              </div>
+            </div>
+            <div class="invite-only-note"><i class="fa-solid fa-link"></i><span>Üyeler özel davet bağlantısıyla katılır. Oda türlerini ve harici botları sunucu ayarlarından ekleyebilirsin.</span></div>
+          </div>
+          <button type="button" class="btn-primary w-100" id="create-room-submit-btn"><i class="fa-solid fa-plus"></i> <span>Sunucuyu oluştur</span></button>
         </div>
-        <div class="invite-only-note">
-          <i class="fa-solid fa-link"></i>
-          <span>Sunucu kurulduğunda özel davet linki hazırlanır. Sadece bu linke sahip üyeler katılabilir.</span>
-        </div>
-        <button type="button" class="btn-primary w-100" id="create-room-submit-btn">
-          <i class="fa-solid fa-plus"></i> <span data-i18n="create_room_btn">Sunucuyu Oluştur</span>
-        </button>
       </div>
     </div>
   </div>
@@ -1428,6 +1412,18 @@
       </div>
       <div class="profile-modal-body srv-modal-body">
         <div class="srv-tab-pane active" id="srv-pane-bots">
+          <div class="external-bot-panel" id="external-bot-panel">
+            <div class="external-bot-heading"><div><strong><i class="fa-solid fa-plug"></i> Harici bot ekle</strong><small>Kendi botunu bir HTTPS webhook adresine bağla.</small></div><span class="external-bot-badge">WEBHOOK</span></div>
+            <details class="external-bot-help"><summary>Webhook nasıl çalışır?</summary><p>Komut kullanıldığında adresine <code>room_id</code>, <code>room_name</code>, <code>sender</code>, <code>username</code>, <code>command</code>, <code>arg</code> ve <code>text</code> alanları JSON POST edilir. Yanıt olarak <code>{"reply":"Bot mesajı"}</code> döndür.</p></details>
+            <div class="external-bot-form">
+              <input type="text" id="external-bot-name" class="feature-input" maxlength="32" placeholder="Bot adı">
+              <input type="text" id="external-bot-command" class="feature-input" maxlength="25" placeholder="Komut, ör. /yardim">
+              <input type="url" id="external-bot-webhook" class="feature-input" maxlength="400" placeholder="HTTPS webhook URL">
+              <textarea id="external-bot-reply" class="feature-input srv-textarea" rows="2" maxlength="500" placeholder="Webhook kullanmıyorsan sabit yanıt yaz"></textarea>
+              <button type="button" class="btn-primary" id="external-bot-add-btn"><i class="fa-solid fa-plus"></i> Botu ekle</button>
+            </div>
+            <div id="external-bot-list" class="external-bot-list"></div>
+          </div>
           <div class="srv-bots-list" id="srv-bots-list"></div>
         </div>
         <div class="srv-tab-pane" id="srv-pane-channels" style="display: none;">
@@ -1508,7 +1504,19 @@
           <div class="sub-type-grid" id="subch-type-grid">
             <button type="button" class="sub-type-card active" data-sub-type="text">
               <span class="sub-type-ico text"><i class="fa-solid fa-hashtag"></i></span>
-              <div><strong>Metin Kanalı</strong><small>Konu bazlı sohbet</small></div>
+              <div><strong>Normal sohbet</strong><small>Günlük konuşmalar</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="quiet">
+              <span class="sub-type-ico quiet"><i class="fa-solid fa-volume-xmark"></i></span>
+              <div><strong>Sessiz sohbet</strong><small>Daha sakin, bildirimleri kapatılabilir</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="fun">
+              <span class="sub-type-ico fun"><i class="fa-solid fa-face-laugh"></i></span>
+              <div><strong>Eğlence</strong><small>Mizah ve oyun sohbeti</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="announcement">
+              <span class="sub-type-ico announcement"><i class="fa-solid fa-bullhorn"></i></span>
+              <div><strong>Duyuru</strong><small>Önemli haberler</small></div>
             </button>
             <button type="button" class="sub-type-card" data-sub-type="voice">
               <span class="sub-type-ico voice"><i class="fa-solid fa-volume-high"></i></span>
