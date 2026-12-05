@@ -1324,6 +1324,10 @@ function getStoredYoutubeTrack() {
   }
 }
 
+function getStoredActivity() {
+  try { const raw = localStorage.getItem('chat_activity'); const parsed = raw ? JSON.parse(raw) : {}; return parsed && typeof parsed === 'object' ? parsed : {}; } catch (e) { return {}; }
+}
+
 function getStoredTwitchTrack() {
   try {
     const raw = localStorage.getItem('chat_twitch_track');
@@ -1346,7 +1350,8 @@ let currentUser = {
   avatar_url: localStorage.getItem('chat_avatar_url') || '',
   spotify_track: getStoredSpotifyTrack(),
   youtube_track: getStoredYoutubeTrack(),
-  twitch_track: getStoredTwitchTrack()
+  twitch_track: getStoredTwitchTrack(),
+  activity: getStoredActivity()
 };
 
 let activeChat = {
@@ -2213,7 +2218,42 @@ function formatTwitchLabel(tw) {
   return tw.channel || tw.title;
 }
 
+const ACTIVITY_STATUS_PREFIX = '__CHAT_ACTIVITY_V1__:';
+
+function decodeActivityStatus(raw) {
+  if (typeof raw !== 'string' || !raw.startsWith(ACTIVITY_STATUS_PREFIX)) return null;
+  try { const value = JSON.parse(decodeURIComponent(raw.slice(ACTIVITY_STATUS_PREFIX.length))); return value && typeof value === 'object' ? value : null; } catch (e) { return null; }
+}
+
+function buildActivityLabel(activity) {
+  if (!activity || !activity.share) return '';
+  const subject = [activity.app, activity.title].filter(Boolean).join(' - ');
+  if (!subject) return '';
+  const icon = { game: '\u{1F3AE}', video: '\u{1F4FA}', music: '\u{1F3B5}', other: '\u{1F4BB}' }[activity.kind] || '\u{1F4BB}';
+  const verb = { game: 'oynuyor', video: 'izliyor', music: 'dinliyor', other: 'kullan\u0131yor' }[activity.kind] || 'kullan\u0131yor';
+  return `${icon} ${subject} ${verb}`;
+}
+
+function encodeActivityStatus(activity, baseStatus) {
+  return ACTIVITY_STATUS_PREFIX + encodeURIComponent(JSON.stringify({ activity, baseStatus: String(baseStatus || '').slice(0, 50) }));
+}
+
+function getCurrentProfileStatusDraft() {
+  const base = document.getElementById('profile-status-input')?.value.trim() || 'M\u00fcsait';
+  const share = !!document.getElementById('activity-share-toggle')?.checked;
+  if (!share) return base;
+  const activity = {
+    kind: document.getElementById('activity-kind')?.value || 'game',
+    app: String(document.getElementById('activity-app')?.value || '').trim().slice(0, 60),
+    title: String(document.getElementById('activity-title')?.value || '').trim().slice(0, 120),
+    share: true
+  };
+  return activity.app || activity.title ? encodeActivityStatus(activity, base) : base;
+}
+
 function normalizeStatusText(raw) {
+  const packed = decodeActivityStatus(raw);
+  if (packed) return (packed.activity && packed.activity.share ? buildActivityLabel(packed.activity) : packed.baseStatus) || 'M\u00fcsait';
   let s = (raw || 'Müsait').trim();
   s = s.replace(/^[🟢🔴🎮☕🎧🍿]\s*/u, '').trim();
   return s || 'Müsait';
@@ -2499,6 +2539,9 @@ async function loadProfiles() {
           }
           if (p.status_text) {
             currentUser.status_text = p.status_text;
+            const packedActivity = decodeActivityStatus(p.status_text);
+            currentUser.activity = packedActivity && packedActivity.activity ? packedActivity.activity : {};
+            localStorage.setItem('chat_activity', JSON.stringify(currentUser.activity));
             localStorage.setItem('chat_status_text', currentUser.status_text);
           }
           if (p.color) {
@@ -2806,6 +2849,9 @@ function handleSocketMessage(data) {
       if (data.handle.toLowerCase() === currentUser.handle.toLowerCase()) {
         currentUser.avatar_url = data.profile.avatar_url || '';
         currentUser.status_text = data.profile.status_text || '🟢 Müsait';
+        const packedActivity = decodeActivityStatus(currentUser.status_text);
+        currentUser.activity = packedActivity && packedActivity.activity ? packedActivity.activity : {};
+        localStorage.setItem('chat_activity', JSON.stringify(currentUser.activity));
         currentUser.color = data.profile.color || currentUser.color;
         currentUser.spotify_track = data.profile.spotify_track || {};
         currentUser.youtube_track = data.profile.youtube_track || {};
@@ -3357,7 +3403,7 @@ function renderStoriesBar() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'story-item';
-    btn.title = `${u.username} — ${prof.status_text || 'Çevrimiçi'}`;
+    btn.title = `${u.username} - ${normalizeStatusText(prof.status_text || 'Online')}`;
     btn.innerHTML = `
       <div class="story-ring"><div class="avatar story-avatar"></div><span class="story-online-dot"></span></div>
       <span>${escapeHtml(u.username)}</span>
@@ -3398,7 +3444,7 @@ function updateRightInfoPanel() {
     if (rpanelAvatar) setAvatarElement(rpanelAvatar, activeChat.name, prof.color, prof.avatar_url);
     if (rpanelTitle) rpanelTitle.textContent = activeChat.name;
     if (rpanelSubtitle) rpanelSubtitle.textContent = isOnline ? `🟢 ${t('online', 'Çevrimiçi')}` : `⚫ ${t('offline', 'Çevrimdışı')}`;
-    if (rpanelAboutText) rpanelAboutText.textContent = prof.status_text || '🟢';
+    if (rpanelAboutText) rpanelAboutText.textContent = normalizeStatusText(prof.status_text || 'Online');
 
     const sp = prof.spotify_track && prof.spotify_track.title ? prof.spotify_track : null;
     if (rpanelSpotifySlot) {
@@ -4489,7 +4535,7 @@ function appendMessage(m, skipPanelRefresh = false) {
   const timeStr = m.timestamp ? m.timestamp.split(' ')[1].slice(0, 5) : '';
   const displaySender = m.sender ? m.sender.split('#')[0] : '';
   const senderProf = isBotMsg ? null : getProfileFor(m.sender);
-  const senderTitle = senderProf && senderProf.status_text ? `title="${escapeHtml(senderProf.status_text)}"` : '';
+  const senderTitle = senderProf && senderProf.status_text ? `title="${escapeHtml(normalizeStatusText(senderProf.status_text))}"` : '';
 
   let replyHTML = '';
   if (!m.deleted && m.reply_to_id && m.reply_to_text) {
@@ -7336,8 +7382,20 @@ function setupEventListeners() {
   const openProfileModal = () => {
     pendingProfileColor = currentUser.color;
     setAvatarElement(profilePreviewAvatar, currentUser.username, pendingProfileColor, currentUser.avatar_url);
-    const cleanStatus = normalizeStatusText(currentUser.status_text);
+    const savedPack = decodeActivityStatus(currentUser.status_text);
+    const savedActivity = savedPack && savedPack.activity ? savedPack.activity : (currentUser.activity || {});
+    const cleanStatus = normalizeStatusText(savedPack ? savedPack.baseStatus : currentUser.status_text);
     if (profileStatusInput) profileStatusInput.value = cleanStatus;
+    const shareToggle = document.getElementById('activity-share-toggle');
+    const activityFields = document.getElementById('activity-fields');
+    if (shareToggle) shareToggle.checked = !!savedActivity.share;
+    if (activityFields) activityFields.hidden = !savedActivity.share;
+    const kindInput = document.getElementById('activity-kind');
+    const appInput = document.getElementById('activity-app');
+    const titleInput = document.getElementById('activity-title');
+    if (kindInput) kindInput.value = savedActivity.kind || 'game';
+    if (appInput) appInput.value = savedActivity.app || '';
+    if (titleInput) titleInput.value = savedActivity.title || '';
     document.querySelectorAll('.status-preset-chip').forEach(chip => {
       chip.classList.toggle('active', (chip.dataset.status || '').toLowerCase() === cleanStatus.toLowerCase());
     });
@@ -7429,7 +7487,7 @@ function setupEventListeners() {
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({
           action: 'update_profile',
-          status_text: (profileStatusInput && profileStatusInput.value.trim()) || currentUser.status_text,
+          status_text: getCurrentProfileStatusDraft(),
           color: pendingProfileColor,
           spotify_track: {}
         }));
@@ -7447,7 +7505,7 @@ function setupEventListeners() {
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({
           action: 'update_profile',
-          status_text: (profileStatusInput && profileStatusInput.value.trim()) || currentUser.status_text,
+          status_text: getCurrentProfileStatusDraft(),
           color: pendingProfileColor,
           youtube_track: {}
         }));
@@ -7510,16 +7568,31 @@ function setupEventListeners() {
         socket.send(JSON.stringify({
           action: 'update_profile',
           avatar_url: '',
-          status_text: (profileStatusInput && profileStatusInput.value.trim()) || currentUser.status_text,
+          status_text: getCurrentProfileStatusDraft(),
           color: pendingProfileColor
         }));
       }
       showToast('Profil fotoğrafı kaldırıldı.');
     });
   }
+  const activityShareToggle = document.getElementById('activity-share-toggle');
+  if (activityShareToggle) activityShareToggle.addEventListener('change', () => {
+    const fields = document.getElementById('activity-fields');
+    if (fields) fields.hidden = !activityShareToggle.checked;
+  });
+
   if (saveProfileBtn) {
     saveProfileBtn.addEventListener('click', () => {
-      const newStatus = (profileStatusInput && profileStatusInput.value.trim()) || '🟢 Müsait';
+      const baseStatus = (profileStatusInput && profileStatusInput.value.trim()) || 'M\u00fcsait';
+      const shareActivity = !!document.getElementById('activity-share-toggle')?.checked;
+      const kind = document.getElementById('activity-kind')?.value || 'game';
+      const appName = String(document.getElementById('activity-app')?.value || '').trim().slice(0, 60);
+      const title = String(document.getElementById('activity-title')?.value || '').trim().slice(0, 120);
+      if (shareActivity && !appName && !title) { showToast('Paylasmak icin uygulama veya etkinlik adini yaz.'); return; }
+      const activity = shareActivity ? { kind, app: appName, title, share: true } : {};
+      const newStatus = shareActivity ? encodeActivityStatus(activity, baseStatus) : baseStatus;
+      currentUser.activity = activity;
+      localStorage.setItem('chat_activity', JSON.stringify(activity));
 
       currentUser.status_text = newStatus;
       currentUser.color = pendingProfileColor;
@@ -7537,6 +7610,25 @@ function setupEventListeners() {
       showToast('Profil durumu kaydedildi! ✅');
     });
   }
+
+  window.chatAppSetActivity = (payload = {}) => {
+    const packed = decodeActivityStatus(currentUser.status_text);
+    if (!packed || !packed.activity || !packed.activity.share) return false;
+    const kinds = ['game', 'video', 'music', 'other'];
+    const kind = kinds.includes(payload.kind) ? payload.kind : 'other';
+    const app = String(payload.app || '').trim().slice(0, 60);
+    const title = String(payload.title || '').trim().slice(0, 120);
+    if (!app && !title) return false;
+    const activity = { kind, app, title, share: true };
+    currentUser.activity = activity;
+    currentUser.status_text = encodeActivityStatus(activity, packed.baseStatus);
+    localStorage.setItem('chat_activity', JSON.stringify(activity));
+    localStorage.setItem('chat_status_text', currentUser.status_text);
+    refreshMyProfileUI();
+    if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ action: 'update_profile', status_text: currentUser.status_text }));
+    return true;
+  };
+  window.addEventListener('chat-app-activity', (event) => { window.chatAppSetActivity(event.detail || {}); });
 
   // Pinned Message Banner
   if (pinnedBannerClick) {

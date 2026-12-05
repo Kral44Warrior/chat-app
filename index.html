@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261205g">
+  <link rel="stylesheet" href="/static/style.css?v=20261205h">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -968,6 +968,18 @@
           <label for="profile-status-input">Özel Durum Yazısı</label>
           <input type="text" id="profile-status-input" class="feature-input" placeholder="Örn: Kahve içiyorum, yazabilirsiniz..." maxlength="50">
         </div>
+        <section class="activity-sharing-section" aria-labelledby="activity-sharing-title">
+          <label class="activity-share-toggle"><input type="checkbox" id="activity-share-toggle"> <span id="activity-sharing-title">Aktivitemi arkada&#351;lar&#305;ma g&#246;ster</span></label>
+          <p class="activity-sharing-help">Payla&#351;&#305;m kapal&#305;yken aktiviten gizli kal&#305;r. Mobilde elle se&#231;; masa&#252;st&#252; istemcisi desteklenen uygulamalardan g&#246;nderebilir.</p>
+          <div class="activity-fields" id="activity-fields" hidden>
+            <label for="activity-kind">Ne yap&#305;yorsun?</label>
+            <select id="activity-kind" class="feature-input"><option value="game">Oyun oynuyorum</option><option value="video">Video izliyorum</option><option value="music">M&#252;zik dinliyorum</option><option value="other">Ba&#351;ka uygulama</option></select>
+            <label for="activity-app">Uygulama veya oyun</label>
+            <input type="text" id="activity-app" class="feature-input" maxlength="60" placeholder="Warband, YouTube, Spotify">
+            <label for="activity-title">Oyun, video veya par&#231;a ad&#305;</label>
+            <input type="text" id="activity-title" class="feature-input" maxlength="120" placeholder="&#214;rnek: Ruhi &#199;enet videosu">
+          </div>
+        </section>
 
         <div class="form-group">
           <label>Avatar Rengi</label>
@@ -1702,6 +1714,6 @@
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/app.js?v=20261205g"></script>
+  <script src="/static/app.js?v=20261205h"></script>
 </body>
 </html>
