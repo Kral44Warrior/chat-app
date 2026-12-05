@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261205c">
+  <link rel="stylesheet" href="/static/style.css?v=20261205d">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -94,31 +94,31 @@
         <div class="brand-logo">
           <i class="fa-solid fa-comments"></i>
         </div>
-        <h2 data-i18n="login_title">Chat'e Hoş Geldiniz</h2>
-        <p data-i18n="login_subtitle">WhatsApp & Telegram tarzı gerçek zamanlı sohbet</p>
+        <h2 data-i18n="login_title">Welcome to Chat</h2>
+        <p data-i18n="login_subtitle">Real-time chat, voice &amp; video calls</p>
       </div>
       <form id="login-form">
         <div class="form-group">
-          <label for="username-input" data-i18n="login_username_label">Kullanıcı Adınız & Benzersiz ID</label>
+          <label for="username-input" data-i18n="login_username_label">Your Username &amp; Unique ID</label>
           <div class="id-input-wrap">
             <div class="input-with-icon" style="flex: 1;">
               <i class="fa-solid fa-user"></i>
-              <input type="text" id="username-input" placeholder="Örn: Ahmet, Furkan, Zeynep..." data-i18n-placeholder="login_username_placeholder" maxlength="20" required autofocus>
+              <input type="text" id="username-input" placeholder="e.g. Alex, Furkan, Maya..." data-i18n-placeholder="login_username_placeholder" maxlength="20" required autofocus>
             </div>
-            <div class="user-id-chip" title="Benzersiz ID Etiketiniz">
+            <div class="user-id-chip" title="Your Unique ID Tag">
               <span class="hash-symbol">#</span>
-              <input type="text" id="user-tag-input" maxlength="4" placeholder="4401" title="Özel 4 haneli ID belirleyebilirsiniz">
-              <button type="button" id="random-tag-btn" class="icon-btn-chip" title="Rastgele ID Oluştur">
+              <input type="text" id="user-tag-input" maxlength="4" placeholder="4401" title="You can set a custom 4-digit ID">
+              <button type="button" id="random-tag-btn" class="icon-btn-chip" title="Generate Random ID">
                 <i class="fa-solid fa-dice"></i>
               </button>
             </div>
           </div>
           <small style="display:block; margin-top:6px; color:var(--text-muted); font-size:11px;" data-i18n="login_id_hint">
-            Her kullanıcının #1042 gibi benzersiz bir ID'si olur. Arkadaşlarınız sizi adınızla veya ID'nizle bulabilir.
+            Every user gets a unique ID like #1042 so friends can easily find you.
           </small>
         </div>
         <div class="form-group">
-          <label data-i18n="login_color_label">Avatar Rengi Seçin</label>
+          <label data-i18n="login_color_label">Choose Avatar Color</label>
           <div class="avatar-colors" id="avatar-colors">
             <span class="color-dot active" data-color="#00a884" style="background:#00a884"></span>
             <span class="color-dot" data-color="#10b981" style="background:#10b981"></span>
@@ -139,7 +139,7 @@
           </div>
         </div>
         <button type="submit" class="btn-primary w-100">
-          <span data-i18n="login_start_btn">Sohbete Başla</span>
+          <span data-i18n="login_start_btn">Start Chatting</span>
           <i class="fa-solid fa-arrow-right"></i>
         </button>
       </form>
@@ -1735,6 +1735,6 @@
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/app.js?v=20261205c"></script>
+  <script src="/static/app.js?v=20261205d"></script>
 </body>
 </html>

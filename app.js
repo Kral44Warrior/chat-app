@@ -2920,8 +2920,7 @@ function handleSocketMessage(data) {
   } else if (data.type === 'room_kicked') {
     showToast(`"${data.room_name || 'Sunucu'}" sunucusundan çıkarıldınız.`);
     if (data.room_id && (activeChat.id === data.room_id || activeChat.parentRoomId === data.room_id)) {
-      await loadRooms();
-      selectFirstAvailableRoomOrEmpty();
+      loadRooms().then(() => selectFirstAvailableRoomOrEmpty());
     } else {
       loadRooms();
     }
