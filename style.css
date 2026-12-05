@@ -9388,3 +9388,10 @@ body.dark-theme .empty-chat-actions .btn-primary { background: #00a884 !importan
 body.dark-theme .empty-chat-actions .btn-secondary { background: #202c33 !important; border-color: #26343a !important; color: #e9edef !important; }
 body.dark-theme .room-rail .nav-menu-btn.active { background: rgba(0,168,132,.16) !important; color: #00a884 !important; }
 body.dark-theme .room-rail .nav-menu-btn.active i, body.dark-theme .empty-home-box .welcome-icon i { color: #00a884 !important; }
+
+/* Accessible messenger accent for the empty start screen. */
+body.dark-theme #empty-create-server-btn, body.dark-theme button#empty-create-server-btn { background: #00a884 !important; background-color: #00a884 !important; background-image: none !important; border-color: #00a884 !important; color: #06241d !important; box-shadow: none !important; }
+body.dark-theme #empty-create-server-btn:hover { background: #06cf9f !important; }
+body.dark-theme .empty-home-box .welcome-icon { background: #152d2a !important; border-color: #24564b !important; }
+body.dark-theme .empty-home-box .welcome-icon i { color: #00a884 !important; }
+body.dark-theme .room-rail .nav-menu-btn.active { background: rgba(0,168,132,.2) !important; color: #00a884 !important; }
