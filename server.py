@@ -317,15 +317,8 @@ def init_db():
         )
     """)
 
-    # Varsayılan Odalar
-    default_rooms = [
-        ("genel", "Genel Sohbet", "Herkes için genel sohbet ve muhabbet odası", "fa-comments", 0),
-        ("teknoloji", "Teknoloji & Yazılım", "Yazılım, yapay zeka ve teknoloji dünyası", "fa-microchip", 0),
-        ("oyun", "Oyun Odası", "Masa oyunları, video oyunları ve etkinlikler", "fa-gamepad", 0),
-        ("muzik", "Müzik & Sanat", "Favori şarkılar, çalma listeleri ve sanat", "fa-music", 0)
-    ]
-    for room in default_rooms:
-        cursor.execute("INSERT OR IGNORE INTO rooms (id, name, description, icon, is_direct) VALUES (?, ?, ?, ?, ?)", room)
+    # Eski varsayılan odalar varsa temizle (kullanıcılar kendi sunucularını kurar)
+    cursor.execute("DELETE FROM rooms WHERE id IN ('genel', 'teknoloji', 'oyun', 'muzik')")
 
     conn.commit()
     conn.close()
@@ -648,7 +641,7 @@ def get_room_watches_db(room_id: str) -> list:
 
 def get_room_name_db(room_id: str) -> str:
     if not room_id:
-        return "Genel Sohbet"
+        return "Sohbet"
     if room_id.startswith("dm_"):
         return "Özel Sohbet"
     conn = sqlite3.connect(DB_PATH)
@@ -954,11 +947,12 @@ def get_rooms_list_db(handle: str = "") -> list:
     res = []
     for row in cursor.fetchall():
         rid = row["id"]
+        if rid in DEFAULT_ROOM_IDS:
+            continue
         inv = (row["invite_code"] or "").strip()
         owner = (row["created_by"] or "").strip()
-        is_default = rid in DEFAULT_ROOM_IDS
         is_member = bool(clean_h and (owner.lower() == clean_h or rid in member_room_ids))
-        if not is_default and inv and not is_member:
+        if inv and not is_member:
             continue
         bots = parse_bots_config(row["bots_config"])
         res.append({
@@ -3449,7 +3443,9 @@ async def websocket_endpoint(websocket: WebSocket):
                 }, exclude_ws=websocket)
 
             elif action == "voice_join":
-                room_id = payload.get("room_id") or "genel"
+                room_id = (payload.get("room_id") or "").strip()
+                if not room_id:
+                    continue
                 prev_left = manager.leave_all_voice_rooms(handle)
                 for old_rid in prev_left:
                     if old_rid != room_id:

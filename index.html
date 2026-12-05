@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261205">
+  <link rel="stylesheet" href="/static/style.css?v=20261205c">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -272,11 +272,11 @@
       </div>
 
       <!-- Discord-Style Voice Channel Box -->
-      <div class="voice-channel-box" id="voice-channel-box">
+      <div class="voice-channel-box" id="voice-channel-box" style="display: none;">
         <div class="voice-channel-header">
           <div class="voice-channel-title-wrap">
             <i class="fa-solid fa-volume-high"></i>
-            <span id="voice-channel-title">Sesli Kanal — Genel</span>
+            <span id="voice-channel-title">Sesli Kanal</span>
           </div>
           <span class="voice-channel-count" id="voice-channel-count">0 kişi</span>
         </div>
@@ -329,8 +329,8 @@
         <div class="active-chat-info">
           <div class="avatar active-avatar" id="active-chat-avatar"><i class="fa-solid fa-comments"></i></div>
           <div class="details">
-            <h3 id="active-chat-title">Genel Sohbet</h3>
-            <p id="active-chat-status">Herkes için sohbet odası</p>
+            <h3 id="active-chat-title">Sohbet Seçin</h3>
+            <p id="active-chat-status">Bir sunucu kurun veya sohbet seçin</p>
           </div>
         </div>
         <div class="chat-header-actions">
@@ -863,8 +863,8 @@
       </div>
       <div class="rpanel-profile-hero">
         <div class="avatar rpanel-avatar" id="rpanel-avatar"><i class="fa-solid fa-comments"></i></div>
-        <h3 id="rpanel-title">Genel Sohbet</h3>
-        <span class="rpanel-subtitle" id="rpanel-subtitle">Herkes için sohbet odası</span>
+        <h3 id="rpanel-title">Sohbet</h3>
+        <span class="rpanel-subtitle" id="rpanel-subtitle">Henüz sohbet seçilmedi</span>
         <div class="rpanel-quick-actions">
           <button type="button" class="rpanel-action-btn" id="rpanel-action-1">
             <span class="rpanel-action-circle"><i class="fa-solid fa-phone"></i></span>
@@ -904,7 +904,7 @@
           <span data-i18n="about">Hakkında</span>
         </div>
         <div class="rpanel-about-card">
-          <p id="rpanel-about-text">Herkes için genel sohbet ve muhabbet odası</p>
+          <p id="rpanel-about-text">Yeni bir sunucu kurabilir veya çevrimiçi arkadaşlarınızla sohbet edebilirsiniz.</p>
           <div id="rpanel-spotify-slot" style="display: none;"></div>
           <div id="rpanel-youtube-slot" style="display: none;"></div>
           <div id="rpanel-twitch-slot" style="display: none;"></div>
@@ -1735,6 +1735,6 @@
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/app.js?v=20261205"></script>
+  <script src="/static/app.js?v=20261205c"></script>
 </body>
 </html>
