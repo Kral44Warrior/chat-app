@@ -1732,6 +1732,7 @@ function sendSystemNotification(title, body, tag = 'chat-notif') {
 let languageModal, languageGrid, closeLanguageModalBtn, loginLangBtn, openLanguageModalBtn, currentLangLabel;
 let loginModal, loginForm, usernameInput, userTagInput, randomTagBtn, avatarColors;
 let appLayout, myAvatar, myNameDisplay, myTagDisplay, myStatusText, themeToggle, logoutBtn;
+let createRoomChoice, createRoomForm, createRoomHeading, createRoomBackBtn, createRoomKindTitle, createRoomKindDescription, createRoomKindIcon, createRoomNameLabel, createRoomServerOptions, createRoomIconGroup, createRoomDescGroup, createRoomKind;
 let openProfileBtn, editProfileBtn, profileModal, closeProfileModalBtn, profilePreviewAvatar;
 let profileAvatarInput, removeAvatarBtn, statusPresetsEl, profileStatusInput, profileAvatarColors, saveProfileBtn;
 let miniMediaWindow, miniMediaInput, miniMediaOpenBtn, miniMediaPresets, miniMediaResults, miniMediaPlaceholder, miniMediaIframe, miniMediaMinBtn, miniMediaCloseBtn, mmTabYoutube, mmTabTwitch, twitchConnectBar, twitchLoginBtn;
@@ -2030,18 +2031,18 @@ function cacheDomElements() {
   newRoomName = document.getElementById('new-room-name');
   newRoomDesc = document.getElementById('new-room-desc');
   createRoomSubmitBtn = document.getElementById('create-room-submit-btn');
-  const createRoomChoice = document.getElementById('create-room-choice');
-  const createRoomForm = document.getElementById('create-room-form');
-  const createRoomHeading = document.getElementById('create-room-heading');
-  const createRoomBackBtn = document.getElementById('create-room-back-btn');
-  const createRoomKindTitle = document.getElementById('create-room-kind-title');
-  const createRoomKindDescription = document.getElementById('create-room-kind-description');
-  const createRoomKindIcon = document.getElementById('create-room-kind-icon');
-  const createRoomNameLabel = document.getElementById('new-room-name-label');
-  const createRoomServerOptions = document.getElementById('server-create-options');
-  const createRoomIconGroup = document.getElementById('new-room-icon-group');
-  const createRoomDescGroup = document.getElementById('new-room-desc-group');
-  let createRoomKind = 'server';
+  createRoomChoice = document.getElementById('create-room-choice');
+  createRoomForm = document.getElementById('create-room-form');
+  createRoomHeading = document.getElementById('create-room-heading');
+  createRoomBackBtn = document.getElementById('create-room-back-btn');
+  createRoomKindTitle = document.getElementById('create-room-kind-title');
+  createRoomKindDescription = document.getElementById('create-room-kind-description');
+  createRoomKindIcon = document.getElementById('create-room-kind-icon');
+  createRoomNameLabel = document.getElementById('new-room-name-label');
+  createRoomServerOptions = document.getElementById('server-create-options');
+  createRoomIconGroup = document.getElementById('new-room-icon-group');
+  createRoomDescGroup = document.getElementById('new-room-desc-group');
+  createRoomKind = 'server';
   roomPasswordModal = document.getElementById('room-password-modal');
   closeRoomPwBtn = document.getElementById('close-room-pw-btn');
   roomPwTitle = document.getElementById('room-pw-title');
@@ -3104,24 +3105,15 @@ function showEmptyChatState() {
   if (messagesContainer) {
     messagesContainer.innerHTML = `
       <div class="welcome-box empty-home-box">
-        <div class="welcome-icon"><i class="fa-solid fa-server"></i></div>
-        <h3>Henüz Aktif Sunucun Yok</h3>
-        <p>Kendi sunucunu kurarak altına özel odalar ekleyebilir ya da çevrimiçi bir arkadaşına mesaj atabilirsin.</p>
-        <div class="empty-feature-chips">
-          <span class="empty-feature-chip"><i class="fa-solid fa-volume-high" style="color:#10b981;"></i> Sesli Oda</span>
-          <span class="empty-feature-chip"><i class="fa-solid fa-square-poll-vertical" style="color:#f59e0b;"></i> Anketler</span>
-          <span class="empty-feature-chip"><i class="fa-solid fa-film" style="color:#e50914;"></i> Netflix / Sinema</span>
-          <span class="empty-feature-chip"><i class="fa-brands fa-facebook" style="color:#1877f2;"></i> Facebook / Sosyal</span>
+        <div class="welcome-icon"><i class="fa-solid fa-comments"></i></div>
+        <h3>Sohbete başlayalım</h3>
+        <p>Bir sohbet seç veya yeni bir alan oluştur.</p>
+        <div class="empty-chat-actions">
+          <button type="button" class="btn-primary empty-chat-cta-btn" id="empty-create-server-btn" data-create-room-kind="server"><i class="fa-solid fa-server"></i> Sunucu kur</button>
+          <button type="button" class="btn-secondary empty-chat-cta-btn" id="empty-create-group-btn" data-create-room-kind="group"><i class="fa-solid fa-user-group"></i> Grup kur</button>
         </div>
-        <button type="button" class="btn-primary empty-chat-cta-btn" id="empty-create-server-btn">
-          <i class="fa-solid fa-plus"></i> Sunucu / Grup Kur
-        </button>
       </div>
     `;
-    const cta = document.getElementById('empty-create-server-btn');
-    if (cta && railAddRoomBtn) {
-      cta.addEventListener('click', () => railAddRoomBtn.click());
-    }
   }
   updateRightInfoPanel();
 }
@@ -8093,6 +8085,13 @@ function setupEventListeners() {
   const createGroupChoice = document.getElementById('create-group-choice');
   if (createServerChoice) createServerChoice.addEventListener('click', () => openCreateRoomForm('server'));
   if (createGroupChoice) createGroupChoice.addEventListener('click', () => openCreateRoomForm('group'));
+  document.addEventListener('click', (e) => {
+    const createButton = e.target.closest('[data-create-room-kind]');
+    if (!createButton) return;
+    e.preventDefault();
+    if (railAddRoomBtn) railAddRoomBtn.click();
+    openCreateRoomForm(createButton.dataset.createRoomKind);
+  });
   if (createRoomBackBtn) createRoomBackBtn.addEventListener('click', () => {
     if (createRoomForm) createRoomForm.style.display = 'none';
     if (createRoomChoice) createRoomChoice.style.display = 'grid';
