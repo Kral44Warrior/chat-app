@@ -169,6 +169,21 @@ def init_db():
     """)
 
     cursor.execute("""
+        CREATE TABLE IF NOT EXISTS room_subchannels (
+            id TEXT PRIMARY KEY,
+            parent_room_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            channel_type TEXT NOT NULL DEFAULT 'text',
+            icon TEXT DEFAULT '',
+            description TEXT DEFAULT '',
+            config TEXT DEFAULT '{}',
+            sort_order INTEGER DEFAULT 0,
+            created_by TEXT DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS room_xp (
             room_id TEXT NOT NULL,
             handle TEXT NOT NULL,
@@ -640,8 +655,22 @@ def get_room_name_db(room_id: str) -> str:
     cursor = conn.cursor()
     cursor.execute("SELECT name FROM rooms WHERE id = ?", (room_id,))
     row = cursor.fetchone()
+    if row and row[0]:
+        conn.close()
+        return row[0]
+    cursor.execute("""
+        SELECT s.name, r.name
+        FROM room_subchannels s
+        LEFT JOIN rooms r ON r.id = s.parent_room_id
+        WHERE s.id = ?
+    """, (room_id,))
+    sub_row = cursor.fetchone()
     conn.close()
-    return row[0] if row and row[0] else room_id
+    if sub_row:
+        sub_name = sub_row[0] or room_id
+        parent_name = sub_row[1] or ""
+        return f"{parent_name} • {sub_name}" if parent_name else sub_name
+    return room_id
 
 def get_room_state_db(room_id: str) -> dict:
     conn = sqlite3.connect(DB_PATH)
@@ -739,6 +768,112 @@ BOT_CATALOG = [
 BOT_MAP = {b["id"]: b for b in BOT_CATALOG}
 DEFAULT_BOTS_CONFIG = {b["id"]: False for b in BOT_CATALOG}
 
+SUBCHANNEL_TYPES = {"text", "voice", "poll", "netflix", "facebook"}
+SUBCHANNEL_DEFAULT_ICONS = {
+    "text": "fa-hashtag",
+    "voice": "fa-volume-high",
+    "poll": "fa-square-poll-vertical",
+    "netflix": "fa-film",
+    "facebook": "fa-brands fa-facebook",
+}
+
+def sanitize_http_url(raw_url: str, max_len: int = 400) -> str:
+    val = str(raw_url or "").strip()[:max_len]
+    if not val:
+        return ""
+    if not re.match(r"^https?://", val, re.IGNORECASE):
+        if "." in val and " " not in val:
+            val = "https://" + val
+        else:
+            return ""
+    return val
+
+def parse_subchannel_config(raw) -> dict:
+    data = {}
+    if isinstance(raw, dict):
+        data = raw
+    elif isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                data = parsed
+        except Exception:
+            data = {}
+    clean_links = []
+    raw_links = data.get("links")
+    if isinstance(raw_links, list):
+        for item in raw_links[:40]:
+            if not isinstance(item, dict):
+                continue
+            l_url = sanitize_http_url(item.get("url", ""), 400)
+            if not l_url:
+                continue
+            l_id = str(item.get("id") or uuid.uuid4().hex[:8]).strip()[:24]
+            l_title = str(item.get("title") or l_url).strip()[:80]
+            l_note = str(item.get("note") or "").strip()[:160]
+            l_by = str(item.get("added_by") or "").strip()[:60]
+            clean_links.append({
+                "id": l_id,
+                "title": l_title,
+                "url": l_url,
+                "note": l_note,
+                "added_by": l_by,
+            })
+    platform = str(data.get("platform") or "").strip().lower()[:32]
+    if platform not in ("", "facebook", "instagram", "twitter", "discord", "netflix", "youtube", "twitch", "web"):
+        platform = "web"
+    return {
+        "url": sanitize_http_url(data.get("url", ""), 400),
+        "platform": platform,
+        "note": str(data.get("note") or "").strip()[:300],
+        "allow_member_links": bool(data.get("allow_member_links", True)),
+        "links": clean_links,
+    }
+
+def format_subchannel_row(row) -> dict:
+    ctype = str(row["channel_type"] or "text").strip().lower()
+    if ctype not in SUBCHANNEL_TYPES:
+        ctype = "text"
+    icon = str(row["icon"] or "").strip()[:48] or SUBCHANNEL_DEFAULT_ICONS.get(ctype, "fa-hashtag")
+    return {
+        "id": row["id"],
+        "parent_room_id": row["parent_room_id"],
+        "name": row["name"],
+        "channel_type": ctype,
+        "icon": icon,
+        "description": row["description"] or "",
+        "config": parse_subchannel_config(row["config"]),
+        "sort_order": int(row["sort_order"] or 0),
+        "created_by": (row["created_by"] or "").strip(),
+    }
+
+def get_room_subchannels_db(parent_room_id: str) -> list:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, parent_room_id, name, channel_type, icon, description, config, sort_order, created_by
+        FROM room_subchannels
+        WHERE parent_room_id = ?
+        ORDER BY sort_order ASC, created_at ASC
+    """, (parent_room_id,))
+    rows = cursor.fetchall()
+    conn.close()
+    return [format_subchannel_row(r) for r in rows]
+
+def get_subchannel_db(channel_id: str) -> Optional[dict]:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, parent_room_id, name, channel_type, icon, description, config, sort_order, created_by
+        FROM room_subchannels
+        WHERE id = ?
+    """, (channel_id,))
+    row = cursor.fetchone()
+    conn.close()
+    return format_subchannel_row(row) if row else None
+
 def parse_bots_config(raw) -> dict:
     res = dict(DEFAULT_BOTS_CONFIG)
     data = {}
@@ -786,6 +921,7 @@ def get_room_full_db(room_id: str) -> Optional[dict]:
         "welcome_message": row["welcome_message"] or "",
         "slowmode_seconds": int(row["slowmode_seconds"] or 0),
         "banned_words": row["banned_words"] or "",
+        "subchannels": get_room_subchannels_db(row["id"]),
     }
 
 def get_rooms_list_db(handle: str = "") -> list:
@@ -800,6 +936,15 @@ def get_rooms_list_db(handle: str = "") -> list:
 
     cursor.execute("SELECT room_id, COUNT(*) AS cnt FROM room_members GROUP BY room_id")
     member_counts = {r["room_id"]: int(r["cnt"]) for r in cursor.fetchall()}
+
+    cursor.execute("""
+        SELECT id, parent_room_id, name, channel_type, icon, description, config, sort_order, created_by
+        FROM room_subchannels
+        ORDER BY sort_order ASC, created_at ASC
+    """)
+    subchannels_map: Dict[str, list] = {}
+    for srow in cursor.fetchall():
+        subchannels_map.setdefault(srow["parent_room_id"], []).append(format_subchannel_row(srow))
 
     cursor.execute("""
         SELECT id, name, description, icon, is_direct, password, created_by, invite_code,
@@ -833,6 +978,7 @@ def get_rooms_list_db(handle: str = "") -> list:
             "slowmode_seconds": int(row["slowmode_seconds"] or 0),
             "banned_words": row["banned_words"] or "",
             "member_count": max(member_counts.get(rid, 0), 1 if owner else 0),
+            "subchannels": subchannels_map.get(rid, []),
         })
     conn.close()
     return res
@@ -849,8 +995,55 @@ class ConnectionManager:
         self.socket_rooms: Dict[WebSocket, str] = {}
         # room_id -> { handle_lower: member_dict }
         self.voice_rooms: Dict[str, Dict[str, dict]] = {}
+        # room_id -> {"room_id", "host_handle", "host_name", "title", "started_at", "viewers": set()}
+        self.screen_shares: Dict[str, dict] = {}
         # (room_id, handle_lower) -> last send timestamp for slowmode
         self.slowmode_last_sent: Dict[tuple, float] = {}
+
+    def get_screen_share_public(self, rid: str) -> Optional[dict]:
+        entry = self.screen_shares.get(rid)
+        if not entry:
+            return None
+        viewers = sorted(entry.get("viewers") or set())
+        return {
+            "room_id": entry["room_id"],
+            "host_handle": entry["host_handle"],
+            "host_name": entry["host_name"],
+            "title": entry.get("title") or "Ekran Paylaşımı",
+            "started_at": entry.get("started_at", 0.0),
+            "viewer_count": len(viewers),
+            "viewers": viewers,
+        }
+
+    def get_screen_shares_snapshot(self) -> dict:
+        out = {}
+        for rid in list(self.screen_shares.keys()):
+            pub = self.get_screen_share_public(rid)
+            if pub:
+                out[rid] = pub
+        return out
+
+    def stop_user_screen_shares(self, handle: str) -> list:
+        key = (handle or "").lower()
+        stopped = []
+        for rid in list(self.screen_shares.keys()):
+            if (self.screen_shares[rid].get("host_handle") or "").lower() == key:
+                del self.screen_shares[rid]
+                stopped.append(rid)
+        return stopped
+
+    def remove_viewer_from_screen_shares(self, handle: str) -> list:
+        key = (handle or "").lower()
+        removed = []
+        for rid, entry in list(self.screen_shares.items()):
+            viewers = entry.get("viewers")
+            if isinstance(viewers, set):
+                matched = [v for v in viewers if v.lower() == key]
+                if matched:
+                    for mv in matched:
+                        viewers.discard(mv)
+                    removed.append((rid, entry["host_handle"]))
+        return removed
 
     def get_voice_rooms_snapshot(self) -> dict:
         return {
@@ -910,6 +1103,10 @@ class ConnectionManager:
                 "type": "voice_rooms_update",
                 "voice_rooms": self.get_voice_rooms_snapshot()
             }))
+            await websocket.send_text(json.dumps({
+                "type": "screen_shares_snapshot",
+                "screen_shares": self.get_screen_shares_snapshot()
+            }))
         except Exception:
             pass
 
@@ -946,9 +1143,11 @@ class ConnectionManager:
                 info["youtube_track"] = parse_youtube_track(profile.get("youtube_track"))
                 info["twitch_track"] = parse_twitch_track(profile.get("twitch_track"))
 
-    def disconnect(self, websocket: WebSocket) -> list:
+    def disconnect(self, websocket: WebSocket) -> tuple:
         info = self.user_info.pop(websocket, None)
         left_voice = []
+        stopped_screens = []
+        left_screen_viewers = []
         if info:
             handle = info["handle"]
             if handle in self.online_users:
@@ -956,11 +1155,13 @@ class ConnectionManager:
                 if not self.online_users[handle]:
                     del self.online_users[handle]
                     left_voice = self.leave_all_voice_rooms(handle)
+                    stopped_screens = self.stop_user_screen_shares(handle)
+                    left_screen_viewers = self.remove_viewer_from_screen_shares(handle)
 
         old_room = self.socket_rooms.pop(websocket, None)
         if old_room and old_room in self.room_connections:
             self.room_connections[old_room].discard(websocket)
-        return left_voice
+        return left_voice, stopped_screens, left_screen_viewers
 
     async def join_room(self, websocket: WebSocket, room_id: str):
         old_room = self.socket_rooms.get(websocket)
@@ -1216,6 +1417,7 @@ def get_room_settings_payload(room_id: str, handle: str = "") -> dict:
         "welcome_message": room["welcome_message"],
         "slowmode_seconds": room["slowmode_seconds"],
         "banned_words": room["banned_words"],
+        "subchannels": room.get("subchannels", []),
         "members": members,
         "is_owner": is_owner,
     }
@@ -1344,15 +1546,16 @@ async def handle_bot_command(room_id: str, handle: str, username: str, text: str
             return True
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
+        xp_room_id = room_cfg.get("id") or room_id
         if cmd == "/seviye":
-            cursor.execute("SELECT xp, level, messages_count FROM room_xp WHERE room_id = ? AND LOWER(handle) = LOWER(?)", (room_id, handle))
+            cursor.execute("SELECT xp, level, messages_count FROM room_xp WHERE room_id = ? AND LOWER(handle) = LOWER(?)", (xp_room_id, handle))
             row = cursor.fetchone()
             conn.close()
             xp, lvl, cnt = (int(row[0]), int(row[1]), int(row[2])) if row else (0, 1, 0)
             await save_and_broadcast_bot_message(room_id, "leveling", f"{username} -> Seviye {lvl} | Toplam {xp} XP | {cnt} mesaj")
             return True
         if cmd == "/liderlik":
-            cursor.execute("SELECT handle, xp, level FROM room_xp WHERE room_id = ? ORDER BY xp DESC LIMIT 5", (room_id,))
+            cursor.execute("SELECT handle, xp, level FROM room_xp WHERE room_id = ? ORDER BY xp DESC LIMIT 5", (xp_room_id,))
             rows = cursor.fetchall()
             conn.close()
             if not rows:
@@ -1623,16 +1826,31 @@ async def delete_custom_room(room_id: str, handle: str = ""):
     if owner and handle.strip().lower() != owner.lower():
         conn.close()
         return {"ok": False, "error": "Bu odayı sadece kurucusu silebilir!"}
+
+    cursor.execute("SELECT id FROM room_subchannels WHERE parent_room_id = ?", (room_id,))
+    sub_ids = [r[0] for r in cursor.fetchall()]
+    all_target_ids = [room_id] + sub_ids
+    placeholders = ",".join(["?"] * len(all_target_ids))
+
     cursor.execute("DELETE FROM rooms WHERE id = ?", (room_id,))
+    cursor.execute("DELETE FROM room_subchannels WHERE parent_room_id = ?", (room_id,))
     cursor.execute("DELETE FROM room_members WHERE room_id = ?", (room_id,))
     cursor.execute("DELETE FROM room_xp WHERE room_id = ?", (room_id,))
-    cursor.execute("DELETE FROM watch_streams WHERE room_id = ?", (room_id,))
-    cursor.execute("DELETE FROM pinned_messages WHERE room_id = ?", (room_id,))
+    cursor.execute(f"DELETE FROM messages WHERE room_id IN ({placeholders})", all_target_ids)
+    cursor.execute(f"DELETE FROM watch_streams WHERE room_id IN ({placeholders})", all_target_ids)
+    cursor.execute(f"DELETE FROM pinned_messages WHERE room_id IN ({placeholders})", all_target_ids)
     conn.commit()
     conn.close()
 
-    if room_id in manager.voice_rooms:
-        del manager.voice_rooms[room_id]
+    voice_changed = False
+    for tid in all_target_ids:
+        if tid in manager.voice_rooms:
+            del manager.voice_rooms[tid]
+            voice_changed = True
+        if tid in manager.screen_shares:
+            del manager.screen_shares[tid]
+            await manager.broadcast_all({"type": "screen_share_state", "room_id": tid, "share": None})
+    if voice_changed:
         await manager.broadcast_voice_rooms()
 
     await broadcast_rooms_refresh()
@@ -1640,9 +1858,234 @@ async def delete_custom_room(room_id: str, handle: str = ""):
     await manager.broadcast_all({"type": "room_deleted", "room_id": room_id})
     return {"ok": True, "rooms": rooms_list}
 
+@app.get("/api/rooms/{room_id}/subchannels")
+def get_room_subchannels(room_id: str):
+    return {"ok": True, "subchannels": get_room_subchannels_db(room_id)}
+
+@app.post("/api/rooms/{room_id}/subchannels")
+async def create_room_subchannel(room_id: str, payload: dict = Body(...)):
+    if room_id in DEFAULT_ROOM_IDS:
+        return {"ok": False, "error": "Varsayılan odalara alt kanal eklenemez."}
+    handle = str(payload.get("handle", "") or "").strip()
+    room = get_room_full_db(room_id)
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Sunucu bulunamadı."}
+    owner = (room.get("created_by") or "").strip()
+    if not owner or handle.lower() != owner.lower():
+        return {"ok": False, "error": "Alt kanalları sadece sunucu kurucusu ekleyebilir."}
+
+    name = str(payload.get("name", "") or "").strip()[:36]
+    if len(name) < 2:
+        return {"ok": False, "error": "Alt kanal adı en az 2 karakter olmalıdır."}
+    channel_type = str(payload.get("channel_type", "text") or "text").strip().lower()
+    if channel_type not in SUBCHANNEL_TYPES:
+        return {"ok": False, "error": "Geçersiz kanal türü."}
+
+    existing = get_room_subchannels_db(room_id)
+    if len(existing) >= 25:
+        return {"ok": False, "error": "Bir sunucuda en fazla 25 alt kanal oluşturulabilir."}
+
+    description = str(payload.get("description", "") or "").strip()[:90]
+    icon = str(payload.get("icon", "") or "").strip()[:48] or SUBCHANNEL_DEFAULT_ICONS.get(channel_type, "fa-hashtag")
+    config = parse_subchannel_config(payload.get("config"))
+    if channel_type == "facebook" and not config.get("platform"):
+        config["platform"] = "facebook"
+    elif channel_type == "netflix" and not config.get("platform"):
+        config["platform"] = "netflix"
+
+    next_order = (max((s["sort_order"] for s in existing), default=-1) + 1) if existing else 0
+    channel_id = f"ch_{uuid.uuid4().hex[:8]}"
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO room_subchannels (id, parent_room_id, name, channel_type, icon, description, config, sort_order, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (channel_id, room_id, name, channel_type, icon, description, json.dumps(config), next_order, handle))
+    conn.commit()
+    conn.close()
+
+    updated_list = get_room_subchannels_db(room_id)
+    created = next((s for s in updated_list if s["id"] == channel_id), None)
+    await manager.broadcast_all({
+        "type": "subchannels_updated",
+        "parent_room_id": room_id,
+        "subchannels": updated_list,
+    })
+    await broadcast_rooms_refresh()
+    return {"ok": True, "subchannel": created, "subchannels": updated_list}
+
+@app.post("/api/rooms/{room_id}/subchannels/{channel_id}")
+async def update_room_subchannel(room_id: str, channel_id: str, payload: dict = Body(...)):
+    handle = str(payload.get("handle", "") or "").strip()
+    room = get_room_full_db(room_id)
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Sunucu bulunamadı."}
+    owner = (room.get("created_by") or "").strip()
+    if not owner or handle.lower() != owner.lower():
+        return {"ok": False, "error": "Alt kanalı sadece sunucu kurucusu düzenleyebilir."}
+
+    sub = get_subchannel_db(channel_id)
+    if not sub or sub["parent_room_id"] != room_id:
+        return {"ok": False, "error": "Alt kanal bulunamadı."}
+
+    new_name = str(payload.get("name", sub["name"]) or sub["name"]).strip()[:36]
+    if len(new_name) < 2:
+        return {"ok": False, "error": "Alt kanal adı en az 2 karakter olmalıdır."}
+    new_desc = str(payload.get("description", sub["description"]) if "description" in payload else sub["description"]).strip()[:90]
+    new_icon = str(payload.get("icon", sub["icon"]) or sub["icon"]).strip()[:48]
+    if "config" in payload:
+        merged_cfg = dict(sub.get("config") or {})
+        incoming_cfg = payload.get("config") if isinstance(payload.get("config"), dict) else {}
+        if "links" not in incoming_cfg and "links" in merged_cfg:
+            incoming_cfg = {**incoming_cfg, "links": merged_cfg["links"]}
+        new_config = parse_subchannel_config(incoming_cfg)
+    else:
+        new_config = sub.get("config") or {}
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        UPDATE room_subchannels
+        SET name = ?, description = ?, icon = ?, config = ?
+        WHERE id = ? AND parent_room_id = ?
+    """, (new_name, new_desc, new_icon, json.dumps(new_config), channel_id, room_id))
+    conn.commit()
+    conn.close()
+
+    updated_list = get_room_subchannels_db(room_id)
+    updated_ch = next((s for s in updated_list if s["id"] == channel_id), None)
+    await manager.broadcast_all({
+        "type": "subchannels_updated",
+        "parent_room_id": room_id,
+        "subchannels": updated_list,
+    })
+    await broadcast_rooms_refresh()
+    return {"ok": True, "subchannel": updated_ch, "subchannels": updated_list}
+
+@app.delete("/api/rooms/{room_id}/subchannels/{channel_id}")
+async def delete_room_subchannel(room_id: str, channel_id: str, handle: str = ""):
+    room = get_room_full_db(room_id)
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Sunucu bulunamadı."}
+    owner = (room.get("created_by") or "").strip()
+    if not owner or handle.strip().lower() != owner.lower():
+        return {"ok": False, "error": "Alt kanalı sadece sunucu kurucusu silebilir."}
+
+    sub = get_subchannel_db(channel_id)
+    if not sub or sub["parent_room_id"] != room_id:
+        return {"ok": False, "error": "Alt kanal bulunamadı."}
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM room_subchannels WHERE id = ? AND parent_room_id = ?", (channel_id, room_id))
+    cursor.execute("DELETE FROM watch_streams WHERE room_id = ?", (channel_id,))
+    cursor.execute("DELETE FROM pinned_messages WHERE room_id = ?", (channel_id,))
+    conn.commit()
+    conn.close()
+
+    if channel_id in manager.voice_rooms:
+        del manager.voice_rooms[channel_id]
+        await manager.broadcast_voice_rooms()
+    if channel_id in manager.screen_shares:
+        del manager.screen_shares[channel_id]
+        await manager.broadcast_all({"type": "screen_share_state", "room_id": channel_id, "share": None})
+
+    updated_list = get_room_subchannels_db(room_id)
+    await manager.broadcast_all({
+        "type": "subchannel_deleted",
+        "parent_room_id": room_id,
+        "channel_id": channel_id,
+    })
+    await manager.broadcast_all({
+        "type": "subchannels_updated",
+        "parent_room_id": room_id,
+        "subchannels": updated_list,
+    })
+    await broadcast_rooms_refresh()
+    return {"ok": True, "subchannels": updated_list}
+
+@app.post("/api/rooms/{room_id}/subchannels/{channel_id}/links")
+async def manage_subchannel_links(room_id: str, channel_id: str, payload: dict = Body(...)):
+    handle = str(payload.get("handle", "") or "").strip()
+    act = str(payload.get("action", "add") or "add").strip().lower()
+    room = get_room_full_db(room_id)
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Sunucu bulunamadı."}
+    sub = get_subchannel_db(channel_id)
+    if not sub or sub["parent_room_id"] != room_id:
+        return {"ok": False, "error": "Alt kanal bulunamadı."}
+
+    owner = (room.get("created_by") or "").strip()
+    is_owner = bool(owner and handle.lower() == owner.lower())
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT 1 FROM room_members WHERE room_id = ? AND LOWER(handle) = LOWER(?)", (room_id, handle))
+    is_member = cursor.fetchone() is not None
+    if not is_owner and not is_member and room.get("invite_only"):
+        conn.close()
+        return {"ok": False, "error": "Bu sunucuda işlem yapma yetkiniz yok."}
+
+    cfg = parse_subchannel_config(sub.get("config"))
+    links = list(cfg.get("links") or [])
+
+    if act == "add":
+        if not is_owner and not cfg.get("allow_member_links", True):
+            conn.close()
+            return {"ok": False, "error": "Bu kanalda sadece kurucu bağlantı ekleyebilir."}
+        url = sanitize_http_url(payload.get("url", ""), 400)
+        if not url:
+            conn.close()
+            return {"ok": False, "error": "Geçerli bir bağlantı (http/https) girin."}
+        title = str(payload.get("title", "") or "").strip()[:80] or url
+        note = str(payload.get("note", "") or "").strip()[:160]
+        if len(links) >= 40:
+            conn.close()
+            return {"ok": False, "error": "Bu kanala en fazla 40 bağlantı eklenebilir."}
+        links.insert(0, {
+            "id": f"lnk_{uuid.uuid4().hex[:8]}",
+            "title": title,
+            "url": url,
+            "note": note,
+            "added_by": handle,
+        })
+    elif act == "remove":
+        link_id = str(payload.get("link_id", "") or "").strip()
+        target = next((l for l in links if l["id"] == link_id), None)
+        if not target:
+            conn.close()
+            return {"ok": False, "error": "Bağlantı bulunamadı."}
+        if not is_owner and (target.get("added_by") or "").lower() != handle.lower():
+            conn.close()
+            return {"ok": False, "error": "Sadece kendi eklediğiniz bağlantıyı silebilirsiniz."}
+        links = [l for l in links if l["id"] != link_id]
+    else:
+        conn.close()
+        return {"ok": False, "error": "Geçersiz işlem."}
+
+    cfg["links"] = links
+    cursor.execute("UPDATE room_subchannels SET config = ? WHERE id = ? AND parent_room_id = ?", (json.dumps(cfg), channel_id, room_id))
+    conn.commit()
+    conn.close()
+
+    updated_list = get_room_subchannels_db(room_id)
+    updated_ch = next((s for s in updated_list if s["id"] == channel_id), None)
+    await manager.broadcast_all({
+        "type": "subchannels_updated",
+        "parent_room_id": room_id,
+        "subchannels": updated_list,
+    })
+    await broadcast_rooms_refresh()
+    return {"ok": True, "subchannel": updated_ch, "subchannels": updated_list}
+
 @app.get("/api/voice_rooms")
 def get_voice_rooms():
     return manager.get_voice_rooms_snapshot()
+
+@app.get("/api/screen_shares")
+def get_screen_shares():
+    return manager.get_screen_shares_snapshot()
 
 @app.get("/api/gifs/search")
 def search_gifs(q: str = "", category: str = ""):
@@ -2396,7 +2839,12 @@ async def websocket_endpoint(websocket: WebSocket):
 
                 room_cfg = None
                 if room_id and not str(room_id).startswith("dm_"):
-                    room_cfg = get_room_full_db(room_id)
+                    if str(room_id).startswith("ch_"):
+                        sub_info = get_subchannel_db(room_id)
+                        if sub_info:
+                            room_cfg = get_room_full_db(sub_info["parent_room_id"])
+                    else:
+                        room_cfg = get_room_full_db(room_id)
                     if room_cfg and room_cfg["bots"].get("automod"):
                         owner_lower = (room_cfg.get("created_by") or "").lower()
                         is_room_owner = bool(owner_lower and handle.lower() == owner_lower)
@@ -2466,7 +2914,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     if msg_type == "text" and txt_stripped.startswith("/"):
                         handled_cmd = await handle_bot_command(room_id, handle, username, txt_stripped, room_cfg)
                     if not handled_cmd and room_cfg["bots"].get("leveling"):
-                        xp_res = add_room_xp_db(room_id, handle, 15)
+                        xp_res = add_room_xp_db(room_cfg.get("id") or room_id, handle, 15)
                         if xp_res["leveled_up"]:
                             await save_and_broadcast_bot_message(
                                 room_id,
@@ -3076,6 +3524,92 @@ async def websocket_endpoint(websocket: WebSocket):
                         "signal": signal
                     }, exclude_ws=websocket)
 
+            elif action == "screen_start":
+                room_id = payload.get("room_id")
+                title = str(payload.get("title") or "Ekran Paylaşımı").strip()[:80]
+                if room_id:
+                    existing_share = manager.screen_shares.get(room_id)
+                    if existing_share and existing_share["host_handle"].lower() != handle.lower():
+                        await manager.send_to_user(handle, {
+                            "type": "toast_error",
+                            "message": f"{existing_share['host_name']} şu anda bu odada zaten ekran paylaşıyor."
+                        })
+                    else:
+                        manager.screen_shares[room_id] = {
+                            "room_id": room_id,
+                            "host_handle": handle,
+                            "host_name": username,
+                            "title": title,
+                            "started_at": time.time(),
+                            "viewers": set(),
+                        }
+                        await manager.broadcast_all({
+                            "type": "screen_share_state",
+                            "room_id": room_id,
+                            "share": manager.get_screen_share_public(room_id),
+                        })
+
+            elif action == "screen_stop":
+                room_id = payload.get("room_id")
+                if room_id and room_id in manager.screen_shares:
+                    if manager.screen_shares[room_id]["host_handle"].lower() == handle.lower():
+                        del manager.screen_shares[room_id]
+                        await manager.broadcast_all({
+                            "type": "screen_share_state",
+                            "room_id": room_id,
+                            "share": None,
+                        })
+
+            elif action == "screen_watch_join":
+                room_id = payload.get("room_id")
+                if room_id and room_id in manager.screen_shares:
+                    share = manager.screen_shares[room_id]
+                    if share["host_handle"].lower() != handle.lower():
+                        share.setdefault("viewers", set()).add(handle)
+                        await manager.send_to_user(share["host_handle"], {
+                            "type": "screen_viewer_joined",
+                            "room_id": room_id,
+                            "viewer_handle": handle,
+                            "viewer_name": username,
+                        }, exclude_ws=websocket)
+                        await manager.broadcast_all({
+                            "type": "screen_share_state",
+                            "room_id": room_id,
+                            "share": manager.get_screen_share_public(room_id),
+                        })
+
+            elif action == "screen_watch_leave":
+                room_id = payload.get("room_id")
+                if room_id and room_id in manager.screen_shares:
+                    share = manager.screen_shares[room_id]
+                    viewers = share.setdefault("viewers", set())
+                    matched = [v for v in viewers if v.lower() == handle.lower()]
+                    if matched:
+                        for mv in matched:
+                            viewers.discard(mv)
+                        await manager.send_to_user(share["host_handle"], {
+                            "type": "screen_viewer_left",
+                            "room_id": room_id,
+                            "viewer_handle": handle,
+                        }, exclude_ws=websocket)
+                        await manager.broadcast_all({
+                            "type": "screen_share_state",
+                            "room_id": room_id,
+                            "share": manager.get_screen_share_public(room_id),
+                        })
+
+            elif action == "screen_signal":
+                target_user = payload.get("target_user")
+                room_id = payload.get("room_id")
+                signal = payload.get("signal")
+                if target_user and signal:
+                    await manager.send_to_user(target_user, {
+                        "type": "screen_signal",
+                        "room_id": room_id,
+                        "sender": handle,
+                        "signal": signal,
+                    }, exclude_ws=websocket)
+
             elif action == "end_call":
                 target_user = payload.get("target_user")
                 if target_user:
@@ -3085,7 +3619,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     }, exclude_ws=websocket)
 
     except WebSocketDisconnect:
-        left_voice = manager.disconnect(websocket)
+        left_voice, stopped_screens, left_screen_viewers = manager.disconnect(websocket)
         for rid in left_voice:
             for peer in list(manager.voice_rooms.get(rid, {}).values()):
                 await manager.send_to_user(peer["handle"], {
@@ -3093,11 +3627,16 @@ async def websocket_endpoint(websocket: WebSocket):
                     "room_id": rid,
                     "handle": handle
                 })
+        for s_rid in stopped_screens:
+            await manager.broadcast_all({"type": "screen_share_state", "room_id": s_rid, "share": None})
+        for v_rid, host_h in left_screen_viewers:
+            await manager.send_to_user(host_h, {"type": "screen_viewer_left", "room_id": v_rid, "viewer_handle": handle})
+            await manager.broadcast_all({"type": "screen_share_state", "room_id": v_rid, "share": manager.get_screen_share_public(v_rid)})
         await manager.broadcast_user_list()
         if left_voice:
             await manager.broadcast_voice_rooms()
     except Exception:
-        left_voice = manager.disconnect(websocket)
+        left_voice, stopped_screens, left_screen_viewers = manager.disconnect(websocket)
         for rid in left_voice:
             for peer in list(manager.voice_rooms.get(rid, {}).values()):
                 await manager.send_to_user(peer["handle"], {
@@ -3105,6 +3644,11 @@ async def websocket_endpoint(websocket: WebSocket):
                     "room_id": rid,
                     "handle": handle
                 })
+        for s_rid in stopped_screens:
+            await manager.broadcast_all({"type": "screen_share_state", "room_id": s_rid, "share": None})
+        for v_rid, host_h in left_screen_viewers:
+            await manager.send_to_user(host_h, {"type": "screen_viewer_left", "room_id": v_rid, "viewer_handle": handle})
+            await manager.broadcast_all({"type": "screen_share_state", "room_id": v_rid, "share": manager.get_screen_share_public(v_rid)})
         await manager.broadcast_user_list()
         if left_voice:
             await manager.broadcast_voice_rooms()

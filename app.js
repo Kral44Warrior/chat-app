@@ -1358,11 +1358,27 @@ let activeChat = {
   id: 'genel',
   name: 'Genel Sohbet',
   isDirect: false,
-  recipient: ''
+  recipient: '',
+  parentRoomId: null,
+  channelType: null,
+  subchannel: null
 };
 
 let socket = null;
 let rooms = [...DEFAULT_ROOMS];
+let collapsedServerIds = new Set();
+let screenSharesMap = {};
+let activeScreenHostRoomId = null;
+let groupScreenStream = null;
+let screenHostPeers = {};
+let screenViewerPc = null;
+let screenViewerRoomId = null;
+let screenViewerHostHandle = null;
+let screenIceQueues = {};
+let editingSubchannelState = null;
+let subPollFilterMode = 'all';
+let activeCinemaTab = 'screen';
+let cinemaScreenMuted = false;
 let onlineUsers = [];
 let profilesMap = {};
 let messagesStore = {};
@@ -1383,10 +1399,51 @@ let copyInviteBtn = null;
 
 function renderRoomIconHtml(icon) {
   const val = (icon || '').trim();
+  if (!val) return '<i class="fa-solid fa-hashtag"></i>';
+  if (/^fa-(solid|brands|regular)\s+/.test(val)) {
+    return `<i class="${escapeHtml(val)}"></i>`;
+  }
   if (val.startsWith('fa-')) {
     return `<i class="fa-solid ${escapeHtml(val)}"></i>`;
   }
   return '<i class="fa-solid fa-hashtag"></i>';
+}
+
+const SUBCHANNEL_TYPE_META = {
+  text: { label: 'Metin Kanalı', icon: 'fa-hashtag', color: '#6366f1' },
+  voice: { label: 'Sesli Oda', icon: 'fa-volume-high', color: '#10b981' },
+  poll: { label: 'Anket Odası', icon: 'fa-square-poll-vertical', color: '#f59e0b' },
+  netflix: { label: 'Netflix / Sinema Odası', icon: 'fa-film', color: '#e50914' },
+  facebook: { label: 'Facebook / Sosyal Odası', icon: 'fa-brands fa-facebook', color: '#1877f2' },
+};
+
+function getSubchannelTypeMeta(type) {
+  return SUBCHANNEL_TYPE_META[type] || SUBCHANNEL_TYPE_META.text;
+}
+
+function isRoomOwner(room) {
+  return !!(room && room.created_by && currentUser.handle && room.created_by.toLowerCase() === currentUser.handle.toLowerCase());
+}
+
+function findSubchannelById(channelId) {
+  if (!channelId) return null;
+  for (const r of rooms) {
+    const subs = Array.isArray(r.subchannels) ? r.subchannels : [];
+    const found = subs.find(s => s.id === channelId);
+    if (found) return { parent: r, channel: found };
+  }
+  return null;
+}
+
+function findRoomOrSubchannel(id) {
+  const r = rooms.find(x => x.id === id);
+  if (r) return r;
+  const sub = findSubchannelById(id);
+  return sub ? { ...sub.channel, parentName: sub.parent.name } : null;
+}
+
+function isDrmStreamingUrl(url) {
+  return /(netflix\.com|disneyplus\.com|primevideo\.com|max\.com|hbomax\.com|blutv\.com|exxen\.com|gain\.tv)/i.test(url || '');
 }
 let voiceRoomsMap = {};
 let currentVoiceRoomId = null;
@@ -2758,6 +2815,7 @@ function handleSocketMessage(data) {
     if (data.room_id === activeChat.id) {
       appendMessage(data);
       scrollToBottom();
+      if (activeChat.channelType === 'poll') updateSubPollCount();
       if (data.sender !== currentUser.handle && data.sender !== currentUser.username) {
         playNotificationSound();
         const displaySender = data.sender.split('#')[0];
@@ -2807,12 +2865,48 @@ function handleSocketMessage(data) {
     if (Array.isArray(data.rooms)) {
       rooms = data.rooms;
       renderRoomsList();
-      const curRoom = rooms.find(r => r.id === activeChat.id);
+      const targetSrvId = activeChat.parentRoomId || activeChat.id;
+      const curRoom = rooms.find(r => r.id === targetSrvId);
       if (!activeChat.isDirect && curRoom && serverBotsBadge) {
         const cnt = Number(curRoom.active_bots_count || 0);
         serverBotsBadge.textContent = String(cnt);
         serverBotsBadge.style.display = cnt > 0 ? 'inline-flex' : 'none';
       }
+      if (activeChat.parentRoomId) {
+        const subHit = findSubchannelById(activeChat.id);
+        if (subHit) {
+          activeChat.subchannel = subHit.channel;
+          renderSubchannelWorkspace();
+        }
+      }
+    }
+  } else if (data.type === 'subchannels_updated') {
+    if (data.parent_room_id && Array.isArray(data.subchannels)) {
+      const idx = rooms.findIndex(r => r.id === data.parent_room_id);
+      if (idx >= 0) {
+        rooms[idx] = { ...rooms[idx], subchannels: data.subchannels };
+      }
+      renderRoomsList();
+      if (activeChat.parentRoomId === data.parent_room_id) {
+        const subHit = findSubchannelById(activeChat.id);
+        if (subHit) {
+          activeChat.subchannel = subHit.channel;
+          activeChat.name = subHit.channel.name;
+          if (activeChatTitle) activeChatTitle.textContent = subHit.channel.name;
+          renderSubchannelWorkspace();
+        }
+      }
+      if (typeof window.refreshServerChannelsTab === 'function') {
+        window.refreshServerChannelsTab(data.parent_room_id, data.subchannels);
+      }
+    }
+  } else if (data.type === 'subchannel_deleted') {
+    if (data.channel_id && activeChat.id === data.channel_id) {
+      const parentRoom = rooms.find(r => r.id === data.parent_room_id);
+      showToast('Bu alt kanal kurucu tarafından silindi.');
+      if (currentVoiceRoomId === data.channel_id) leaveVoiceChannel();
+      if (parentRoom) switchChat(parentRoom.id, parentRoom.name, false);
+      else switchChat('genel', 'Genel Sohbet', false);
     }
   } else if (data.type === 'room_settings_updated') {
     if (data.room && data.room.id) {
@@ -2830,7 +2924,7 @@ function handleSocketMessage(data) {
     }
   } else if (data.type === 'room_kicked') {
     showToast(`"${data.room_name || 'Sunucu'}" sunucusundan çıkarıldınız.`);
-    if (data.room_id && activeChat.id === data.room_id) {
+    if (data.room_id && (activeChat.id === data.room_id || activeChat.parentRoomId === data.room_id)) {
       switchChat('genel', 'Genel Sohbet', false);
     }
     loadRooms();
@@ -2839,7 +2933,7 @@ function handleSocketMessage(data) {
       data.cleared_ids.forEach(cid => handleMessageDeletedDOM(cid));
     }
   } else if (data.type === 'room_deleted') {
-    if (data.room_id && activeChat.id === data.room_id) {
+    if (data.room_id && (activeChat.id === data.room_id || activeChat.parentRoomId === data.room_id)) {
       showToast('Bu özel oda kurucusu tarafından silindi, Genel Sohbete geçiliyor.');
       switchChat('genel', 'Genel Sohbet', false);
     }
@@ -2847,6 +2941,35 @@ function handleSocketMessage(data) {
     voiceRoomsMap = data.voice_rooms || {};
     renderVoiceChannelBox();
     renderRoomsList();
+    if (activeChat.channelType === 'voice') renderVoiceSubchannelStage();
+  } else if (data.type === 'screen_shares_snapshot') {
+    screenSharesMap = data.screen_shares || {};
+    renderRoomsList();
+    if (activeChat.channelType === 'netflix') renderCinemaScreenStage();
+    if (activeChat.channelType === 'voice') renderVoiceSubchannelStage();
+  } else if (data.type === 'screen_share_state') {
+    if (data.room_id) {
+      if (data.share) {
+        screenSharesMap[data.room_id] = data.share;
+      } else {
+        delete screenSharesMap[data.room_id];
+        if (screenViewerRoomId === data.room_id) {
+          resetScreenViewerState(false);
+          showToast('Ekran paylaşımı sonlandırıldı.');
+        }
+      }
+      renderRoomsList();
+      if (activeChat.id === data.room_id) {
+        if (activeChat.channelType === 'netflix') renderCinemaScreenStage();
+        if (activeChat.channelType === 'voice') renderVoiceSubchannelStage();
+      }
+    }
+  } else if (data.type === 'screen_viewer_joined') {
+    handleScreenViewerJoined(data);
+  } else if (data.type === 'screen_viewer_left') {
+    handleScreenViewerLeft(data);
+  } else if (data.type === 'screen_signal') {
+    handleScreenSignal(data);
   } else if (data.type === 'voice_joined') {
     handleVoiceJoined(data);
   } else if (data.type === 'voice_peer_joined') {
@@ -2947,7 +3070,20 @@ function renderRoomsList() {
 
   if (!roomsList) return;
   roomsList.innerHTML = '';
+  const defaultIds = new Set(['genel', 'teknoloji', 'oyun', 'muzik']);
+
   rooms.forEach(r => {
+    const isCustomServer = !defaultIds.has(r.id);
+    const owner = isRoomOwner(r);
+    const subs = Array.isArray(r.subchannels) ? r.subchannels : [];
+    const showTree = isCustomServer && (subs.length > 0 || owner);
+    const isExpanded = !collapsedServerIds.has(r.id);
+
+    const wrap = isCustomServer ? document.createElement('div') : null;
+    if (wrap) {
+      wrap.className = `server-group-block ${r.id === activeChat.id || r.id === activeChat.parentRoomId ? 'has-active' : ''}`;
+    }
+
     const item = document.createElement('div');
     item.className = `chat-item ${r.id === activeChat.id ? 'active' : ''}`;
     item.dataset.roomId = r.id;
@@ -2960,8 +3096,16 @@ function renderRoomsList() {
       <div class="avatar room-avatar-icon">${renderRoomIconHtml(r.icon)}</div>
       <div class="chat-item-info">
         <div class="top-row">
-          <span class="name">${escapeHtml(r.name)} ${r.invite_only ? '<i class="fa-solid fa-link" style="font-size:10px;opacity:0.75;" title="Davet Linkiyle Özel Sunucu"></i>' : ''}${botCnt > 0 ? `<span class="room-bot-pill" title="Aktif Botlar"><i class="fa-solid fa-robot"></i> ${botCnt}</span>` : ''}</span>
-          <span class="time">${voiceCnt > 0 ? `<span class="voice-room-pill"><i class="fa-solid fa-volume-high"></i> ${voiceCnt}</span>` : ''}</span>
+          <span class="name">
+            ${showTree ? `<button type="button" class="server-expand-btn" title="${isExpanded ? 'Alt kanalları gizle' : 'Alt kanalları göster'}"><i class="fa-solid ${isExpanded ? 'fa-chevron-down' : 'fa-chevron-right'}"></i></button>` : ''}
+            ${escapeHtml(r.name)}
+            ${r.invite_only ? '<i class="fa-solid fa-link" style="font-size:10px;opacity:0.75;" title="Davet Linkiyle Özel Sunucu"></i>' : ''}
+            ${botCnt > 0 ? `<span class="room-bot-pill" title="Aktif Botlar"><i class="fa-solid fa-robot"></i> ${botCnt}</span>` : ''}
+          </span>
+          <span class="time">
+            ${voiceCnt > 0 ? `<span class="voice-room-pill"><i class="fa-solid fa-volume-high"></i> ${voiceCnt}</span>` : ''}
+            ${(isCustomServer && owner) ? `<button type="button" class="server-quick-add-btn" title="Alt Kanal Ekle"><i class="fa-solid fa-plus"></i></button>` : ''}
+          </span>
         </div>
         <div class="bottom-row">
           <span class="preview">${escapeHtml(r.description || '')}</span>
@@ -2970,8 +3114,142 @@ function renderRoomsList() {
       </div>
     `;
 
+    const expBtn = item.querySelector('.server-expand-btn');
+    if (expBtn) {
+      expBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (collapsedServerIds.has(r.id)) collapsedServerIds.delete(r.id);
+        else collapsedServerIds.add(r.id);
+        renderRoomsList();
+      });
+    }
+    const quickAddBtn = item.querySelector('.server-quick-add-btn');
+    if (quickAddBtn) {
+      quickAddBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof window.openSubchannelModal === 'function') {
+          window.openSubchannelModal(r.id);
+        }
+      });
+    }
+
     item.addEventListener('click', () => switchChat(r.id, r.name, false));
-    roomsList.appendChild(item);
+
+    if (!wrap) {
+      roomsList.appendChild(item);
+      return;
+    }
+
+    wrap.appendChild(item);
+
+    if (showTree && isExpanded) {
+      const tree = document.createElement('div');
+      tree.className = 'server-subchannels-tree';
+
+      subs.forEach(sub => {
+        const meta = getSubchannelTypeMeta(sub.channel_type);
+        const subUnread = unreadCounts[sub.id] || 0;
+        const subVoiceMembers = Array.isArray(voiceRoomsMap[sub.id]) ? voiceRoomsMap[sub.id] : [];
+        const hasLiveScreen = !!screenSharesMap[sub.id];
+        const isActiveSub = activeChat.id === sub.id;
+
+        const subBtn = document.createElement('div');
+        subBtn.className = `subchannel-item ${isActiveSub ? 'active' : ''}`;
+        subBtn.dataset.roomId = sub.id;
+        subBtn.dataset.channelType = sub.channel_type;
+
+        subBtn.innerHTML = `
+          <span class="subchannel-ico type-${escapeHtml(sub.channel_type)}" style="--sub-color:${escapeHtml(meta.color)}">
+            ${renderRoomIconHtml(sub.icon || meta.icon)}
+          </span>
+          <span class="subchannel-name">${escapeHtml(sub.name)}</span>
+          <span class="subchannel-right-meta">
+            ${hasLiveScreen ? '<span class="sub-live-pill">CANLI</span>' : ''}
+            ${sub.channel_type === 'voice' && subVoiceMembers.length > 0 ? `<span class="voice-room-pill"><i class="fa-solid fa-volume-high"></i> ${subVoiceMembers.length}</span>` : ''}
+            ${subUnread > 0 ? `<span class="unread-badge">${subUnread}</span>` : ''}
+            ${owner ? `
+              <button type="button" class="subch-mini-act edit" title="Düzenle"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" class="subch-mini-act del" title="Sil"><i class="fa-solid fa-trash"></i></button>
+            ` : ''}
+          </span>
+        `;
+
+        if (owner) {
+          const editAct = subBtn.querySelector('.subch-mini-act.edit');
+          const delAct = subBtn.querySelector('.subch-mini-act.del');
+          if (editAct) {
+            editAct.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (typeof window.openSubchannelModal === 'function') {
+                window.openSubchannelModal(r.id, sub);
+              }
+            });
+          }
+          if (delAct) {
+            delAct.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (typeof window.deleteSubchannelById === 'function') {
+                window.deleteSubchannelById(r.id, sub);
+              }
+            });
+          }
+        }
+
+        subBtn.addEventListener('click', async () => {
+          await switchChat(sub.id, sub.name, false);
+          if (sub.channel_type === 'voice' && currentVoiceRoomId !== sub.id) {
+            joinVoiceChannel(sub.id);
+          }
+        });
+
+        tree.appendChild(subBtn);
+
+        if (sub.channel_type === 'voice' && subVoiceMembers.length > 0) {
+          const vList = document.createElement('div');
+          vList.className = 'subchannel-voice-members';
+          subVoiceMembers.forEach(vm => {
+            const vmRow = document.createElement('div');
+            vmRow.className = 'subchannel-voice-member';
+            const avEl = document.createElement('div');
+            avEl.className = `avatar sub-vm-av ${vm.speaking && !vm.muted ? 'speaking' : ''}`;
+            setAvatarElement(avEl, vm.username || vm.handle, vm.color, vm.avatar_url);
+            const nm = document.createElement('span');
+            nm.textContent = vm.username || (vm.handle || '').split('#')[0];
+            vmRow.appendChild(avEl);
+            vmRow.appendChild(nm);
+            if (vm.muted) {
+              const micOff = document.createElement('i');
+              micOff.className = 'fa-solid fa-microphone-slash text-danger';
+              vmRow.appendChild(micOff);
+            }
+            vmRow.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openUserProfileCard(vm.handle);
+            });
+            vList.appendChild(vmRow);
+          });
+          tree.appendChild(vList);
+        }
+      });
+
+      if (owner) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'add-subchannel-inline-btn';
+        addBtn.innerHTML = '<i class="fa-solid fa-plus"></i> Alt Kanal Ekle';
+        addBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (typeof window.openSubchannelModal === 'function') {
+            window.openSubchannelModal(r.id);
+          }
+        });
+        tree.appendChild(addBtn);
+      }
+
+      wrap.appendChild(tree);
+    }
+
+    roomsList.appendChild(wrap);
   });
 }
 
@@ -3071,15 +3349,25 @@ function updateRightInfoPanel() {
       rpanelAction3.onclick = () => openUserProfileCard(activeChat.recipient);
     }
   } else {
-    const roomObj = rooms.find(r => r.id === activeChat.id);
+    const subHit = findSubchannelById(activeChat.id);
+    const roomObj = subHit ? subHit.channel : rooms.find(r => r.id === activeChat.id);
+    const typeMeta = subHit ? getSubchannelTypeMeta(subHit.channel.channel_type) : null;
     if (rpanelAvatar) {
       rpanelAvatar.innerHTML = renderRoomIconHtml(roomObj && roomObj.icon);
-      rpanelAvatar.style.background = '#2563eb';
+      rpanelAvatar.style.background = typeMeta ? typeMeta.color : '#2563eb';
     }
     if (rpanelTitle) rpanelTitle.textContent = activeChat.name;
     const voiceCnt = Array.isArray(voiceRoomsMap[activeChat.id]) ? voiceRoomsMap[activeChat.id].length : 0;
-    if (rpanelSubtitle) rpanelSubtitle.textContent = voiceCnt > 0 ? `🔊 ${voiceCnt} ${t('people_unit', 'kişi')}` : `${onlineUsers.length + 1} ${t('online', 'Çevrimiçi')}`;
-    if (rpanelAboutText) rpanelAboutText.textContent = (roomObj && roomObj.description) || activeChat.name;
+    if (rpanelSubtitle) {
+      if (subHit) {
+        rpanelSubtitle.textContent = voiceCnt > 0
+          ? `🔊 ${voiceCnt} ${t('people_unit', 'kişi')} • ${subHit.parent.name}`
+          : `${subHit.parent.name} • ${typeMeta.label}`;
+      } else {
+        rpanelSubtitle.textContent = voiceCnt > 0 ? `🔊 ${voiceCnt} ${t('people_unit', 'kişi')}` : `${onlineUsers.length + 1} ${t('online', 'Çevrimiçi')}`;
+      }
+    }
+    if (rpanelAboutText) rpanelAboutText.textContent = (roomObj && roomObj.description) || (subHit && subHit.parent.description) || activeChat.name;
     if (rpanelSpotifySlot) rpanelSpotifySlot.style.display = 'none';
 
     if (rpanelAction1) {
@@ -3271,10 +3559,11 @@ function getDmRoomId(user1Handle, user2Handle) {
 }
 
 async function switchChat(roomId, name, isDirect = false, recipient = '') {
+  const subHit = !isDirect ? findSubchannelById(roomId) : null;
   if (!isDirect) {
-    const targetRoom = rooms.find(r => r.id === roomId);
+    const targetRoom = subHit ? subHit.parent : rooms.find(r => r.id === roomId);
     const isCreator = targetRoom && targetRoom.created_by && targetRoom.created_by.toLowerCase() === currentUser.handle.toLowerCase();
-    if (targetRoom && targetRoom.has_password && !unlockedRoomIds.has(roomId) && !isCreator) {
+    if (targetRoom && targetRoom.has_password && !unlockedRoomIds.has(targetRoom.id) && !isCreator) {
       pendingPasswordRoom = targetRoom;
       if (roomPwTitle) roomPwTitle.innerHTML = `<i class="fa-solid fa-lock"></i> ${escapeHtml(targetRoom.name)}`;
       if (roomPwInput) roomPwInput.value = '';
@@ -3284,10 +3573,21 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
     }
   }
 
+  if (typeof leaveGroupScreenShareViewer === 'function' && screenViewerRoomId && screenViewerRoomId !== roomId) {
+    leaveGroupScreenShareViewer();
+  }
+
   activeChat.id = roomId;
-  activeChat.name = name;
+  activeChat.name = subHit ? subHit.channel.name : name;
   activeChat.isDirect = isDirect;
   activeChat.recipient = recipient;
+  activeChat.parentRoomId = subHit ? subHit.parent.id : null;
+  activeChat.channelType = subHit ? subHit.channel.channel_type : null;
+  activeChat.subchannel = subHit ? subHit.channel : null;
+  if (subHit) collapsedServerIds.delete(subHit.parent.id);
+  subPollFilterMode = 'all';
+  if (messagesContainer) messagesContainer.classList.remove('poll-only-mode');
+
   messagesStore = {};
   cancelEdit();
   cancelReply();
@@ -3296,27 +3596,37 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
   unreadCounts[roomId] = 0;
   updateBadge(roomId);
 
-  if (activeChatTitle) activeChatTitle.textContent = name;
-  const roomObjForHeader = !isDirect ? rooms.find(r => r.id === roomId) : null;
+  if (activeChatTitle) activeChatTitle.textContent = activeChat.name;
+  const parentRoomObj = !isDirect ? (subHit ? subHit.parent : rooms.find(r => r.id === roomId)) : null;
   const isDefault = ['genel', 'teknoloji', 'oyun', 'muzik'].includes(roomId);
   if (serverBotsBtn) {
-    const showBotsBtn = !isDirect && !isDefault && !!roomObjForHeader;
+    const showBotsBtn = !isDirect && !isDefault && !!parentRoomObj;
     serverBotsBtn.style.display = showBotsBtn ? 'inline-flex' : 'none';
     if (serverBotsBadge) {
-      const botCnt = Number((roomObjForHeader && roomObjForHeader.active_bots_count) || 0);
+      const botCnt = Number((parentRoomObj && parentRoomObj.active_bots_count) || 0);
       serverBotsBadge.textContent = String(botCnt);
       serverBotsBadge.style.display = showBotsBtn && botCnt > 0 ? 'inline-flex' : 'none';
     }
   }
   if (deleteRoomBtn) {
-    const canDelete = !!(roomObjForHeader && !isDefault && roomObjForHeader.created_by && roomObjForHeader.created_by.toLowerCase() === currentUser.handle.toLowerCase());
+    const canDelete = !!(!subHit && parentRoomObj && !isDefault && parentRoomObj.created_by && parentRoomObj.created_by.toLowerCase() === currentUser.handle.toLowerCase());
     deleteRoomBtn.style.display = canDelete ? 'inline-flex' : 'none';
   }
+  const editSubBtn = document.getElementById('edit-subchannel-btn');
+  if (editSubBtn) {
+    const canEditSub = !!(subHit && isRoomOwner(subHit.parent));
+    editSubBtn.style.display = canEditSub ? 'inline-flex' : 'none';
+    editSubBtn.onclick = canEditSub ? () => {
+      if (typeof window.openSubchannelModal === 'function') {
+        window.openSubchannelModal(subHit.parent.id, subHit.channel);
+      }
+    } : null;
+  }
   if (copyInviteBtn) {
-    const hasInv = !!(roomObjForHeader && roomObjForHeader.invite_code);
+    const hasInv = !!(parentRoomObj && parentRoomObj.invite_code);
     copyInviteBtn.style.display = hasInv ? 'inline-flex' : 'none';
     copyInviteBtn.onclick = hasInv ? () => {
-      const invUrl = `${location.origin}/?join=${encodeURIComponent(roomObjForHeader.id)}&code=${encodeURIComponent(roomObjForHeader.invite_code)}`;
+      const invUrl = `${location.origin}/?join=${encodeURIComponent(parentRoomObj.id)}&code=${encodeURIComponent(parentRoomObj.invite_code)}`;
       navigator.clipboard.writeText(invUrl).then(() => {
         showToast('Davet linki kopyalandı! Sadece linke sahip olanlar katılabilir.');
       }).catch(() => {
@@ -3330,8 +3640,18 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
       setAvatarElement(activeChatAvatar, name, prof && prof.color, prof && prof.avatar_url);
     }
     updateActiveChatStatus();
+  } else if (subHit) {
+    const meta = getSubchannelTypeMeta(subHit.channel.channel_type);
+    if (activeChatAvatar) {
+      activeChatAvatar.innerHTML = renderRoomIconHtml(subHit.channel.icon || meta.icon);
+      activeChatAvatar.style.background = meta.color;
+    }
+    if (activeChatStatus) {
+      const desc = subHit.channel.description ? ` • ${subHit.channel.description}` : '';
+      activeChatStatus.textContent = `${subHit.parent.name} • ${meta.label}${desc}`;
+    }
   } else {
-    const roomObj = roomObjForHeader;
+    const roomObj = parentRoomObj;
     if (activeChatAvatar) {
       activeChatAvatar.innerHTML = renderRoomIconHtml(roomObj && roomObj.icon);
       activeChatAvatar.style.background = 'var(--accent)';
@@ -3342,8 +3662,11 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
     }
   }
   renderVoiceChannelBox();
+  if (typeof renderSubchannelWorkspace === 'function') {
+    renderSubchannelWorkspace();
+  }
 
-  document.querySelectorAll('.chat-item').forEach(el => {
+  document.querySelectorAll('.chat-item, .subchannel-item').forEach(el => {
     el.classList.toggle('active', el.dataset.roomId === roomId);
   });
   document.querySelectorAll('.rail-room-btn').forEach(el => {
@@ -3376,6 +3699,22 @@ function updateBadge(roomId) {
         badge.className = 'unread-badge';
         const bottomRow = item.querySelector('.bottom-row');
         if (bottomRow) bottomRow.appendChild(badge);
+      }
+      badge.textContent = count;
+    } else if (badge) {
+      badge.remove();
+    }
+  });
+
+  const subItems = document.querySelectorAll(`.subchannel-item[data-room-id="${roomId}"]`);
+  subItems.forEach(subEl => {
+    let badge = subEl.querySelector('.unread-badge');
+    if (count > 0) {
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'unread-badge';
+        const rightMeta = subEl.querySelector('.subchannel-right-meta');
+        if (rightMeta) rightMeta.prepend(badge);
       }
       badge.textContent = count;
     } else if (badge) {
@@ -3488,6 +3827,9 @@ async function loadMessages(roomId) {
       scrollToBottom();
       markActiveRoomAsRead();
       updateRightInfoPanel();
+    }
+    if (activeChat.channelType === 'poll' && typeof updateSubPollCount === 'function') {
+      updateSubPollCount();
     }
   } catch (e) {
     messagesContainer.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">Henüz mesaj yok.</div>';
@@ -4025,8 +4367,9 @@ function appendMessage(m, skipPanelRefresh = false) {
   const isMe = !isBotMsg && (m.sender === currentUser.handle || m.sender === currentUser.username);
   const botExtra = (isBotMsg && m.extra_data) ? m.extra_data : {};
   const isFramelessMedia = !m.deleted && ((m.msg_type === 'gif' && !!m.file_url) || (m.msg_type === 'image' && !!m.file_url && !m.content));
+  const isPollMsg = m.msg_type === 'poll' && !m.deleted;
   const row = document.createElement('div');
-  row.className = `message-row ${isMe ? 'me' : 'other'}${isBotMsg ? ' bot-msg' : ''}`;
+  row.className = `message-row ${isMe ? 'me' : 'other'}${isBotMsg ? ' bot-msg' : ''}${isPollMsg ? ' is-poll-msg' : ''}`;
   row.dataset.msgId = m.id;
   if (isBotMsg && botExtra.bot_color) {
     row.style.setProperty('--bot-color', botExtra.bot_color);
@@ -4618,6 +4961,49 @@ async function mountWatchVideo(videoId, url, startSeconds = 0, autoPlay = true, 
   const directVid = document.getElementById('watch-direct-video');
   if (placeholder) placeholder.style.display = 'none';
 
+  const twitchTarget = !videoId && url && /twitch\.tv/i.test(url) ? extractTwitchTarget(url) : null;
+  if (twitchTarget && cont) {
+    if (directVid) {
+      directVid.pause();
+      directVid.style.display = 'none';
+    }
+    cont.style.display = 'block';
+    ytPlayerHostMode = isHost;
+    const parentHost = location.hostname || 'localhost';
+    const src = twitchTarget.type === 'video'
+      ? `https://player.twitch.tv/?video=${encodeURIComponent(twitchTarget.value)}&parent=${encodeURIComponent(parentHost)}&autoplay=${autoPlay ? 'true' : 'false'}`
+      : `https://player.twitch.tv/?channel=${encodeURIComponent(twitchTarget.value)}&parent=${encodeURIComponent(parentHost)}&autoplay=${autoPlay ? 'true' : 'false'}`;
+    cont.innerHTML = `<iframe src="${src}" allow="autoplay; fullscreen" allowfullscreen style="width:100%;height:100%;border:0;"></iframe>`;
+    return;
+  }
+
+  if (!videoId && url && isDrmStreamingUrl(url)) {
+    if (directVid) {
+      directVid.pause();
+      directVid.style.display = 'none';
+    }
+    if (cont) {
+      cont.style.display = 'none';
+      cont.innerHTML = '';
+    }
+    if (placeholder) {
+      placeholder.style.display = 'flex';
+      placeholder.innerHTML = `
+        <i class="fa-solid fa-film" style="color:#e50914;"></i>
+        <p>Telif korumalı (DRM) platformlar doğrudan iframe içine gömülemez. <strong>Yeni sekmede açıp Ekran Paylaşımı</strong> ile gruba yayınlayabilirsiniz.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
+          <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="btn-primary" style="text-decoration:none;padding:7px 14px;font-size:12.5px;">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Platformda Aç
+          </a>
+          <button type="button" class="feature-btn-secondary" onclick="if(typeof startGroupScreenShare==='function') startGroupScreenShare(activeChat.id);">
+            <i class="fa-solid fa-display"></i> Ekran Paylaş
+          </button>
+        </div>
+      `;
+    }
+    return;
+  }
+
   if (videoId) {
     if (directVid) {
       directVid.pause();
@@ -4878,8 +5264,8 @@ function showBroadcastAlert(data) {
 function renderVoiceChannelBox() {
   if (!voiceChannelBox) return;
   const targetRoomId = currentVoiceRoomId || (activeChat.isDirect ? 'genel' : activeChat.id);
-  const roomObj = rooms.find(r => r.id === targetRoomId);
-  const roomLabel = roomObj ? roomObj.name : (targetRoomId === 'genel' ? 'Genel Sohbet' : targetRoomId);
+  const roomObj = findRoomOrSubchannel(targetRoomId);
+  const roomLabel = roomObj ? (roomObj.parentName ? `${roomObj.parentName} / ${roomObj.name}` : roomObj.name) : (targetRoomId === 'genel' ? 'Genel Sohbet' : targetRoomId);
   const members = Array.isArray(voiceRoomsMap[targetRoomId]) ? voiceRoomsMap[targetRoomId] : [];
   const inThisRoom = currentVoiceRoomId === targetRoomId;
 
@@ -7600,7 +7986,7 @@ function setupEventListeners() {
     document.querySelectorAll('[data-srv-tab]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.srvTab === tabName);
     });
-    ['bots', 'features', 'members'].forEach(p => {
+    ['bots', 'channels', 'features', 'members'].forEach(p => {
       const pane = document.getElementById(`srv-pane-${p}`);
       if (pane) pane.style.display = p === tabName ? 'block' : 'none';
     });
@@ -7609,12 +7995,84 @@ function setupEventListeners() {
     btn.addEventListener('click', () => switchSrvTab(btn.dataset.srvTab));
   });
 
+  const renderSrvChannelsList = (roomObj, subs, isOwner) => {
+    const listEl = document.getElementById('srv-channels-list');
+    const addBtn = document.getElementById('srv-add-subchannel-btn');
+    if (addBtn) {
+      addBtn.style.display = isOwner ? 'inline-flex' : 'none';
+      addBtn.onclick = isOwner ? () => {
+        if (typeof window.openSubchannelModal === 'function') {
+          window.openSubchannelModal(roomObj.id);
+        }
+      } : null;
+    }
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    const list = Array.isArray(subs) ? subs : [];
+    if (list.length === 0) {
+      listEl.innerHTML = `
+        <div class="srv-channels-empty">
+          <i class="fa-solid fa-layer-group"></i>
+          <p>${isOwner ? 'Bu sunucuda henüz alt kanal yok. "Alt Kanal Ekle" ile sesli oda, anket odası, Netflix veya Facebook odası kurabilirsin.' : 'Bu sunucuya henüz alt kanal eklenmemiş.'}</p>
+        </div>
+      `;
+      return;
+    }
+    list.forEach(sub => {
+      const meta = getSubchannelTypeMeta(sub.channel_type);
+      const row = document.createElement('div');
+      row.className = 'srv-channel-row';
+      row.innerHTML = `
+        <span class="srv-channel-ico" style="background:${escapeHtml(meta.color)}">${renderRoomIconHtml(sub.icon || meta.icon)}</span>
+        <div class="srv-channel-info">
+          <strong>${escapeHtml(sub.name)}</strong>
+          <small>${escapeHtml(meta.label)}${sub.description ? ' • ' + escapeHtml(sub.description) : ''}</small>
+        </div>
+        <div class="srv-channel-acts">
+          <button type="button" class="feature-btn-secondary srv-ch-open">Aç</button>
+          ${isOwner ? `
+            <button type="button" class="icon-btn srv-ch-edit" title="Düzenle"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="icon-btn srv-ch-del" title="Sil"><i class="fa-solid fa-trash"></i></button>
+          ` : ''}
+        </div>
+      `;
+      row.querySelector('.srv-ch-open').addEventListener('click', async () => {
+        if (serverSettingsModal) serverSettingsModal.style.display = 'none';
+        await switchChat(sub.id, sub.name, false);
+        if (sub.channel_type === 'voice' && currentVoiceRoomId !== sub.id) {
+          joinVoiceChannel(sub.id);
+        }
+      });
+      if (isOwner) {
+        row.querySelector('.srv-ch-edit').addEventListener('click', () => {
+          if (typeof window.openSubchannelModal === 'function') {
+            window.openSubchannelModal(roomObj.id, sub);
+          }
+        });
+        row.querySelector('.srv-ch-del').addEventListener('click', () => {
+          if (typeof window.deleteSubchannelById === 'function') {
+            window.deleteSubchannelById(roomObj.id, sub);
+          }
+        });
+      }
+      listEl.appendChild(row);
+    });
+  };
+
+  window.refreshServerChannelsTab = (parentRoomId, subchannels) => {
+    if (!currentServerSettingsState || !currentServerSettingsState.room) return;
+    if (currentServerSettingsState.room.id !== parentRoomId) return;
+    currentServerSettingsState.subchannels = subchannels;
+    renderSrvChannelsList(currentServerSettingsState.room, subchannels, !!currentServerSettingsState.is_owner);
+  };
+
   const renderServerSettingsContent = (st) => {
     currentServerSettingsState = st;
     if (!st || !st.room) return;
     const isOwner = !!st.is_owner;
     const room = st.room;
     if (srvModalTitle) srvModalTitle.textContent = `${room.name} — Botlar & Özellikler`;
+    renderSrvChannelsList(room, st.subchannels || room.subchannels || [], isOwner);
 
     if (srvBotsList) {
       srvBotsList.innerHTML = '';
@@ -7741,7 +8199,7 @@ function setupEventListeners() {
   };
 
   window.openServerSettingsModal = async (roomId) => {
-    const targetId = roomId || activeChat.id;
+    const targetId = roomId || activeChat.parentRoomId || activeChat.id;
     if (!targetId || activeChat.isDirect) return;
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(targetId)}/settings?handle=${encodeURIComponent(currentUser.handle || '')}`);
@@ -7759,7 +8217,7 @@ function setupEventListeners() {
   };
 
   if (serverBotsBtn) {
-    serverBotsBtn.addEventListener('click', () => window.openServerSettingsModal(activeChat.id));
+    serverBotsBtn.addEventListener('click', () => window.openServerSettingsModal(activeChat.parentRoomId || activeChat.id));
   }
   if (closeServerSettingsBtn && serverSettingsModal) {
     closeServerSettingsBtn.addEventListener('click', () => { serverSettingsModal.style.display = 'none'; });
@@ -8178,6 +8636,946 @@ function setupEventListeners() {
       }
     });
   }
+
+  initSubchannelFeatures();
+}
+
+// ==================== SUB-CHANNELS, WORKSPACES & GROUP SCREEN SHARE ====================
+function updateSubPollCount() {
+  const countEl = document.getElementById('sub-poll-count');
+  if (!countEl) return;
+  const cnt = Object.values(messagesStore).filter(m => !m.deleted && m.msg_type === 'poll').length;
+  countEl.textContent = String(cnt);
+}
+
+function getPlatformMeta(platform) {
+  const p = (platform || 'facebook').toLowerCase();
+  const map = {
+    facebook: { label: 'Facebook', icon: 'fa-brands fa-facebook', color: '#1877f2', defaultUrl: 'https://www.facebook.com' },
+    instagram: { label: 'Instagram', icon: 'fa-brands fa-instagram', color: '#e1306c', defaultUrl: 'https://www.instagram.com' },
+    twitter: { label: 'X (Twitter)', icon: 'fa-brands fa-x-twitter', color: '#0ea5e9', defaultUrl: 'https://x.com' },
+    discord: { label: 'Discord', icon: 'fa-brands fa-discord', color: '#5865f2', defaultUrl: 'https://discord.com' },
+    netflix: { label: 'Netflix', icon: 'fa-solid fa-film', color: '#e50914', defaultUrl: 'https://www.netflix.com' },
+    web: { label: 'Sosyal / Web', icon: 'fa-solid fa-globe', color: '#6366f1', defaultUrl: '' },
+  };
+  return map[p] || map.web;
+}
+
+function renderLinksCollection(containerEl, links, parentRoom, subchannel) {
+  if (!containerEl) return;
+  containerEl.innerHTML = '';
+  const list = Array.isArray(links) ? links : [];
+  if (list.length === 0) {
+    containerEl.innerHTML = '<div class="sub-links-empty">Henüz sabitlenmiş bağlantı yok. İlk bağlantıyı aşağıdan ekleyebilirsiniz.</div>';
+    return;
+  }
+  const owner = isRoomOwner(parentRoom);
+  list.forEach(lnk => {
+    const canDelete = owner || ((lnk.added_by || '').toLowerCase() === (currentUser.handle || '').toLowerCase());
+    const card = document.createElement('div');
+    card.className = 'sub-link-card';
+    card.innerHTML = `
+      <div class="sub-link-card-info">
+        <i class="fa-solid fa-link"></i>
+        <div class="sub-link-texts">
+          <strong>${escapeHtml(lnk.title || lnk.url)}</strong>
+          <small>${escapeHtml(lnk.url)}${lnk.added_by ? ' • ' + escapeHtml(lnk.added_by.split('#')[0]) : ''}</small>
+        </div>
+      </div>
+      <div class="sub-link-card-actions">
+        <a href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener noreferrer" class="feature-btn-secondary sub-link-open-btn">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> Aç
+        </a>
+        ${canDelete ? '<button type="button" class="icon-btn sub-link-del-btn" title="Bağlantıyı Kaldır"><i class="fa-solid fa-trash"></i></button>' : ''}
+      </div>
+    `;
+    const delBtn = card.querySelector('.sub-link-del-btn');
+    if (delBtn) {
+      delBtn.addEventListener('click', () => removeSubchannelLink(parentRoom.id, subchannel.id, lnk.id));
+    }
+    containerEl.appendChild(card);
+  });
+}
+
+async function addSubchannelLink(parentRoomId, channelId, title, url) {
+  const cleanUrl = (url || '').trim();
+  const cleanTitle = (title || '').trim();
+  if (!cleanUrl) {
+    showToast('Lütfen bir bağlantı URL girin.');
+    return false;
+  }
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(parentRoomId)}/subchannels/${encodeURIComponent(channelId)}/links`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        handle: currentUser.handle,
+        action: 'add',
+        title: cleanTitle || cleanUrl,
+        url: cleanUrl,
+      })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      showToast(data.error || 'Bağlantı eklenemedi.');
+      return false;
+    }
+    if (data.subchannel && activeChat.id === channelId) {
+      activeChat.subchannel = data.subchannel;
+      renderSubchannelWorkspace();
+    }
+    showToast('Bağlantı odaya eklendi!');
+    return true;
+  } catch (e) {
+    showToast('Bağlantı eklenirken hata oluştu.');
+    return false;
+  }
+}
+
+async function removeSubchannelLink(parentRoomId, channelId, linkId) {
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(parentRoomId)}/subchannels/${encodeURIComponent(channelId)}/links`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        handle: currentUser.handle,
+        action: 'remove',
+        link_id: linkId,
+      })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      showToast(data.error || 'Bağlantı kaldırılamadı.');
+      return;
+    }
+    if (data.subchannel && activeChat.id === channelId) {
+      activeChat.subchannel = data.subchannel;
+      renderSubchannelWorkspace();
+    }
+    showToast('Bağlantı kaldırıldı.');
+  } catch (e) {
+    showToast('Bağlantı kaldırılırken hata oluştu.');
+  }
+}
+
+function setCinemaTab(tabName) {
+  activeCinemaTab = tabName;
+  document.querySelectorAll('[data-cinema-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.cinemaTab === tabName);
+  });
+  ['screen', 'watch', 'links'].forEach(p => {
+    const pane = document.getElementById(`cinema-pane-${p}`);
+    if (pane) pane.style.display = p === tabName ? 'block' : 'none';
+  });
+}
+
+function renderCinemaScreenStage() {
+  const roomId = activeChat.id;
+  const share = screenSharesMap[roomId] || null;
+  const isHostingHere = activeScreenHostRoomId === roomId && !!groupScreenStream;
+  const isWatchingHere = screenViewerRoomId === roomId && !!screenViewerPc;
+  const videoEl = document.getElementById('cinema-screen-video');
+  const placeholder = document.getElementById('cinema-screen-placeholder');
+  const overlay = document.getElementById('cinema-screen-overlay');
+  const hostPill = document.getElementById('cinema-host-pill');
+  const viewersPill = document.getElementById('cinema-viewers-pill');
+  const startBtn = document.getElementById('cinema-share-start-btn');
+  const stopBtn = document.getElementById('cinema-share-stop-btn');
+  const joinBtn = document.getElementById('cinema-watch-join-btn');
+  const leaveBtn = document.getElementById('cinema-watch-leave-btn');
+  const muteBtn = document.getElementById('cinema-screen-mute-btn');
+  const fsBtn = document.getElementById('cinema-screen-fs-btn');
+
+  if (startBtn) startBtn.style.display = (!isHostingHere && !share) ? 'inline-flex' : 'none';
+  if (stopBtn) stopBtn.style.display = isHostingHere ? 'inline-flex' : 'none';
+  if (joinBtn) joinBtn.style.display = (!isHostingHere && share && !isWatchingHere) ? 'inline-flex' : 'none';
+  if (leaveBtn) leaveBtn.style.display = isWatchingHere ? 'inline-flex' : 'none';
+  if (muteBtn) muteBtn.style.display = isWatchingHere ? 'inline-flex' : 'none';
+  if (fsBtn) fsBtn.style.display = (isHostingHere || isWatchingHere) ? 'inline-flex' : 'none';
+
+  if (share) {
+    if (overlay) overlay.style.display = 'flex';
+    if (hostPill) hostPill.textContent = `${share.host_name || share.host_handle.split('#')[0]} paylaşıyor`;
+    if (viewersPill) viewersPill.innerHTML = `<i class="fa-solid fa-eye"></i> ${share.viewer_count || 0} izleyici`;
+  } else {
+    if (overlay) overlay.style.display = 'none';
+  }
+
+  if (isHostingHere && videoEl && groupScreenStream) {
+    if (videoEl.srcObject !== groupScreenStream) videoEl.srcObject = groupScreenStream;
+    videoEl.muted = true;
+    videoEl.style.display = 'block';
+    if (placeholder) placeholder.style.display = 'none';
+  } else if (isWatchingHere && videoEl && videoEl.srcObject) {
+    videoEl.muted = cinemaScreenMuted;
+    videoEl.style.display = 'block';
+    if (placeholder) placeholder.style.display = 'none';
+  } else {
+    if (videoEl) {
+      videoEl.srcObject = null;
+      videoEl.style.display = 'none';
+    }
+    if (placeholder) {
+      placeholder.style.display = 'flex';
+      if (share && !isHostingHere) {
+        placeholder.innerHTML = `
+          <div class="cinema-netflix-emblem"><i class="fa-solid fa-tv"></i></div>
+          <h5>${escapeHtml(share.host_name || 'Bir üye')} şu anda ekran paylaşıyor!</h5>
+          <p>Canlı yayına bağlanıp film / diziyi sesli olarak birlikte izlemek için "Yayını İzle" butonuna basın.</p>
+        `;
+      } else {
+        placeholder.innerHTML = `
+          <div class="cinema-netflix-emblem"><i class="fa-solid fa-film"></i></div>
+          <h5>Netflix veya Masaüstü Ekranını Gruba Yayınla</h5>
+          <p>Tarayıcından Netflix sekmesini <strong>"Sekme sesini de paylaş"</strong> seçeneğiyle paylaşarak gruptaki herkesle aynı anda film / dizi izleyebilirsin.</p>
+        `;
+      }
+    }
+  }
+}
+
+function renderVoiceSubchannelStage() {
+  const roomId = activeChat.id;
+  const grid = document.getElementById('sub-voice-members-grid');
+  const joinBtn = document.getElementById('sub-voice-join-btn');
+  const muteBtn = document.getElementById('sub-voice-mute-btn');
+  const deafBtn = document.getElementById('sub-voice-deafen-btn');
+  const leaveBtn = document.getElementById('sub-voice-leave-btn');
+  const shareBtn = document.getElementById('sub-voice-share-btn');
+  const previewWrap = document.getElementById('sub-voice-screen-preview');
+  const previewVid = document.getElementById('sub-voice-screen-video');
+  const screenLbl = document.getElementById('sub-voice-screen-label');
+  const watchJoinBtn = document.getElementById('sub-voice-watch-join-btn');
+  const shareStopBtn = document.getElementById('sub-voice-share-stop-btn');
+
+  const inThisRoom = currentVoiceRoomId === roomId;
+  if (joinBtn) joinBtn.style.display = inThisRoom ? 'none' : 'inline-flex';
+  if (muteBtn) {
+    muteBtn.style.display = inThisRoom ? 'inline-flex' : 'none';
+    muteBtn.classList.toggle('active-off', voiceMuted);
+    muteBtn.innerHTML = voiceMuted ? '<i class="fa-solid fa-microphone-slash"></i> Kapalı' : '<i class="fa-solid fa-microphone"></i> Açık';
+  }
+  if (deafBtn) {
+    deafBtn.style.display = inThisRoom ? 'inline-flex' : 'none';
+    deafBtn.classList.toggle('active-off', voiceDeafened);
+    deafBtn.innerHTML = voiceDeafened ? '<i class="fa-solid fa-ear-deaf"></i> Sağır' : '<i class="fa-solid fa-headphones"></i> Kulaklık';
+  }
+  if (leaveBtn) leaveBtn.style.display = inThisRoom ? 'inline-flex' : 'none';
+
+  const share = screenSharesMap[roomId] || null;
+  const isHostingHere = activeScreenHostRoomId === roomId && !!groupScreenStream;
+  const isWatchingHere = screenViewerRoomId === roomId && !!screenViewerPc;
+  if (shareBtn) shareBtn.style.display = (!isHostingHere && !share) ? 'inline-flex' : 'none';
+
+  if (previewWrap) {
+    if (share || isHostingHere) {
+      previewWrap.style.display = 'flex';
+      if (screenLbl) {
+        const who = share ? (share.host_name || share.host_handle.split('#')[0]) : currentUser.username;
+        screenLbl.innerHTML = `<span class="live-dot"></span> ${escapeHtml(who)} ekran paylaşıyor (${share ? share.viewer_count || 0 : 0} izleyici)`;
+      }
+      if (watchJoinBtn) watchJoinBtn.style.display = (!isHostingHere && share && !isWatchingHere) ? 'inline-flex' : 'none';
+      if (shareStopBtn) shareStopBtn.style.display = isHostingHere ? 'inline-flex' : 'none';
+      if (previewVid) {
+        if (isHostingHere && groupScreenStream) {
+          if (previewVid.srcObject !== groupScreenStream) previewVid.srcObject = groupScreenStream;
+          previewVid.muted = true;
+          previewVid.style.display = 'block';
+        } else if (isWatchingHere && previewVid.srcObject) {
+          previewVid.muted = false;
+          previewVid.style.display = 'block';
+        } else {
+          previewVid.style.display = 'none';
+        }
+      }
+    } else {
+      previewWrap.style.display = 'none';
+    }
+  }
+
+  if (!grid) return;
+  const members = Array.isArray(voiceRoomsMap[roomId]) ? voiceRoomsMap[roomId] : [];
+  grid.innerHTML = '';
+  if (members.length === 0) {
+    grid.innerHTML = '<div class="sub-voice-empty"><i class="fa-solid fa-headphones"></i> Sesli odada henüz kimse yok. Katılmak için yukarıdaki butona bas!</div>';
+    return;
+  }
+  members.forEach(m => {
+    const card = document.createElement('div');
+    card.className = `sub-voice-member-card ${m.speaking && !m.muted ? 'speaking' : ''}`;
+    const av = document.createElement('div');
+    av.className = 'avatar sub-voice-card-av';
+    setAvatarElement(av, m.username || m.handle, m.color, m.avatar_url);
+    const nm = document.createElement('span');
+    nm.className = 'sub-voice-card-name';
+    nm.textContent = m.username || (m.handle || '').split('#')[0];
+    const st = document.createElement('span');
+    st.className = 'sub-voice-card-icons';
+    st.innerHTML = `
+      ${m.muted ? '<i class="fa-solid fa-microphone-slash text-danger"></i>' : '<i class="fa-solid fa-microphone" style="color:#10b981;"></i>'}
+      ${m.deafened ? '<i class="fa-solid fa-ear-deaf text-danger"></i>' : ''}
+    `;
+    card.appendChild(av);
+    card.appendChild(nm);
+    card.appendChild(st);
+    card.addEventListener('click', () => openUserProfileCard(m.handle));
+    grid.appendChild(card);
+  });
+}
+
+function renderSubchannelWorkspace() {
+  const ws = document.getElementById('subchannel-workspace');
+  if (!ws) return;
+  const pollPane = document.getElementById('sub-poll-workspace');
+  const cinemaPane = document.getElementById('sub-cinema-workspace');
+  const socialPane = document.getElementById('sub-social-workspace');
+  const voicePane = document.getElementById('sub-voice-workspace');
+  [pollPane, cinemaPane, socialPane, voicePane].forEach(p => { if (p) p.style.display = 'none'; });
+
+  if (activeChat.isDirect || !activeChat.subchannel) {
+    ws.style.display = 'none';
+    return;
+  }
+
+  const sub = activeChat.subchannel;
+  const parentRoom = rooms.find(r => r.id === activeChat.parentRoomId) || { id: activeChat.parentRoomId, created_by: '' };
+  const ctype = sub.channel_type;
+
+  if (ctype === 'text') {
+    ws.style.display = 'none';
+    return;
+  }
+
+  ws.style.display = 'block';
+
+  if (ctype === 'poll' && pollPane) {
+    pollPane.style.display = 'block';
+    const titleEl = document.getElementById('sub-poll-title');
+    if (titleEl) titleEl.textContent = sub.name;
+    updateSubPollCount();
+    return;
+  }
+
+  if (ctype === 'netflix' && cinemaPane) {
+    cinemaPane.style.display = 'block';
+    const titleEl = document.getElementById('sub-cinema-title');
+    const subEl = document.getElementById('sub-cinema-sub');
+    const quickLink = document.getElementById('cinema-quick-open-link');
+    const mainCard = document.getElementById('cinema-main-link-card');
+    const linksList = document.getElementById('cinema-links-list');
+    const linkAddForm = document.getElementById('cinema-link-add-form');
+    const cfg = sub.config || {};
+    const mainUrl = cfg.url || 'https://www.netflix.com';
+
+    if (titleEl) titleEl.textContent = sub.name;
+    if (subEl) subEl.textContent = cfg.note || sub.description || 'Ekran paylaşımı ile Netflix izle veya YouTube / Twitch senkronize et';
+    if (quickLink) quickLink.href = mainUrl;
+    if (mainCard) {
+      if (cfg.url || cfg.note) {
+        mainCard.style.display = 'flex';
+        mainCard.innerHTML = `
+          <div>
+            <strong><i class="fa-solid fa-film" style="color:#e50914;"></i> Oda Başlangıç Linki</strong>
+            <small>${escapeHtml(cfg.note || cfg.url)}</small>
+          </div>
+          <a href="${escapeHtml(mainUrl)}" target="_blank" rel="noopener noreferrer" class="btn-primary" style="text-decoration:none;">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Netflix'te Aç
+          </a>
+        `;
+      } else {
+        mainCard.style.display = 'none';
+      }
+    }
+    if (linkAddForm) {
+      linkAddForm.style.display = (isRoomOwner(parentRoom) || cfg.allow_member_links !== false) ? 'flex' : 'none';
+    }
+    renderLinksCollection(linksList, cfg.links || [], parentRoom, sub);
+    setCinemaTab(activeCinemaTab || 'screen');
+    renderCinemaScreenStage();
+    return;
+  }
+
+  if (ctype === 'facebook' && socialPane) {
+    socialPane.style.display = 'block';
+    const cfg = sub.config || {};
+    const pMeta = getPlatformMeta(cfg.platform || 'facebook');
+    const badge = document.getElementById('sub-social-badge');
+    const titleEl = document.getElementById('sub-social-title');
+    const subEl = document.getElementById('sub-social-sub');
+    const primaryLink = document.getElementById('sub-social-primary-link');
+    const openLabel = document.getElementById('sub-social-open-label');
+    const embedToggle = document.getElementById('sub-social-embed-toggle');
+    const embedWrap = document.getElementById('sub-social-embed-wrap');
+    const embedIframe = document.getElementById('sub-social-embed-iframe');
+    const noteEl = document.getElementById('sub-social-note');
+    const linksList = document.getElementById('sub-social-links-list');
+    const linkAddForm = document.getElementById('sub-social-link-add-form');
+
+    if (badge) {
+      badge.style.background = pMeta.color;
+      badge.innerHTML = `<i class="${escapeHtml(pMeta.icon)}"></i>`;
+    }
+    if (titleEl) titleEl.textContent = sub.name;
+    if (subEl) subEl.textContent = sub.description || `${pMeta.label} grubuna özel bağlantılar ve paylaşımlar`;
+    if (noteEl) {
+      if (cfg.note) {
+        noteEl.textContent = cfg.note;
+        noteEl.style.display = 'block';
+      } else {
+        noteEl.style.display = 'none';
+      }
+    }
+    const targetUrl = cfg.url || pMeta.defaultUrl;
+    if (primaryLink) {
+      if (targetUrl) {
+        primaryLink.href = targetUrl;
+        primaryLink.style.display = 'inline-flex';
+        if (openLabel) openLabel.textContent = `${pMeta.label}'ta Aç`;
+      } else {
+        primaryLink.style.display = 'none';
+      }
+    }
+    if (embedWrap) embedWrap.style.display = 'none';
+    if (embedIframe) embedIframe.src = '';
+    if (embedToggle) {
+      const canFbEmbed = !!(cfg.url && /facebook\.com/i.test(cfg.url));
+      embedToggle.style.display = canFbEmbed ? 'inline-flex' : 'none';
+      embedToggle.onclick = canFbEmbed ? () => {
+        if (!embedWrap || !embedIframe) return;
+        const showing = embedWrap.style.display === 'block';
+        if (showing) {
+          embedWrap.style.display = 'none';
+          embedIframe.src = '';
+        } else {
+          embedIframe.src = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(cfg.url)}&tabs=timeline&width=500&height=320&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=true`;
+          embedWrap.style.display = 'block';
+        }
+      } : null;
+    }
+    if (linkAddForm) {
+      linkAddForm.style.display = (isRoomOwner(parentRoom) || cfg.allow_member_links !== false) ? 'flex' : 'none';
+    }
+    renderLinksCollection(linksList, cfg.links || [], parentRoom, sub);
+    return;
+  }
+
+  if (ctype === 'voice' && voicePane) {
+    voicePane.style.display = 'block';
+    const titleEl = document.getElementById('sub-voice-title');
+    const subEl = document.getElementById('sub-voice-sub');
+    if (titleEl) titleEl.textContent = sub.name;
+    if (subEl) subEl.textContent = sub.description || 'Gruba özel sesli sohbet ve ekran paylaşımı';
+    renderVoiceSubchannelStage();
+  }
+}
+
+// -------- Group WebRTC Screen Sharing --------
+async function startGroupScreenShare(roomId) {
+  const targetRid = roomId || activeChat.id;
+  if (!targetRid) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    showToast('Tarayıcınız ekran paylaşımını desteklemiyor.');
+    return;
+  }
+  if (activeScreenHostRoomId) {
+    stopGroupScreenShare(true);
+  }
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: 30, max: 60 } },
+      audio: true
+    });
+    groupScreenStream = stream;
+    activeScreenHostRoomId = targetRid;
+
+    const videoTrack = stream.getVideoTracks()[0];
+    if (videoTrack) {
+      videoTrack.onended = () => stopGroupScreenShare(false);
+    }
+
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({
+        action: 'screen_start',
+        room_id: targetRid,
+        title: `${currentUser.username} Ekran Yayını`
+      }));
+    }
+    if (activeChat.channelType === 'netflix') renderCinemaScreenStage();
+    if (activeChat.channelType === 'voice') renderVoiceSubchannelStage();
+    showToast('Ekran paylaşımı başlatıldı!');
+  } catch (err) {
+    showToast('Ekran paylaşımı iptal edildi veya izin verilmedi.');
+  }
+}
+
+function stopGroupScreenShare(silent = false) {
+  const wasRoom = activeScreenHostRoomId;
+  Object.keys(screenHostPeers).forEach(k => {
+    try { screenHostPeers[k].close(); } catch (e) {}
+    delete screenHostPeers[k];
+  });
+  if (groupScreenStream) {
+    groupScreenStream.getTracks().forEach(t => t.stop());
+    groupScreenStream = null;
+  }
+  activeScreenHostRoomId = null;
+
+  const cinemaVid = document.getElementById('cinema-screen-video');
+  if (cinemaVid) cinemaVid.srcObject = null;
+  const voiceVid = document.getElementById('sub-voice-screen-video');
+  if (voiceVid) voiceVid.srcObject = null;
+
+  if (wasRoom && socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({ action: 'screen_stop', room_id: wasRoom }));
+  }
+  if (activeChat.channelType === 'netflix') renderCinemaScreenStage();
+  if (activeChat.channelType === 'voice') renderVoiceSubchannelStage();
+  if (!silent && wasRoom) showToast('Ekran paylaşımı durduruldu.');
+}
+
+function resetScreenViewerState(notifyServer = true) {
+  const prevRoom = screenViewerRoomId;
+  if (screenViewerPc) {
+    try { screenViewerPc.close(); } catch (e) {}
+    screenViewerPc = null;
+  }
+  screenViewerRoomId = null;
+  screenViewerHostHandle = null;
+  const cinemaVid = document.getElementById('cinema-screen-video');
+  if (cinemaVid) cinemaVid.srcObject = null;
+  const voiceVid = document.getElementById('sub-voice-screen-video');
+  if (voiceVid) voiceVid.srcObject = null;
+  if (notifyServer && prevRoom && socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({ action: 'screen_watch_leave', room_id: prevRoom }));
+  }
+}
+
+function leaveGroupScreenShareViewer() {
+  resetScreenViewerState(true);
+  if (activeChat.channelType === 'netflix') renderCinemaScreenStage();
+  if (activeChat.channelType === 'voice') renderVoiceSubchannelStage();
+}
+
+function joinGroupScreenShare(roomId) {
+  const targetRid = roomId || activeChat.id;
+  const share = screenSharesMap[targetRid];
+  if (!share) {
+    showToast('Bu odada aktif ekran yayını yok.');
+    return;
+  }
+  if (screenViewerRoomId && screenViewerRoomId !== targetRid) {
+    resetScreenViewerState(true);
+  }
+  screenViewerRoomId = targetRid;
+  screenViewerHostHandle = share.host_handle;
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({ action: 'screen_watch_join', room_id: targetRid }));
+  }
+  if (activeChat.channelType === 'netflix') renderCinemaScreenStage();
+  if (activeChat.channelType === 'voice') renderVoiceSubchannelStage();
+}
+
+async function handleScreenViewerJoined(data) {
+  if (!groupScreenStream || !activeScreenHostRoomId || data.room_id !== activeScreenHostRoomId) return;
+  const viewerHandle = data.viewer_handle;
+  if (!viewerHandle) return;
+  const key = viewerHandle.toLowerCase();
+  if (screenHostPeers[key]) {
+    try { screenHostPeers[key].close(); } catch (e) {}
+    delete screenHostPeers[key];
+  }
+  const pc = new RTCPeerConnection(RTC_CONFIG);
+  screenHostPeers[key] = pc;
+  screenIceQueues[`host_${key}`] = [];
+
+  groupScreenStream.getTracks().forEach(track => pc.addTrack(track, groupScreenStream));
+  pc.onicecandidate = (ev) => {
+    if (ev.candidate && socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({
+        action: 'screen_signal',
+        room_id: data.room_id,
+        target_user: viewerHandle,
+        signal: { type: 'candidate', candidate: ev.candidate }
+      }));
+    }
+  };
+  try {
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({
+        action: 'screen_signal',
+        room_id: data.room_id,
+        target_user: viewerHandle,
+        signal: { type: 'offer', sdp: offer.sdp }
+      }));
+    }
+  } catch (e) {}
+}
+
+function handleScreenViewerLeft(data) {
+  const key = (data.viewer_handle || '').toLowerCase();
+  if (screenHostPeers[key]) {
+    try { screenHostPeers[key].close(); } catch (e) {}
+    delete screenHostPeers[key];
+  }
+}
+
+async function handleScreenSignal(data) {
+  const sender = data.sender;
+  const sig = data.signal || {};
+  const key = (sender || '').toLowerCase();
+  try {
+    if (sig.type === 'offer') {
+      if (screenViewerRoomId !== data.room_id) return;
+      if (screenViewerPc) {
+        try { screenViewerPc.close(); } catch (e) {}
+      }
+      const pc = new RTCPeerConnection(RTC_CONFIG);
+      screenViewerPc = pc;
+      screenIceQueues[`viewer_${key}`] = [];
+
+      pc.ontrack = (ev) => {
+        const remoteStream = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+        const targetVid = activeChat.channelType === 'voice'
+          ? document.getElementById('sub-voice-screen-video')
+          : document.getElementById('cinema-screen-video');
+        if (targetVid) {
+          targetVid.srcObject = remoteStream;
+          targetVid.muted = cinemaScreenMuted;
+          targetVid.play().catch(() => {});
+        }
+        if (activeChat.channelType === 'netflix') renderCinemaScreenStage();
+        if (activeChat.channelType === 'voice') renderVoiceSubchannelStage();
+      };
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate && socket && socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify({
+            action: 'screen_signal',
+            room_id: data.room_id,
+            target_user: sender,
+            signal: { type: 'candidate', candidate: ev.candidate }
+          }));
+        }
+      };
+
+      await pc.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: sig.sdp }));
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({
+          action: 'screen_signal',
+          room_id: data.room_id,
+          target_user: sender,
+          signal: { type: 'answer', sdp: ans.sdp }
+        }));
+      }
+      const q = screenIceQueues[`viewer_${key}`] || [];
+      while (q.length) await safelyAddIceCandidate(pc, q.shift());
+    } else if (sig.type === 'answer') {
+      const pc = screenHostPeers[key];
+      if (pc) {
+        await pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: sig.sdp }));
+        const q = screenIceQueues[`host_${key}`] || [];
+        while (q.length) await safelyAddIceCandidate(pc, q.shift());
+      }
+    } else if (sig.type === 'candidate' && sig.candidate) {
+      if (activeScreenHostRoomId === data.room_id && screenHostPeers[key]) {
+        const pc = screenHostPeers[key];
+        if (pc.remoteDescription) await safelyAddIceCandidate(pc, sig.candidate);
+        else (screenIceQueues[`host_${key}`] = screenIceQueues[`host_${key}`] || []).push(sig.candidate);
+      } else if (screenViewerRoomId === data.room_id && screenViewerPc) {
+        if (screenViewerPc.remoteDescription) await safelyAddIceCandidate(screenViewerPc, sig.candidate);
+        else (screenIceQueues[`viewer_${key}`] = screenIceQueues[`viewer_${key}`] || []).push(sig.candidate);
+      }
+    }
+  } catch (e) {}
+}
+
+function initSubchannelFeatures() {
+  const modal = document.getElementById('subchannel-modal');
+  const closeBtn = document.getElementById('close-subchannel-modal-btn');
+  const titleEl = document.getElementById('subch-modal-title');
+  const typeGroup = document.getElementById('subch-type-group');
+  const typeCards = document.querySelectorAll('.sub-type-card');
+  const nameInp = document.getElementById('subch-name-input');
+  const descInp = document.getElementById('subch-desc-input');
+  const cfgFields = document.getElementById('subch-config-fields');
+  const platformGroup = document.getElementById('subch-platform-group');
+  const platformSel = document.getElementById('subch-platform-select');
+  const urlLabel = document.getElementById('subch-url-label');
+  const urlInp = document.getElementById('subch-url-input');
+  const noteInp = document.getElementById('subch-note-input');
+  const allowLinksCb = document.getElementById('subch-allow-member-links');
+  const allowLinksRow = document.getElementById('subch-allow-links-row');
+  const submitBtn = document.getElementById('subch-submit-btn');
+  const deleteBtn = document.getElementById('subch-delete-btn');
+
+  let selectedType = 'text';
+
+  const syncSubchannelTypeUI = (type) => {
+    selectedType = type || 'text';
+    typeCards.forEach(c => c.classList.toggle('active', c.dataset.subType === selectedType));
+    const showCfg = selectedType === 'netflix' || selectedType === 'facebook';
+    if (cfgFields) cfgFields.style.display = showCfg ? 'block' : 'none';
+    if (platformGroup) platformGroup.style.display = selectedType === 'facebook' ? 'block' : 'none';
+    if (allowLinksRow) allowLinksRow.style.display = showCfg ? 'flex' : 'none';
+    if (urlLabel && urlInp) {
+      if (selectedType === 'netflix') {
+        urlLabel.textContent = 'Netflix / İzleme Linki (İsteğe bağlı)';
+        urlInp.placeholder = 'https://www.netflix.com/... veya YouTube/Twitch linki';
+      } else if (selectedType === 'facebook') {
+        urlLabel.textContent = 'Facebook / Sosyal Sayfa veya Grup Linki';
+        urlInp.placeholder = 'https://www.facebook.com/groups/...';
+      }
+    }
+  };
+
+  typeCards.forEach(card => {
+    card.addEventListener('click', () => {
+      if (editingSubchannelState && editingSubchannelState.channel) return;
+      syncSubchannelTypeUI(card.dataset.subType);
+    });
+  });
+
+  window.openSubchannelModal = (parentRoomId, channel = null) => {
+    if (!modal || !parentRoomId) return;
+    editingSubchannelState = { parentRoomId, channel };
+    const isEdit = !!channel;
+    if (titleEl) titleEl.textContent = isEdit ? 'Alt Kanalı Düzenle' : 'Yeni Alt Kanal Ekle';
+    if (submitBtn) submitBtn.innerHTML = isEdit ? '<i class="fa-solid fa-check"></i> Değişiklikleri Kaydet' : '<i class="fa-solid fa-plus"></i> Alt Kanalı Oluştur';
+    if (deleteBtn) deleteBtn.style.display = isEdit ? 'inline-flex' : 'none';
+    if (typeGroup) typeGroup.style.display = isEdit ? 'none' : 'block';
+
+    const ctype = isEdit ? channel.channel_type : 'text';
+    const cfg = (isEdit && channel.config) ? channel.config : {};
+    syncSubchannelTypeUI(ctype);
+    if (nameInp) nameInp.value = isEdit ? (channel.name || '') : '';
+    if (descInp) descInp.value = isEdit ? (channel.description || '') : '';
+    if (platformSel) platformSel.value = cfg.platform || 'facebook';
+    if (urlInp) urlInp.value = cfg.url || '';
+    if (noteInp) noteInp.value = cfg.note || '';
+    if (allowLinksCb) allowLinksCb.checked = cfg.allow_member_links !== false;
+
+    modal.style.display = 'flex';
+    setTimeout(() => { if (nameInp) nameInp.focus(); }, 60);
+  };
+
+  window.deleteSubchannelById = async (parentRoomId, channel) => {
+    if (!parentRoomId || !channel) return;
+    if (!confirm(`"${channel.name}" alt kanalını silmek istediğine emin misin?`)) return;
+    try {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(parentRoomId)}/subchannels/${encodeURIComponent(channel.id)}?handle=${encodeURIComponent(currentUser.handle)}`, {
+        method: 'DELETE'
+      });
+      const data = await res.json();
+      if (data.ok) {
+        if (modal) modal.style.display = 'none';
+        showToast(`"${channel.name}" alt kanalı silindi.`);
+      } else {
+        showToast(data.error || 'Alt kanal silinemedi.');
+      }
+    } catch (e) {
+      showToast('Alt kanal silinirken hata oluştu.');
+    }
+  };
+
+  if (closeBtn && modal) {
+    closeBtn.addEventListener('click', () => { modal.style.display = 'none'; });
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+  }
+
+  if (deleteBtn) {
+    deleteBtn.addEventListener('click', () => {
+      if (editingSubchannelState && editingSubchannelState.channel) {
+        window.deleteSubchannelById(editingSubchannelState.parentRoomId, editingSubchannelState.channel);
+      }
+    });
+  }
+
+  if (submitBtn) {
+    submitBtn.addEventListener('click', async () => {
+      if (!editingSubchannelState) return;
+      const { parentRoomId, channel } = editingSubchannelState;
+      const name = nameInp ? nameInp.value.trim() : '';
+      if (name.length < 2) {
+        showToast('Alt kanal adı en az 2 karakter olmalıdır.');
+        return;
+      }
+      const desc = descInp ? descInp.value.trim() : '';
+      const meta = getSubchannelTypeMeta(selectedType);
+      const config = {
+        url: urlInp ? urlInp.value.trim() : '',
+        note: noteInp ? noteInp.value.trim() : '',
+        platform: selectedType === 'facebook' ? (platformSel ? platformSel.value : 'facebook') : (selectedType === 'netflix' ? 'netflix' : ''),
+        allow_member_links: allowLinksCb ? !!allowLinksCb.checked : true,
+      };
+      submitBtn.disabled = true;
+      try {
+        const endpoint = channel
+          ? `/api/rooms/${encodeURIComponent(parentRoomId)}/subchannels/${encodeURIComponent(channel.id)}`
+          : `/api/rooms/${encodeURIComponent(parentRoomId)}/subchannels`;
+        const body = channel
+          ? { handle: currentUser.handle, name, description: desc, config }
+          : { handle: currentUser.handle, name, description: desc, channel_type: selectedType, icon: meta.icon, config };
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (data.ok && data.subchannel) {
+          if (modal) modal.style.display = 'none';
+          collapsedServerIds.delete(parentRoomId);
+          showToast(channel ? `"${data.subchannel.name}" güncellendi.` : `"${data.subchannel.name}" alt kanalı eklendi!`);
+          if (!channel) {
+            // Update local rooms immediately before switching so subHit resolves
+            const rIdx = rooms.findIndex(r => r.id === parentRoomId);
+            if (rIdx >= 0 && Array.isArray(data.subchannels)) {
+              rooms[rIdx] = { ...rooms[rIdx], subchannels: data.subchannels };
+              renderRoomsList();
+            }
+            await switchChat(data.subchannel.id, data.subchannel.name, false);
+          }
+        } else {
+          showToast(data.error || 'İşlem başarısız oldu.');
+        }
+      } catch (e) {
+        showToast('Alt kanal kaydedilirken hata oluştu.');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
+  // Poll Room Controls
+  const subNewPollBtn = document.getElementById('sub-new-poll-btn');
+  if (subNewPollBtn) {
+    subNewPollBtn.addEventListener('click', () => {
+      const openPollBtn = document.getElementById('open-poll-modal-btn');
+      if (openPollBtn) openPollBtn.click();
+    });
+  }
+  document.querySelectorAll('[data-poll-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      subPollFilterMode = btn.dataset.pollFilter || 'all';
+      document.querySelectorAll('[data-poll-filter]').forEach(b => b.classList.toggle('active', b.dataset.pollFilter === subPollFilterMode));
+      if (messagesContainer) {
+        messagesContainer.classList.toggle('poll-only-mode', subPollFilterMode === 'polls');
+      }
+    });
+  });
+
+  // Cinema Workspace Controls
+  document.querySelectorAll('[data-cinema-tab]').forEach(btn => {
+    btn.addEventListener('click', () => setCinemaTab(btn.dataset.cinemaTab));
+  });
+  const cinemaOpenWatchBtn = document.getElementById('cinema-open-watch-panel-btn');
+  if (cinemaOpenWatchBtn) {
+    cinemaOpenWatchBtn.addEventListener('click', () => {
+      if (watchTogetherPanel) watchTogetherPanel.style.display = 'flex';
+      watchComposeMode = true;
+      updateWatchControlsVisibility();
+      if (watchUrlInput) watchUrlInput.focus();
+    });
+  }
+  const cinemaVoiceBtn = document.getElementById('sub-cinema-voice-btn');
+  if (cinemaVoiceBtn) {
+    cinemaVoiceBtn.addEventListener('click', () => joinVoiceChannel(activeChat.id));
+  }
+  const cinemaCollapseBtn = document.getElementById('sub-cinema-collapse-btn');
+  const cinemaBody = document.getElementById('sub-cinema-body');
+  if (cinemaCollapseBtn && cinemaBody) {
+    cinemaCollapseBtn.addEventListener('click', () => {
+      const hidden = cinemaBody.style.display === 'none';
+      cinemaBody.style.display = hidden ? 'block' : 'none';
+      cinemaCollapseBtn.innerHTML = hidden ? '<i class="fa-solid fa-chevron-up"></i>' : '<i class="fa-solid fa-chevron-down"></i>';
+    });
+  }
+
+  const shareStartBtn = document.getElementById('cinema-share-start-btn');
+  const shareStopBtn = document.getElementById('cinema-share-stop-btn');
+  const watchJoinBtn = document.getElementById('cinema-watch-join-btn');
+  const watchLeaveBtn = document.getElementById('cinema-watch-leave-btn');
+  const screenMuteBtn = document.getElementById('cinema-screen-mute-btn');
+  const screenFsBtn = document.getElementById('cinema-screen-fs-btn');
+
+  if (shareStartBtn) shareStartBtn.addEventListener('click', () => startGroupScreenShare(activeChat.id));
+  if (shareStopBtn) shareStopBtn.addEventListener('click', () => stopGroupScreenShare(false));
+  if (watchJoinBtn) watchJoinBtn.addEventListener('click', () => joinGroupScreenShare(activeChat.id));
+  if (watchLeaveBtn) watchLeaveBtn.addEventListener('click', () => leaveGroupScreenShareViewer());
+  if (screenMuteBtn) {
+    screenMuteBtn.addEventListener('click', () => {
+      cinemaScreenMuted = !cinemaScreenMuted;
+      const vid = document.getElementById('cinema-screen-video');
+      if (vid) vid.muted = cinemaScreenMuted;
+      screenMuteBtn.innerHTML = cinemaScreenMuted
+        ? '<i class="fa-solid fa-volume-xmark"></i> Sesi Aç'
+        : '<i class="fa-solid fa-volume-high"></i> Sesi Kapat';
+    });
+  }
+  if (screenFsBtn) {
+    screenFsBtn.addEventListener('click', () => {
+      const stage = document.getElementById('cinema-screen-stage');
+      if (stage && stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
+    });
+  }
+
+  // Cinema & Social Link Add Handlers
+  const cinemaLinkAddBtn = document.getElementById('cinema-link-add-btn');
+  if (cinemaLinkAddBtn) {
+    cinemaLinkAddBtn.addEventListener('click', async () => {
+      if (!activeChat.parentRoomId || !activeChat.subchannel) return;
+      const tInp = document.getElementById('cinema-link-title-input');
+      const uInp = document.getElementById('cinema-link-url-input');
+      const ok = await addSubchannelLink(activeChat.parentRoomId, activeChat.subchannel.id, tInp ? tInp.value : '', uInp ? uInp.value : '');
+      if (ok) {
+        if (tInp) tInp.value = '';
+        if (uInp) uInp.value = '';
+      }
+    });
+  }
+
+  const socialLinkAddBtn = document.getElementById('social-link-add-btn');
+  if (socialLinkAddBtn) {
+    socialLinkAddBtn.addEventListener('click', async () => {
+      if (!activeChat.parentRoomId || !activeChat.subchannel) return;
+      const tInp = document.getElementById('social-link-title-input');
+      const uInp = document.getElementById('social-link-url-input');
+      const ok = await addSubchannelLink(activeChat.parentRoomId, activeChat.subchannel.id, tInp ? tInp.value : '', uInp ? uInp.value : '');
+      if (ok) {
+        if (tInp) tInp.value = '';
+        if (uInp) uInp.value = '';
+      }
+    });
+  }
+
+  const socialCollapseBtn = document.getElementById('sub-social-collapse-btn');
+  const socialBody = document.getElementById('sub-social-body');
+  if (socialCollapseBtn && socialBody) {
+    socialCollapseBtn.addEventListener('click', () => {
+      const hidden = socialBody.style.display === 'none';
+      socialBody.style.display = hidden ? 'block' : 'none';
+      socialCollapseBtn.innerHTML = hidden ? '<i class="fa-solid fa-chevron-up"></i>' : '<i class="fa-solid fa-chevron-down"></i>';
+    });
+  }
+
+  // Voice Subchannel Workspace Controls
+  const svJoinBtn = document.getElementById('sub-voice-join-btn');
+  const svMuteBtn = document.getElementById('sub-voice-mute-btn');
+  const svDeafBtn = document.getElementById('sub-voice-deafen-btn');
+  const svLeaveBtn = document.getElementById('sub-voice-leave-btn');
+  const svShareBtn = document.getElementById('sub-voice-share-btn');
+  const svWatchJoinBtn = document.getElementById('sub-voice-watch-join-btn');
+  const svShareStopBtn = document.getElementById('sub-voice-share-stop-btn');
+
+  if (svJoinBtn) svJoinBtn.addEventListener('click', () => joinVoiceChannel(activeChat.id));
+  if (svMuteBtn) svMuteBtn.addEventListener('click', toggleVoiceMute);
+  if (svDeafBtn) svDeafBtn.addEventListener('click', toggleVoiceDeafen);
+  if (svLeaveBtn) svLeaveBtn.addEventListener('click', leaveVoiceChannel);
+  if (svShareBtn) svShareBtn.addEventListener('click', () => startGroupScreenShare(activeChat.id));
+  if (svWatchJoinBtn) svWatchJoinBtn.addEventListener('click', () => joinGroupScreenShare(activeChat.id));
+  if (svShareStopBtn) svShareStopBtn.addEventListener('click', () => stopGroupScreenShare(false));
 }
 
 // ==================== GENERAL HELPERS ====================

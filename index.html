@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20260417">
+  <link rel="stylesheet" href="/static/style.css?v=20261205">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -344,6 +344,9 @@
           <button class="icon-btn danger-header-btn" id="delete-room-btn" title="Özel Odayı Sil" style="display: none;">
             <i class="fa-solid fa-trash"></i>
           </button>
+          <button class="icon-btn" id="edit-subchannel-btn" title="Alt Kanalı Düzenle" style="display: none;">
+            <i class="fa-solid fa-sliders"></i>
+          </button>
           <button class="icon-btn" id="header-voice-btn" title="Sesli Kanala Katıl">
             <i class="fa-solid fa-volume-high"></i>
           </button>
@@ -400,6 +403,208 @@
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
+
+      <!-- Sub-Channel Dedicated Workspace Stage -->
+      <section class="subchannel-workspace" id="subchannel-workspace" style="display: none;">
+        <!-- Poll Room Workspace -->
+        <div class="sub-ws-panel sub-poll-workspace" id="sub-poll-workspace" style="display: none;">
+          <div class="sub-ws-header">
+            <div class="sub-ws-title-group">
+              <span class="sub-ws-badge poll"><i class="fa-solid fa-square-poll-vertical"></i></span>
+              <div>
+                <h4 id="sub-poll-title">Anket Odası</h4>
+                <small id="sub-poll-sub">Sadece bu gruba özel oylamalar • <span id="sub-poll-count">0</span> anket</small>
+              </div>
+            </div>
+            <div class="sub-ws-actions">
+              <div class="sub-poll-filter-pills">
+                <button type="button" class="sub-filter-pill active" id="sub-poll-filter-all" data-poll-filter="all">Tümü</button>
+                <button type="button" class="sub-filter-pill" id="sub-poll-filter-only" data-poll-filter="polls">Sadece Anketler</button>
+              </div>
+              <button type="button" class="btn-primary sub-ws-cta" id="sub-new-poll-btn">
+                <i class="fa-solid fa-plus"></i> Yeni Anket Aç
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Netflix / Cinema Watch & Screen Share Workspace -->
+        <div class="sub-ws-panel sub-cinema-workspace" id="sub-cinema-workspace" style="display: none;">
+          <div class="sub-ws-header">
+            <div class="sub-ws-title-group">
+              <span class="sub-ws-badge netflix"><i class="fa-solid fa-film"></i></span>
+              <div>
+                <h4 id="sub-cinema-title">Sinema &amp; İzleme Odası</h4>
+                <small id="sub-cinema-sub">Ekran paylaşımı ile Netflix izle veya YouTube / Twitch senkronize et</small>
+              </div>
+            </div>
+            <div class="sub-ws-actions">
+              <button type="button" class="sub-mini-btn" id="sub-cinema-voice-btn" title="Sesli sohbete bağlan">
+                <i class="fa-solid fa-headphones"></i> <span>Sesliye Katıl</span>
+              </button>
+              <button type="button" class="sub-mini-btn" id="sub-cinema-collapse-btn" title="Paneli Küçült / Genişlet">
+                <i class="fa-solid fa-chevron-up"></i>
+              </button>
+            </div>
+          </div>
+          <div class="sub-cinema-body" id="sub-cinema-body">
+            <div class="sub-cinema-tabs">
+              <button type="button" class="sub-cinema-tab active" data-cinema-tab="screen">
+                <i class="fa-solid fa-display"></i> Ekran Paylaşımı (Netflix / Film)
+              </button>
+              <button type="button" class="sub-cinema-tab" data-cinema-tab="watch">
+                <i class="fa-brands fa-youtube"></i> Birlikte İzle (YouTube / Twitch)
+              </button>
+              <button type="button" class="sub-cinema-tab" data-cinema-tab="links">
+                <i class="fa-solid fa-link"></i> Netflix &amp; Platform Linkleri
+              </button>
+            </div>
+
+            <!-- Tab 1: Group WebRTC Screen Share -->
+            <div class="sub-cinema-pane active" id="cinema-pane-screen">
+              <div class="cinema-screen-stage" id="cinema-screen-stage">
+                <video id="cinema-screen-video" autoplay playsinline></video>
+                <div class="cinema-screen-placeholder" id="cinema-screen-placeholder">
+                  <div class="cinema-netflix-emblem"><i class="fa-solid fa-film"></i></div>
+                  <h5>Netflix veya Masaüstü Ekranını Gruba Yayınla</h5>
+                  <p>Tarayıcından Netflix sekmesini <strong>"Sekme sesini de paylaş"</strong> seçeneğiyle paylaşarak gruptaki herkesle aynı anda film / dizi izleyebilirsin.</p>
+                </div>
+                <div class="cinema-screen-overlay-top" id="cinema-screen-overlay" style="display: none;">
+                  <span class="cinema-live-badge"><span class="live-dot"></span> CANLI EKRAN YAYINI</span>
+                  <span class="cinema-host-pill" id="cinema-host-pill">Yayıncı</span>
+                  <span class="cinema-viewers-pill" id="cinema-viewers-pill"><i class="fa-solid fa-eye"></i> 0 izleyici</span>
+                </div>
+              </div>
+              <div class="cinema-screen-controls">
+                <button type="button" class="btn-primary cinema-ctrl-btn" id="cinema-share-start-btn">
+                  <i class="fa-solid fa-display"></i> Ekranımı Paylaş
+                </button>
+                <button type="button" class="feature-btn-danger-outline cinema-ctrl-btn" id="cinema-share-stop-btn" style="display: none;">
+                  <i class="fa-solid fa-stop"></i> Yayını Durdur
+                </button>
+                <button type="button" class="btn-primary cinema-ctrl-btn" id="cinema-watch-join-btn" style="display: none;">
+                  <i class="fa-solid fa-play"></i> Yayını İzle
+                </button>
+                <button type="button" class="feature-btn-secondary cinema-ctrl-btn" id="cinema-watch-leave-btn" style="display: none;">
+                  <i class="fa-solid fa-eye-slash"></i> İzlemeyi Bırak
+                </button>
+                <button type="button" class="feature-btn-secondary cinema-ctrl-btn" id="cinema-screen-mute-btn" style="display: none;">
+                  <i class="fa-solid fa-volume-high"></i> Sesi Kapat
+                </button>
+                <button type="button" class="feature-btn-secondary cinema-ctrl-btn" id="cinema-screen-fs-btn" style="display: none;">
+                  <i class="fa-solid fa-expand"></i> Tam Ekran
+                </button>
+                <a class="feature-btn-secondary cinema-netflix-open-link" id="cinema-quick-open-link" href="https://www.netflix.com" target="_blank" rel="noopener noreferrer">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> Netflix'i Aç
+                </a>
+              </div>
+            </div>
+
+            <!-- Tab 2: Info shortcut for Watch Together -->
+            <div class="sub-cinema-pane" id="cinema-pane-watch" style="display: none;">
+              <div class="cinema-watch-bridge">
+                <i class="fa-solid fa-tv"></i>
+                <div>
+                  <strong>Senkronize YouTube, Twitch ve Direkt Video Odası</strong>
+                  <p>Aşağıdaki Birlikte İzle panelinden video veya Twitch kanalı başlatın; gruptaki herkes anlık olarak aynı saniyede izlesin.</p>
+                </div>
+                <button type="button" class="btn-primary" id="cinema-open-watch-panel-btn">
+                  <i class="fa-solid fa-play"></i> Yayın Başlat / Aç
+                </button>
+              </div>
+            </div>
+
+            <!-- Tab 3: Netflix & Platform Links Board -->
+            <div class="sub-cinema-pane" id="cinema-pane-links" style="display: none;">
+              <div class="sub-configured-link-card" id="cinema-main-link-card" style="display: none;"></div>
+              <div class="sub-links-list" id="cinema-links-list"></div>
+              <div class="sub-link-add-form" id="cinema-link-add-form">
+                <input type="text" id="cinema-link-title-input" class="feature-input" placeholder="Başlık (ör: Stranger Things 5. Sezon)" maxlength="80">
+                <input type="text" id="cinema-link-url-input" class="feature-input" placeholder="https://www.netflix.com/title/..." maxlength="400">
+                <button type="button" class="btn-primary" id="cinema-link-add-btn"><i class="fa-solid fa-plus"></i> Ekle</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Facebook / Social Link Hub Workspace -->
+        <div class="sub-ws-panel sub-social-workspace" id="sub-social-workspace" style="display: none;">
+          <div class="sub-ws-header">
+            <div class="sub-ws-title-group">
+              <span class="sub-ws-badge facebook" id="sub-social-badge"><i class="fa-brands fa-facebook"></i></span>
+              <div>
+                <h4 id="sub-social-title">Facebook &amp; Sosyal Odası</h4>
+                <small id="sub-social-sub">Gruba özel sosyal medya bağlantıları ve sabitlenen paylaşımlar</small>
+              </div>
+            </div>
+            <div class="sub-ws-actions">
+              <a class="btn-primary sub-ws-cta" id="sub-social-primary-link" href="https://www.facebook.com" target="_blank" rel="noopener noreferrer" style="display: none;">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> <span id="sub-social-open-label">Facebook'ta Aç</span>
+              </a>
+              <button type="button" class="sub-mini-btn" id="sub-social-embed-toggle" style="display: none;" title="Herkese açık Facebook sayfa/gönderi önizlemesi">
+                <i class="fa-solid fa-window-maximize"></i> <span>Önizleme</span>
+              </button>
+              <button type="button" class="sub-mini-btn" id="sub-social-collapse-btn" title="Paneli Küçült / Genişlet">
+                <i class="fa-solid fa-chevron-up"></i>
+              </button>
+            </div>
+          </div>
+          <div class="sub-social-body" id="sub-social-body">
+            <div class="sub-social-note" id="sub-social-note" style="display: none;"></div>
+            <div class="sub-social-embed-wrap" id="sub-social-embed-wrap" style="display: none;">
+              <iframe id="sub-social-embed-iframe" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
+              <small class="sub-embed-hint">Not: Özel gruplar veya giriş gerektiren Facebook sayfaları güvenlik nedeniyle tarayıcı içinde gömülmeyebilir; bu durumda üstteki "Aç" butonunu kullanın.</small>
+            </div>
+            <div class="sub-links-list" id="sub-social-links-list"></div>
+            <div class="sub-link-add-form" id="sub-social-link-add-form">
+              <input type="text" id="social-link-title-input" class="feature-input" placeholder="Başlık (ör: Grup Facebook Sayfası)" maxlength="80">
+              <input type="text" id="social-link-url-input" class="feature-input" placeholder="https://www.facebook.com/..." maxlength="400">
+              <button type="button" class="btn-primary" id="social-link-add-btn"><i class="fa-solid fa-plus"></i> Ekle</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dedicated Voice Room Workspace -->
+        <div class="sub-ws-panel sub-voice-workspace" id="sub-voice-workspace" style="display: none;">
+          <div class="sub-ws-header">
+            <div class="sub-ws-title-group">
+              <span class="sub-ws-badge voice"><i class="fa-solid fa-volume-high"></i></span>
+              <div>
+                <h4 id="sub-voice-title">Sesli Oda</h4>
+                <small id="sub-voice-sub">Gruba özel sesli sohbet ve ekran paylaşımı</small>
+              </div>
+            </div>
+            <div class="sub-ws-actions">
+              <button type="button" class="btn-primary sub-ws-cta" id="sub-voice-join-btn">
+                <i class="fa-solid fa-headphones"></i> Sesliye Katıl
+              </button>
+              <button type="button" class="feature-btn-secondary" id="sub-voice-mute-btn" style="display: none;">
+                <i class="fa-solid fa-microphone"></i> Mikrofon
+              </button>
+              <button type="button" class="feature-btn-secondary" id="sub-voice-deafen-btn" style="display: none;">
+                <i class="fa-solid fa-headphones"></i> Kulaklık
+              </button>
+              <button type="button" class="feature-btn-secondary" id="sub-voice-share-btn">
+                <i class="fa-solid fa-display"></i> Ekran Paylaş
+              </button>
+              <button type="button" class="feature-btn-danger-outline" id="sub-voice-leave-btn" style="display: none;">
+                <i class="fa-solid fa-phone-slash"></i> Ayrıl
+              </button>
+            </div>
+          </div>
+          <div class="sub-voice-members-grid" id="sub-voice-members-grid"></div>
+          <div class="sub-voice-screen-preview" id="sub-voice-screen-preview" style="display: none;">
+            <video id="sub-voice-screen-video" autoplay playsinline></video>
+            <div class="sub-voice-screen-bar">
+              <span id="sub-voice-screen-label"><span class="live-dot"></span> Ekran Paylaşımı</span>
+              <div>
+                <button type="button" class="sub-mini-btn" id="sub-voice-watch-join-btn" style="display: none;"><i class="fa-solid fa-play"></i> İzle</button>
+                <button type="button" class="sub-mini-btn" id="sub-voice-share-stop-btn" style="display: none;"><i class="fa-solid fa-stop"></i> Durdur</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <!-- Watch Together Panel (YouTube / Video Odası) -->
       <div class="watch-together-panel" id="watch-together-panel" style="display: none;">
@@ -1222,6 +1427,9 @@
         <button type="button" class="srv-tab-btn active" id="srv-tab-bots" data-srv-tab="bots">
           <i class="fa-solid fa-robot"></i> Bot Marketi
         </button>
+        <button type="button" class="srv-tab-btn" id="srv-tab-channels" data-srv-tab="channels">
+          <i class="fa-solid fa-layer-group"></i> Alt Kanallar
+        </button>
         <button type="button" class="srv-tab-btn" id="srv-tab-features" data-srv-tab="features">
           <i class="fa-solid fa-sliders"></i> Özellikler &amp; Kurallar
         </button>
@@ -1232,6 +1440,18 @@
       <div class="profile-modal-body srv-modal-body">
         <div class="srv-tab-pane active" id="srv-pane-bots">
           <div class="srv-bots-list" id="srv-bots-list"></div>
+        </div>
+        <div class="srv-tab-pane" id="srv-pane-channels" style="display: none;">
+          <div class="srv-channels-top">
+            <div>
+              <strong>Sunucu Alt Kanalları</strong>
+              <small>Sadece kurucu bu sunucuya özel odalar ekleyip düzenleyebilir.</small>
+            </div>
+            <button type="button" class="btn-primary" id="srv-add-subchannel-btn" style="display: none;">
+              <i class="fa-solid fa-plus"></i> Alt Kanal Ekle
+            </button>
+          </div>
+          <div class="srv-channels-list" id="srv-channels-list"></div>
         </div>
         <div class="srv-tab-pane" id="srv-pane-features" style="display: none;">
           <div class="form-group">
@@ -1281,6 +1501,83 @@
         </div>
         <div class="srv-tab-pane" id="srv-pane-members" style="display: none;">
           <div class="srv-members-list" id="srv-members-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create / Edit Sub-Channel Modal -->
+  <div id="subchannel-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card subchannel-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-layer-group"></i> <span id="subch-modal-title">Alt Kanal Ekle</span></h3>
+        <button class="icon-btn close-btn-sm" id="close-subchannel-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div class="form-group" id="subch-type-group">
+          <label>Kanal Türü Seç</label>
+          <div class="sub-type-grid" id="subch-type-grid">
+            <button type="button" class="sub-type-card active" data-sub-type="text">
+              <span class="sub-type-ico text"><i class="fa-solid fa-hashtag"></i></span>
+              <div><strong>Metin Kanalı</strong><small>Konu bazlı sohbet</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="voice">
+              <span class="sub-type-ico voice"><i class="fa-solid fa-volume-high"></i></span>
+              <div><strong>Sesli Oda</strong><small>Sesli konuşma &amp; yayın</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="poll">
+              <span class="sub-type-ico poll"><i class="fa-solid fa-square-poll-vertical"></i></span>
+              <div><strong>Anket Odası</strong><small>Gruba özel oylamalar</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="netflix">
+              <span class="sub-type-ico netflix"><i class="fa-solid fa-film"></i></span>
+              <div><strong>Netflix / Sinema</strong><small>Ekran paylaş &amp; izle</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="facebook">
+              <span class="sub-type-ico facebook"><i class="fa-brands fa-facebook"></i></span>
+              <div><strong>Facebook / Sosyal</strong><small>Grup linkleri &amp; akış</small></div>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="subch-name-input">Alt Kanal Adı</label>
+          <input type="text" id="subch-name-input" class="feature-input" placeholder="Örn: film-gecesi, sesli-lobby, anketler..." maxlength="36">
+        </div>
+        <div class="form-group">
+          <label for="subch-desc-input">Kısa Açıklama (İsteğe bağlı)</label>
+          <input type="text" id="subch-desc-input" class="feature-input" placeholder="Bu odada ne yapılacak?" maxlength="90">
+        </div>
+        <div id="subch-config-fields" style="display: none;">
+          <div class="form-group" id="subch-platform-group" style="display: none;">
+            <label for="subch-platform-select">Sosyal Platform</label>
+            <select id="subch-platform-select" class="feature-input">
+              <option value="facebook">Facebook</option>
+              <option value="instagram">Instagram</option>
+              <option value="twitter">X (Twitter)</option>
+              <option value="discord">Discord</option>
+              <option value="web">Web / Diğer</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="subch-url-input" id="subch-url-label">Bağlantı (URL)</label>
+            <input type="text" id="subch-url-input" class="feature-input" placeholder="https://..." maxlength="400">
+          </div>
+          <div class="form-group">
+            <label for="subch-note-input">Oda Notu (İsteğe bağlı)</label>
+            <input type="text" id="subch-note-input" class="feature-input" placeholder="Örn: Cuma 21:00 film gecesi..." maxlength="300">
+          </div>
+          <label class="checkbox-row" id="subch-allow-links-row">
+            <input type="checkbox" id="subch-allow-member-links" checked>
+            <span>Grup üyeleri de bağlantı ekleyebilsin</span>
+          </label>
+        </div>
+        <div class="subch-modal-footer">
+          <button type="button" class="feature-btn-danger-outline" id="subch-delete-btn" style="display: none;">
+            <i class="fa-solid fa-trash"></i> Kanalı Sil
+          </button>
+          <button type="button" class="btn-primary" id="subch-submit-btn" style="flex: 1;">
+            <i class="fa-solid fa-plus"></i> Alt Kanalı Oluştur
+          </button>
         </div>
       </div>
     </div>
@@ -1438,6 +1735,6 @@
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/app.js?v=20260417"></script>
+  <script src="/static/app.js?v=20261205"></script>
 </body>
 </html>
