@@ -9240,4 +9240,6 @@ body.light-theme {
 .sub-type-card .sub-type-ico.quiet { color: #94a3b8; }
 .sub-type-card .sub-type-ico.fun { color: #fbbf24; }
 .sub-type-card .sub-type-ico.announcement { color: #38bdf8; }
+.spotify-now-playing, .youtube-now-playing,
+.header-spotify-tag, .header-youtube-tag { display: none !important; }
 @media (max-width: 520px) { .external-bot-form { grid-template-columns: 1fr; } .external-bot-form > * { grid-column: 1 !important; } .create-room-choice-card { grid-template-columns: 46px 1fr 16px; gap: 2px 10px; padding: 14px; } .create-room-choice-icon { width: 44px; height: 44px; } }
