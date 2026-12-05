@@ -9094,3 +9094,105 @@ body.light-theme .toast {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Simple, low-distraction interface */
+body.dark-theme {
+  --bg-app: #17191c;
+  --bg-nav: #1c1f22;
+  --bg-sidebar: #202327;
+  --bg-chat: #191c1f;
+  --bg-header: #202327;
+  --bg-card: #262a2e;
+  --bg-input: #292d31;
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --bg-active: rgba(255, 255, 255, 0.07);
+  --bubble-me: var(--accent);
+  --bubble-other: #292d31;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --wp-glow-1: transparent;
+  --wp-glow-2: transparent;
+}
+body.light-theme {
+  --bg-app: #f1f3f4;
+  --bg-nav: #ffffff;
+  --bg-sidebar: #f7f8f9;
+  --bg-chat: #ffffff;
+  --bg-header: #ffffff;
+  --bg-card: #ffffff;
+  --bg-input: #f1f3f4;
+  --bg-hover: rgba(15, 23, 42, 0.04);
+  --bg-active: rgba(15, 23, 42, 0.06);
+  --bubble-me: var(--accent);
+  --bubble-other: #f1f3f4;
+  --border-color: rgba(15, 23, 42, 0.09);
+  --wp-glow-1: transparent;
+  --wp-glow-2: transparent;
+}
+.room-rail.desktop-nav-sidebar,
+.sidebar,
+.right-info-panel,
+.chat-header,
+.chat-input-bar,
+.login-card {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+.chat-header,
+.chat-input-bar {
+  background: var(--bg-header) !important;
+}
+.chat-header {
+  border-bottom: 1px solid var(--border-color);
+}
+.chat-input-bar {
+  margin: 0 !important;
+  border: 0 !important;
+  border-top: 1px solid var(--border-color) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.input-wrapper {
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+.input-wrapper:focus-within {
+  box-shadow: 0 0 0 2px var(--accent-soft) !important;
+}
+.nav-brand-row .rail-brand,
+.mobile-brand-icon {
+  box-shadow: none !important;
+  border-radius: 9px !important;
+}
+.room-rail .nav-menu-btn,
+.chat-item,
+.sidebar-empty-rooms,
+.welcome-box,
+.message-bubble,
+.msg-actions,
+.reaction-pill {
+  box-shadow: none !important;
+}
+.chat-item {
+  border-radius: 8px !important;
+  transform: none !important;
+}
+.chat-item.active {
+  border-color: transparent !important;
+}
+.message-row.me .message-bubble.bubble {
+  background: var(--accent) !important;
+}
+.message-row.other .message-bubble.bubble {
+  background: var(--bubble-other) !important;
+}
+.chat-header-actions .icon-btn:hover,
+.room-rail .nav-menu-btn:hover,
+.reaction-pill:hover {
+  transform: none !important;
+}
+.login-card,
+.welcome-box,
+.sidebar-empty-rooms {
+  border-radius: 10px !important;
+}
