@@ -9377,3 +9377,14 @@ body.dark-theme.theme-cyberpunk {
 .room-rail .nav-menu-btn.active, .room-rail .nav-menu-btn.active i,
 .room-rail .nav-menu-btn.rail-add-btn, .room-rail .nav-menu-btn.rail-add-btn i,
 .empty-home-box .welcome-icon, .empty-home-box .welcome-icon i { color: var(--accent) !important; }
+
+/* Explicit messenger surfaces for the default saved theme. */
+body.dark-theme .room-rail.desktop-nav-sidebar { background: #111b21 !important; border-color: #26343a !important; }
+body.dark-theme .sidebar { background: #111b21 !important; border-color: #26343a !important; }
+body.dark-theme .chat-area, body.dark-theme .messages-container { background: #0b141a !important; }
+body.dark-theme .chat-header, body.dark-theme .mobile-sidebar-top { background: #202c33 !important; }
+body.dark-theme .welcome-box.empty-home-box { background: #111b21 !important; border-color: #26343a !important; }
+body.dark-theme .empty-chat-actions .btn-primary { background: #00a884 !important; background-image: none !important; color: #06241d !important; }
+body.dark-theme .empty-chat-actions .btn-secondary { background: #202c33 !important; border-color: #26343a !important; color: #e9edef !important; }
+body.dark-theme .room-rail .nav-menu-btn.active { background: rgba(0,168,132,.16) !important; color: #00a884 !important; }
+body.dark-theme .room-rail .nav-menu-btn.active i, body.dark-theme .empty-home-box .welcome-icon i { color: #00a884 !important; }
