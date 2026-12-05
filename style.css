@@ -9339,3 +9339,41 @@ body.light-theme {
   .chat-header { padding: 8px 10px !important; }
   .welcome-box.empty-home-box { padding: 26px 18px !important; }
 }
+
+/* Keep the messenger palette over every saved dark preset. */
+body.dark-theme,
+body.dark-theme.theme-obsidian,
+body.dark-theme.theme-midnight,
+body.dark-theme.theme-emerald,
+body.dark-theme.theme-crimson,
+body.dark-theme.theme-amber,
+body.dark-theme.theme-ocean,
+body.dark-theme.theme-cyberpunk {
+  --accent: #00a884;
+  --accent-hover: #06cf9c;
+  --accent-soft: rgba(0,168,132,.16);
+  --accent-border: rgba(0,168,132,.32);
+  --accent-text: #65d8bd;
+  --bg-app: #0b141a;
+  --bg-nav: #111b21;
+  --bg-sidebar: #111b21;
+  --bg-chat: #0b141a;
+  --bg-header: #202c33;
+  --bg-card: #182229;
+  --bg-input: #202c33;
+  --bg-hover: #202c33;
+  --bg-active: rgba(0,168,132,.16);
+  --bubble-me: #005c4b;
+  --bubble-me-text: #e9edef;
+  --bubble-other: #202c33;
+  --bubble-other-text: #e9edef;
+  --text-main: #e9edef;
+  --text-muted: #8696a0;
+  --border-color: #26343a;
+  --wp-line: transparent;
+  --wp-glow-1: transparent;
+  --wp-glow-2: transparent;
+}
+.room-rail .nav-menu-btn.active, .room-rail .nav-menu-btn.active i,
+.room-rail .nav-menu-btn.rail-add-btn, .room-rail .nav-menu-btn.rail-add-btn i,
+.empty-home-box .welcome-icon, .empty-home-box .welcome-icon i { color: var(--accent) !important; }
