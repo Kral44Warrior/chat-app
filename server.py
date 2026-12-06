@@ -3806,6 +3806,12 @@ async def websocket_endpoint(websocket: WebSocket):
                 content = payload.get("content", "")
                 msg_type = payload.get("msg_type", "text")
                 file_url = payload.get("file_url")
+                if file_url is not None:
+                    f_str = str(file_url).strip()
+                    if not (f_str.startswith("/uploads/") or f_str.startswith("/api/stickers/pack/") or f_str.startswith("https://") or f_str.startswith("http://")):
+                        file_url = None
+                    else:
+                        file_url = f_str[:500]
                 file_name = payload.get("file_name")
                 file_size = payload.get("file_size")
                 reply_to_id = payload.get("reply_to_id")
