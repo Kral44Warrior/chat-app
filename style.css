@@ -9389,20 +9389,196 @@ body.dark-theme .empty-chat-actions .btn-secondary { background: #202c33 !import
 body.dark-theme .room-rail .nav-menu-btn.active { background: rgba(0,168,132,.16) !important; color: #00a884 !important; }
 body.dark-theme .room-rail .nav-menu-btn.active i, body.dark-theme .empty-home-box .welcome-icon i { color: #00a884 !important; }
 
-/* Accessible messenger accent for the empty start screen. */
-body.dark-theme #empty-create-server-btn, body.dark-theme button#empty-create-server-btn { background: #00a884 !important; background-color: #00a884 !important; background-image: none !important; border-color: #00a884 !important; color: #06241d !important; box-shadow: none !important; }
-body.dark-theme #empty-create-server-btn:hover { background: #06cf9f !important; }
-body.dark-theme .empty-home-box .welcome-icon { background: #152d2a !important; border-color: #24564b !important; }
-body.dark-theme .empty-home-box .welcome-icon i { color: #00a884 !important; }
-body.dark-theme .room-rail .nav-menu-btn.active { background: rgba(0,168,132,.2) !important; color: #00a884 !important; }
+/* Installed mobile app and safe full-screen calling layout. */
+@media (max-width: 600px) {
+  html, body { min-height: 100%; }
+  .active-call-screen {
+    width: 100vw;
+    width: 100dvw;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 100vh;
+    min-height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+  .call-screen-header {
+    top: max(12px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+  }
+  .call-controls-bar {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 50%;
+    width: min(94vw, 480px);
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+    gap: clamp(5px, 2vw, 10px);
+    justify-content: space-between;
+    padding: 9px clamp(9px, 3vw, 16px);
+  }
+  .call-control-btn {
+    flex: 0 1 auto;
+    width: clamp(36px, 10vw, 46px);
+    height: clamp(36px, 10vw, 46px);
+    font-size: clamp(14px, 4vw, 18px);
+  }
+  .call-control-btn.hangup-btn {
+    width: clamp(42px, 11vw, 52px);
+    height: clamp(42px, 11vw, 52px);
+  }
+  #local-video {
+    top: calc(max(58px, env(safe-area-inset-top)) + 8px);
+    right: max(12px, env(safe-area-inset-right));
+    width: clamp(84px, 25vw, 120px);
+    height: clamp(112px, 34vw, 160px);
+  }
+}
 
+/* ==================== CALM MINIMALIST REFINEMENTS, BOTS DOCK & DIRECT INVITES ==================== */
+.chat-header {
+  box-shadow: none !important;
+  border-bottom: 1px solid var(--border-color) !important;
+  padding: 10px 16px !important;
+}
 
-/* Cross-device activity settings. */
-.activity-sharing-section { margin:16px 0; padding:14px; border:1px solid rgba(148,163,184,.18); border-radius:14px; background:rgba(127,148,164,.06); }
-.activity-share-toggle { display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; }
-.activity-share-toggle input { accent-color:#00a884; width:18px; height:18px; }
-.activity-sharing-help { margin:8px 0 12px; color:#94a3b8; font-size:12px; line-height:1.5; }
-.activity-fields { display:grid; gap:8px; }
-.activity-fields label { margin-top:4px; font-size:12px; font-weight:600; }
-.activity-fields[hidden] { display:none !important; }
-@media (max-width:640px) { .activity-sharing-section { padding:12px; } }
+.chat-header-actions {
+  gap: 4px !important;
+}
+
+.chat-header-actions .icon-btn {
+  width: 34px !important;
+  height: 34px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+}
+
+.chat-header-actions .icon-btn:hover {
+  background: var(--bg-hover) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-main) !important;
+}
+
+.sidebar-section-title {
+  padding: 10px 12px 4px !important;
+  opacity: 0.78;
+}
+
+.chat-item {
+  padding: 8px 10px !important;
+}
+
+.chat-input-bar {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12) !important;
+}
+
+.room-bots-dock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+.room-bots-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.bots-dock-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 2px;
+  flex-shrink: 0;
+}
+
+.bots-dock-chip {
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.bots-dock-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.bots-dock-chip.custom {
+  border-color: rgba(99, 102, 241, 0.35);
+  color: var(--accent-text);
+}
+
+.room-kind-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  margin-left: 4px;
+}
+
+.room-invite-alert-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.room-invite-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.invite-link-footer {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+.desktop-activity-box {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.desktop-activity-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 !important;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.desktop-activity-row input[type="checkbox"] {
+  accent-color: var(--accent-color);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.desktop-activity-preview {
+  margin-top: 6px;
+  padding-left: 23px;
+  font-size: 12px;
+  color: var(--text-muted);
+}

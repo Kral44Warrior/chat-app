@@ -2,9 +2,15 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b141a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/static/icons/chat-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261205h">
+  <link rel="stylesheet" href="/static/style.css?v=20261206a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -332,14 +338,17 @@
           </div>
         </div>
         <div class="chat-header-actions">
-          <button class="icon-btn server-bots-header-btn" id="server-bots-btn" title="Sunucu Botları & Özellikler" style="display: none;">
+          <button class="icon-btn" id="invite-member-btn" title="Üye Davet Et" style="display: none;">
+            <i class="fa-solid fa-user-plus"></i>
+          </button>
+          <button class="icon-btn server-bots-header-btn" id="server-bots-btn" title="Sunucu Botları & Ayarlar" style="display: none;">
             <i class="fa-solid fa-robot"></i>
             <span class="header-bot-badge" id="server-bots-badge" style="display: none;">0</span>
           </button>
           <button class="icon-btn" id="copy-invite-btn" title="Oda Davet Linkini Kopyala" style="display: none;">
             <i class="fa-solid fa-link"></i>
           </button>
-          <button class="icon-btn danger-header-btn" id="delete-room-btn" title="Özel Odayı Sil" style="display: none;">
+          <button class="icon-btn danger-header-btn" id="delete-room-btn" title="Grubu / Sunucuyu Sil" style="display: none;">
             <i class="fa-solid fa-trash"></i>
           </button>
           <button class="icon-btn" id="edit-subchannel-btn" title="Alt Kanalı Düzenle" style="display: none;">
@@ -348,7 +357,7 @@
           <button class="icon-btn" id="header-voice-btn" title="Sesli Kanala Katıl">
             <i class="fa-solid fa-volume-high"></i>
           </button>
-          <button class="icon-btn" id="watch-together-btn" title="Birlikte İzle (YouTube / Video Odası)">
+          <button class="icon-btn" id="watch-together-btn" title="Birlikte İzle">
             <i class="fa-solid fa-tv"></i>
           </button>
           <button class="icon-btn" id="voice-call-btn" title="Sesli Arama Yap">
@@ -360,10 +369,7 @@
           <button class="icon-btn" id="search-chat-btn" title="Mesajlarda Ara">
             <i class="fa-solid fa-magnifying-glass"></i>
           </button>
-          <button class="icon-btn" id="scroll-bottom-btn" title="En Alta Git">
-            <i class="fa-solid fa-angles-down"></i>
-          </button>
-          <button class="icon-btn" id="toggle-right-panel-btn" title="Sohbet Detayları & Medya">
+          <button class="icon-btn" id="toggle-right-panel-btn" title="Detaylar">
             <i class="fa-solid fa-ellipsis"></i>
           </button>
         </div>
@@ -721,6 +727,9 @@
         </button>
       </div>
 
+      <!-- Active Server Bots Quick Dock -->
+      <div class="room-bots-dock" id="room-bots-dock" style="display: none;"></div>
+
       <!-- Input Bar -->
       <footer class="chat-input-bar">
         <!-- Plus Tools Menu Button -->
@@ -968,18 +977,6 @@
           <label for="profile-status-input">Özel Durum Yazısı</label>
           <input type="text" id="profile-status-input" class="feature-input" placeholder="Örn: Kahve içiyorum, yazabilirsiniz..." maxlength="50">
         </div>
-        <section class="activity-sharing-section" aria-labelledby="activity-sharing-title">
-          <label class="activity-share-toggle"><input type="checkbox" id="activity-share-toggle"> <span id="activity-sharing-title">Aktivitemi arkada&#351;lar&#305;ma g&#246;ster</span></label>
-          <p class="activity-sharing-help">Payla&#351;&#305;m kapal&#305;yken aktiviten gizli kal&#305;r. Mobilde elle se&#231;; masa&#252;st&#252; istemcisi desteklenen uygulamalardan g&#246;nderebilir.</p>
-          <div class="activity-fields" id="activity-fields" hidden>
-            <label for="activity-kind">Ne yap&#305;yorsun?</label>
-            <select id="activity-kind" class="feature-input"><option value="game">Oyun oynuyorum</option><option value="video">Video izliyorum</option><option value="music">M&#252;zik dinliyorum</option><option value="other">Ba&#351;ka uygulama</option></select>
-            <label for="activity-app">Uygulama veya oyun</label>
-            <input type="text" id="activity-app" class="feature-input" maxlength="60" placeholder="Warband, YouTube, Spotify">
-            <label for="activity-title">Oyun, video veya par&#231;a ad&#305;</label>
-            <input type="text" id="activity-title" class="feature-input" maxlength="120" placeholder="&#214;rnek: Ruhi &#199;enet videosu">
-          </div>
-        </section>
 
         <div class="form-group">
           <label>Avatar Rengi</label>
@@ -1001,6 +998,14 @@
             <span class="color-dot" data-color="#84cc16" style="background:#84cc16"></span>
             <span class="color-dot" data-color="#64748b" style="background:#64748b"></span>
           </div>
+        </div>
+
+        <div class="form-group desktop-activity-box" id="desktop-activity-section" style="display: none;">
+          <label class="desktop-activity-row" for="desktop-activity-toggle">
+            <input type="checkbox" id="desktop-activity-toggle" checked>
+            <span>Masaüstünde açık uygulamayı durumumda göster</span>
+          </label>
+          <div class="desktop-activity-preview" id="desktop-activity-preview">Masaüstü uygulaması algılanıyor...</div>
         </div>
 
         <button type="button" class="btn-primary w-100" id="save-profile-btn">
@@ -1647,6 +1652,11 @@
           </div>
         </div>
 
+        <div class="friends-section" id="room-invites-section" style="display: none;">
+          <div class="friends-section-label">Gelen Grup &amp; Sunucu Davetleri</div>
+          <div id="room-invites-list" class="friends-list-wrap"></div>
+        </div>
+
         <div class="friends-section">
           <div class="friends-section-label">Gelen İstekler</div>
           <div id="friends-incoming-list" class="friends-list-wrap"></div>
@@ -1660,6 +1670,36 @@
         <div class="friends-section">
           <div class="friends-section-label">Arkadaşlarım</div>
           <div id="friends-list-container" class="friends-list-wrap"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Direct Room / Group Invite Modal -->
+  <div id="invite-member-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card" style="max-width: 440px;">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-user-plus"></i> <span id="invite-modal-title">Üye Davet Et</span></h3>
+        <button class="icon-btn close-btn-sm" id="close-invite-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div class="friend-add-box">
+          <label for="invite-handle-input">Kullanıcı ID ile Davet Gönder</label>
+          <div class="friend-add-row">
+            <input type="text" id="invite-handle-input" class="feature-input" placeholder="Örn: Ahmet#1234" maxlength="40">
+            <button type="button" class="btn-primary friend-send-btn" id="send-room-invite-btn">
+              <i class="fa-solid fa-paper-plane"></i> Davet Et
+            </button>
+          </div>
+        </div>
+        <div class="friends-section">
+          <div class="friends-section-label">Arkadaşlar &amp; Çevrimiçi Kişiler</div>
+          <div id="invite-candidates-list" class="friends-list-wrap"></div>
+        </div>
+        <div class="invite-link-footer" id="invite-link-footer" style="display: none;">
+          <button type="button" class="feature-btn-secondary w-100" id="invite-modal-copy-link-btn">
+            <i class="fa-solid fa-link"></i> Davet Linkini Kopyala
+          </button>
         </div>
       </div>
     </div>
@@ -1714,6 +1754,15 @@
   <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/app.js?v=20261205h"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+          .then(registration => registration.update().catch(() => {}))
+          .catch(() => {});
+      });
+    }
+  </script>
+  <script src="/static/app.js?v=20261206a"></script>
 </body>
 </html>

@@ -25,6 +25,7 @@ import uvicorn
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 UPLOADS_DIR = os.path.join(BASE_DIR, "uploads")
+STATIC_DIR = os.path.join(BASE_DIR, "static")
 DB_PATH = os.path.join(BASE_DIR, "chat.db")
 
 os.makedirs(UPLOADS_DIR, exist_ok=True)
@@ -1407,6 +1408,15 @@ def get_css():
 def get_js():
     return FileResponse(find_file("app.js"), headers=NO_CACHE_HEADERS)
 
+@app.get("/manifest.webmanifest")
+def get_pwa_manifest():
+    return FileResponse(os.path.join(BASE_DIR, "manifest.webmanifest"), media_type="application/manifest+json", headers=NO_CACHE_HEADERS)
+
+@app.get("/sw.js")
+def get_pwa_service_worker():
+    return FileResponse(os.path.join(STATIC_DIR, "sw.js"), media_type="application/javascript", headers={**NO_CACHE_HEADERS, "Service-Worker-Allowed": "/"})
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 async def save_and_broadcast_bot_message(room_id: str, bot_id: str, content: str, extra: Optional[dict] = None, broadcast: bool = True) -> dict:
@@ -1913,6 +1923,130 @@ async def join_room_by_invite(payload: dict = Body(...)):
     await manager.send_to_user(handle, {"type": "rooms_updated", "rooms": rooms_list})
     return {"ok": True, "room": joined_room, "rooms": rooms_list}
 
+@app.get("/api/rooms/invites")
+def api_get_room_invites(handle: str = ""):
+    return {"ok": True, "invites": get_room_invites_for_user_db(handle)}
+
+@app.post("/api/rooms/{room_id}/invite")
+async def api_send_room_invite(room_id: str, payload: dict = Body(...)):
+    from_handle = str(payload.get("from_handle", "") or "").strip()
+    to_handle = str(payload.get("to_handle", "") or "").strip()
+    if not from_handle or not to_handle or "#" not in to_handle:
+        return {"ok": False, "error": "Geçerli bir kullanıcı ID girin (ör: Ahmet#1234)."}
+    if from_handle.lower() == to_handle.lower():
+        return {"ok": False, "error": "Kendinize davet gönderemezsiniz."}
+
+    room = get_room_full_db(room_id)
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Grup veya sunucu bulunamadı."}
+
+    owner = (room.get("created_by") or "").strip()
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT 1 FROM room_members WHERE room_id = ? AND LOWER(handle) = LOWER(?)", (room_id, from_handle))
+    is_sender_member = cursor.fetchone() is not None
+    if not is_sender_member and (not owner or from_handle.lower() != owner.lower()):
+        conn.close()
+        return {"ok": False, "error": "Bu odaya davet göndermek için üye olmalısınız."}
+
+    cursor.execute("SELECT 1 FROM room_members WHERE room_id = ? AND LOWER(handle) = LOWER(?)", (room_id, to_handle))
+    if cursor.fetchone() or (owner and to_handle.lower() == owner.lower()):
+        conn.close()
+        return {"ok": False, "error": "Bu kullanıcı zaten bu odanın üyesi."}
+
+    cursor.execute("""
+        SELECT id FROM room_invites
+        WHERE room_id = ? AND LOWER(to_handle) = LOWER(?) AND status = 'pending'
+    """, (room_id, to_handle))
+    if cursor.fetchone():
+        conn.close()
+        return {"ok": False, "error": "Bu kullanıcıya zaten bekleyen bir davet var."}
+
+    inv_id = f"rinv_{uuid.uuid4().hex[:10]}"
+    cursor.execute("""
+        INSERT INTO room_invites (id, room_id, from_handle, to_handle, status)
+        VALUES (?, ?, ?, ?, 'pending')
+    """, (inv_id, room_id, from_handle, to_handle))
+    conn.commit()
+    conn.close()
+
+    invite_obj = {
+        "id": inv_id,
+        "room_id": room_id,
+        "from_handle": from_handle,
+        "to_handle": to_handle,
+        "status": "pending",
+        "room_name": room["name"],
+        "room_icon": room.get("icon") or "fa-hashtag",
+        "room_kind": room.get("room_kind") or "server",
+        "room_description": room.get("description") or "",
+    }
+    await manager.send_to_user(to_handle, {
+        "type": "room_invite_received",
+        "invite": invite_obj,
+        "invites": get_room_invites_for_user_db(to_handle),
+    })
+    return {"ok": True, "invite": invite_obj}
+
+@app.post("/api/rooms/invites/{invite_id}/respond")
+async def api_respond_room_invite(invite_id: str, payload: dict = Body(...)):
+    handle = str(payload.get("handle", "") or "").strip()
+    accept = bool(payload.get("accept", False))
+    if not handle:
+        return {"ok": False, "error": "Geçersiz kullanıcı."}
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM room_invites WHERE id = ?", (invite_id,))
+    row = cursor.fetchone()
+    if not row or row["status"] != "pending":
+        conn.close()
+        return {"ok": False, "error": "Davet bulunamadı veya artık geçerli değil."}
+    if row["to_handle"].lower() != handle.lower():
+        conn.close()
+        return {"ok": False, "error": "Bu daveti yanıtlama yetkiniz yok."}
+
+    room_id = row["room_id"]
+    new_status = "accepted" if accept else "declined"
+    cursor.execute("UPDATE room_invites SET status = ? WHERE id = ?", (new_status, invite_id))
+    already_member = False
+    if accept:
+        cursor.execute("SELECT 1 FROM room_members WHERE room_id = ? AND LOWER(handle) = LOWER(?)", (room_id, handle))
+        already_member = cursor.fetchone() is not None
+        if not already_member:
+            cursor.execute("INSERT OR IGNORE INTO room_members (room_id, handle) VALUES (?, ?)", (room_id, handle))
+    conn.commit()
+    conn.close()
+
+    room_obj = get_room_full_db(room_id)
+    if accept and room_obj and not already_member and room_obj["bots"].get("welcome"):
+        uname = handle.split("#")[0]
+        tpl = (room_obj.get("welcome_message") or "").strip() or "{user} {server} odasına katıldı. Hoş geldin!"
+        await save_and_broadcast_bot_message(room_id, "welcome", tpl.replace("{user}", uname).replace("{server}", room_obj["name"]))
+
+    rooms_list = get_rooms_list_db(handle)
+    invites_list = get_room_invites_for_user_db(handle)
+    await manager.send_to_user(handle, {"type": "rooms_updated", "rooms": rooms_list})
+    await manager.send_to_user(handle, {"type": "room_invites_updated", "invites": invites_list})
+    if row["from_handle"]:
+        await manager.send_to_user(row["from_handle"], {
+            "type": "room_invite_responded",
+            "room_id": room_id,
+            "room_name": room_obj["name"] if room_obj else "",
+            "to_handle": handle,
+            "accepted": accept,
+        })
+    return {
+        "ok": True,
+        "accepted": accept,
+        "room": room_obj if accept else None,
+        "rooms": rooms_list,
+        "invites": invites_list,
+    }
+
 @app.get("/api/rooms/{room_id}/settings")
 def get_room_settings(room_id: str, handle: str = ""):
     return get_room_settings_payload(room_id, handle)
@@ -2107,6 +2241,8 @@ async def delete_custom_room(room_id: str, handle: str = ""):
 
     cursor.execute("DELETE FROM rooms WHERE id = ?", (room_id,))
     cursor.execute("DELETE FROM room_subchannels WHERE parent_room_id = ?", (room_id,))
+    cursor.execute("DELETE FROM room_invites WHERE room_id = ?", (room_id,))
+    cursor.execute("DELETE FROM room_custom_bots WHERE room_id = ?", (room_id,))
     cursor.execute("DELETE FROM room_members WHERE room_id = ?", (room_id,))
     cursor.execute("DELETE FROM room_xp WHERE room_id = ?", (room_id,))
     cursor.execute(f"DELETE FROM messages WHERE room_id IN ({placeholders})", all_target_ids)
