@@ -29,6 +29,7 @@ STATIC_DIR = os.path.join(BASE_DIR, "static")
 DB_PATH = os.path.join(BASE_DIR, "chat.db")
 
 os.makedirs(UPLOADS_DIR, exist_ok=True)
+os.makedirs(STATIC_DIR, exist_ok=True)
 
 def find_file(filename):
     p1 = os.path.join(BASE_DIR, filename)
@@ -1415,14 +1416,20 @@ def get_js():
 
 @app.get("/manifest.webmanifest")
 def get_pwa_manifest():
-    return FileResponse(os.path.join(BASE_DIR, "manifest.webmanifest"), media_type="application/manifest+json", headers=NO_CACHE_HEADERS)
+    manifest_path = find_file("manifest.webmanifest")
+    if not os.path.exists(manifest_path):
+        return JSONResponse({"error": "manifest not found"}, status_code=404)
+    return FileResponse(manifest_path, media_type="application/manifest+json", headers=NO_CACHE_HEADERS)
 
 @app.get("/sw.js")
 def get_pwa_service_worker():
-    return FileResponse(os.path.join(STATIC_DIR, "sw.js"), media_type="application/javascript", headers={**NO_CACHE_HEADERS, "Service-Worker-Allowed": "/"})
+    sw_path = find_file("sw.js")
+    if not os.path.exists(sw_path):
+        return JSONResponse({"error": "sw not found"}, status_code=404)
+    return FileResponse(sw_path, media_type="application/javascript", headers={**NO_CACHE_HEADERS, "Service-Worker-Allowed": "/"})
 
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
+app.mount("/static", StaticFiles(directory=STATIC_DIR, check_dir=False), name="static")
+app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR, check_dir=False), name="uploads")
 
 async def save_and_broadcast_bot_message(room_id: str, bot_id: str, content: str, extra: Optional[dict] = None, broadcast: bool = True) -> dict:
     bot = BOT_MAP.get(bot_id, {"id": bot_id, "name": "Sunucu Botu", "icon": "fa-robot", "color": "#6366f1"})
