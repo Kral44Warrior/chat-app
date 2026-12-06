@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/static/icons/chat-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261206b">
+  <link rel="stylesheet" href="/static/style.css?v=20261206c">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -743,16 +743,13 @@
         </button>
         <input type="file" id="file-input" style="display:none;" accept="image/*,audio/*,video/*,.pdf,.apk,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.json">
 
-        <!-- GIF Picker Button -->
-        <button type="button" class="icon-btn gif-btn-pill" id="gif-btn" title="GIF Gönder">GIF</button>
-
         <!-- Message Textarea -->
         <div class="input-wrapper">
           <textarea id="message-input" rows="1" placeholder="Mesaj yazın..." data-i18n-placeholder="type_message" maxlength="2000"></textarea>
         </div>
 
-        <!-- Emoji Button -->
-        <button class="icon-btn" id="emoji-btn" title="Emoji Seç">
+        <!-- Unified Emoji / GIF / Sticker Button -->
+        <button class="icon-btn" id="emoji-btn" title="Emoji, GIF & Sticker">
           <i class="fa-regular fa-face-smile"></i>
         </button>
 
@@ -830,34 +827,68 @@
         </div>
       </div>
 
-      <!-- Categorized Emoji Picker (Populated cleanly via JavaScript) -->
-      <div class="emoji-picker-container" id="emoji-picker" style="display: none;">
-        <div class="emoji-search-wrap">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="text" id="emoji-search-input" placeholder="Kategori veya emoji ara...">
+      <!-- Unified Emoji, GIF, Sticker & Favorites Picker -->
+      <div class="emoji-picker-container unified-media-picker" id="emoji-picker" style="display: none;">
+        <div class="media-picker-tabs" id="media-picker-tabs">
+          <button type="button" class="media-tab-btn active" data-media-tab="emoji"><i class="fa-regular fa-face-smile"></i><span>Emoji</span></button>
+          <button type="button" class="media-tab-btn" data-media-tab="gif"><i class="fa-solid fa-film"></i><span>GIF</span></button>
+          <button type="button" class="media-tab-btn" data-media-tab="sticker"><i class="fa-regular fa-note-sticky"></i><span>Sticker</span></button>
+          <button type="button" class="media-tab-btn" data-media-tab="favorites"><i class="fa-solid fa-star"></i><span>Favoriler</span><span class="fav-tab-badge" id="fav-media-count" style="display: none;">0</span></button>
+          <button type="button" class="icon-btn close-btn-sm" id="close-media-picker-btn" title="Kapat"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <div class="emoji-nav-tabs" id="emoji-nav-tabs"></div>
-        <div class="emoji-scroll-content" id="emoji-scroll-content"></div>
-      </div>
 
-      <!-- GIF Picker Popover -->
-      <div class="gif-picker-container" id="gif-picker" style="display: none;">
-        <div class="gif-search-wrap">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="text" id="gif-search-input" placeholder="GIF ara (kahkaha, dans, oyun...)">
-          <button type="button" class="icon-btn close-btn-sm" id="close-gif-picker-btn" title="Kapat"><i class="fa-solid fa-xmark"></i></button>
+        <div class="media-picker-pane" id="picker-pane-emoji">
+          <div class="emoji-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="emoji-search-input" placeholder="Kategori veya emoji ara...">
+          </div>
+          <div class="emoji-nav-tabs" id="emoji-nav-tabs"></div>
+          <div class="emoji-scroll-content" id="emoji-scroll-content"></div>
         </div>
-        <div class="gif-cat-chips" id="gif-cat-chips">
-          <button type="button" class="gif-cat-btn active" data-gif-cat="populer">Popüler</button>
-          <button type="button" class="gif-cat-btn" data-gif-cat="kahkaha">Kahkaha</button>
-          <button type="button" class="gif-cat-btn" data-gif-cat="alkis">Alkış</button>
-          <button type="button" class="gif-cat-btn" data-gif-cat="dans">Dans</button>
-          <button type="button" class="gif-cat-btn" data-gif-cat="kedi">Kedi</button>
-          <button type="button" class="gif-cat-btn" data-gif-cat="saskin">Şaşkın</button>
-          <button type="button" class="gif-cat-btn" data-gif-cat="ask">Aşk</button>
-          <button type="button" class="gif-cat-btn" data-gif-cat="oyun">Oyun</button>
+
+        <div class="media-picker-pane" id="picker-pane-gif" style="display: none;">
+          <div class="gif-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="gif-search-input" placeholder="GIF ara (kahkaha, dans, oyun...)">
+          </div>
+          <div class="gif-cat-chips" id="gif-cat-chips">
+            <button type="button" class="gif-cat-btn active" data-gif-cat="populer">Popüler</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="kahkaha">Kahkaha</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="alkis">Alkış</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="dans">Dans</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="kedi">Kedi</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="saskin">Şaşkın</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="ask">Aşk</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="oyun">Oyun</button>
+          </div>
+          <div class="gif-grid" id="gif-grid"></div>
         </div>
-        <div class="gif-grid" id="gif-grid"></div>
+
+        <div class="media-picker-pane" id="picker-pane-sticker" style="display: none;">
+          <div class="sticker-toolbar">
+            <label for="custom-sticker-input" class="sticker-upload-btn" title="PNG, WebP, JPG veya GIF yükle">
+              <i class="fa-solid fa-plus"></i> Sticker Ekle
+            </label>
+            <input type="file" id="custom-sticker-input" accept="image/png,image/webp,image/jpeg,image/gif" style="display: none;">
+            <div class="picker-filter-pills" id="sticker-filter-pills">
+              <button type="button" class="picker-filter-pill active" data-sticker-filter="all">Tümü</button>
+              <button type="button" class="picker-filter-pill" data-sticker-filter="custom">Benimkiler</button>
+              <button type="button" class="picker-filter-pill" data-sticker-filter="builtin">Hazır</button>
+            </div>
+          </div>
+          <div class="sticker-grid" id="sticker-grid"></div>
+        </div>
+
+        <div class="media-picker-pane" id="picker-pane-favorites" style="display: none;">
+          <div class="sticker-toolbar favorites-toolbar">
+            <div class="picker-filter-pills" id="fav-filter-pills">
+              <button type="button" class="picker-filter-pill active" data-fav-filter="all">Tümü</button>
+              <button type="button" class="picker-filter-pill" data-fav-filter="sticker">Sticker</button>
+              <button type="button" class="picker-filter-pill" data-fav-filter="gif">GIF</button>
+            </div>
+          </div>
+          <div class="favorites-media-grid" id="favorites-media-grid"></div>
+        </div>
       </div>
     </main>
 
@@ -1819,6 +1850,6 @@
       });
     }
   </script>
-  <script src="/static/app.js?v=20261206b"></script>
+  <script src="/static/app.js?v=20261206c"></script>
 </body>
 </html>

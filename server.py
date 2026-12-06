@@ -22,7 +22,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form, Body
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, Response
 import uvicorn
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -349,6 +349,28 @@ def init_db():
             user_b TEXT NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (user_a, user_b)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_stickers (
+            id TEXT PRIMARY KEY,
+            owner_handle TEXT NOT NULL,
+            title TEXT DEFAULT 'Sticker',
+            image_url TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_media_favorites (
+            id TEXT PRIMARY KEY,
+            owner_handle TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            url TEXT NOT NULL,
+            title TEXT DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(owner_handle, kind, url)
         )
     """)
 
@@ -2768,6 +2790,203 @@ def get_voice_rooms():
 def get_screen_shares():
     return manager.get_screen_shares_snapshot()
 
+BUILTIN_STICKERS = [
+    {"id": "selam", "title": "Selam", "emoji": "👋", "label": "SELAM!", "c1": "#6366f1", "c2": "#4f46e5"},
+    {"id": "kahkaha", "title": "Kahkaha", "emoji": "😂", "label": "AHAHAHA!", "c1": "#f59e0b", "c2": "#ea580c"},
+    {"id": "gg", "title": "GG", "emoji": "🎮", "label": "GG!", "c1": "#8b5cf6", "c2": "#6d28d9"},
+    {"id": "kral", "title": "Kral", "emoji": "👑", "label": "KRAL!", "c1": "#eab308", "c2": "#ca8a04"},
+    {"id": "kalp", "title": "Adamsın", "emoji": "❤️", "label": "ADAMSIN", "c1": "#f43f5e", "c2": "#e11d48"},
+    {"id": "alkis", "title": "Helal", "emoji": "👏", "label": "HELAL!", "c1": "#10b981", "c2": "#059669"},
+    {"id": "saskin", "title": "Şaşkın", "emoji": "🤯", "label": "NE?!", "c1": "#ec4899", "c2": "#db2777"},
+    {"id": "sinir", "title": "Yeter", "emoji": "😤", "label": "YETER!", "c1": "#ef4444", "c2": "#b91c1c"},
+    {"id": "uyku", "title": "İyi Geceler", "emoji": "😴", "label": "İYİ GECELER", "c1": "#3b82f6", "c2": "#1d4ed8"},
+    {"id": "kahve", "title": "Mola", "emoji": "☕", "label": "MOLA", "c1": "#d97706", "c2": "#92400e"},
+    {"id": "ok", "title": "Tamamdır", "emoji": "👌", "label": "TAMAMDIR", "c1": "#14b8a6", "c2": "#0f766e"},
+    {"id": "bekle", "title": "Geliyorum", "emoji": "🏃", "label": "GELİYORUM", "c1": "#0ea5e9", "c2": "#0284c7"},
+    {"id": "ates", "title": "Efsane", "emoji": "🔥", "label": "EFSANE!", "c1": "#f97316", "c2": "#dc2626"},
+    {"id": "parti", "title": "Kutlama", "emoji": "🥳", "label": "KUTLAMA!", "c1": "#a855f7", "c2": "#ec4899"},
+    {"id": "uzgun", "title": "Üzdün", "emoji": "🥺", "label": "ÜZDÜN", "c1": "#64748b", "c2": "#475569"},
+    {"id": "hayir", "title": "Yok Artık", "emoji": "🙅", "label": "YOK ARTIK", "c1": "#be123c", "c2": "#881337"},
+]
+BUILTIN_STICKER_MAP = {s["id"]: s for s in BUILTIN_STICKERS}
+
+def render_builtin_sticker_svg(sticker_id: str) -> Optional[str]:
+    item = BUILTIN_STICKER_MAP.get(sticker_id)
+    if not item:
+        return None
+    label = item["label"]
+    emoji = item["emoji"]
+    c1 = item["c1"]
+    c2 = item["c2"]
+    font_size = 24 if len(label) <= 7 else (20 if len(label) <= 9 else 17)
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220">
+  <defs>
+    <linearGradient id="g_{sticker_id}" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="{c1}"/>
+      <stop offset="100%" stop-color="{c2}"/>
+    </linearGradient>
+    <filter id="sh_{sticker_id}" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <g filter="url(#sh_{sticker_id})">
+    <circle cx="110" cy="100" r="80" fill="url(#g_{sticker_id})" stroke="#ffffff" stroke-width="7"/>
+    <circle cx="110" cy="100" r="70" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-dasharray="6 5"/>
+    <text x="110" y="114" text-anchor="middle" font-size="68" font-family="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif">{emoji}</text>
+    <rect x="22" y="150" width="176" height="44" rx="22" fill="#111827" stroke="#ffffff" stroke-width="5"/>
+    <text x="110" y="179" text-anchor="middle" fill="#ffffff" font-size="{font_size}" font-weight="900" font-family="Segoe UI, Arial, sans-serif" letter-spacing="0.6">{label}</text>
+  </g>
+</svg>'''
+
+def get_user_media_favorites_db(handle: str) -> list:
+    clean_h = (handle or "").strip()
+    if not clean_h:
+        return []
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, kind, url, title
+        FROM user_media_favorites
+        WHERE LOWER(owner_handle) = LOWER(?)
+        ORDER BY created_at DESC, rowid DESC
+    """, (clean_h,))
+    rows = [{"id": r["id"], "kind": r["kind"], "url": r["url"], "title": r["title"] or ""} for r in cursor.fetchall()]
+    conn.close()
+    return rows
+
+@app.get("/api/stickers/pack/{sticker_id}.svg")
+def get_builtin_sticker_svg(sticker_id: str):
+    svg = render_builtin_sticker_svg(sticker_id)
+    if not svg:
+        return JSONResponse({"error": "Sticker not found"}, status_code=404)
+    return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+@app.get("/api/stickers")
+def list_stickers(handle: str = ""):
+    builtin = [
+        {"id": s["id"], "title": s["title"], "url": f"/api/stickers/pack/{s['id']}.svg", "is_custom": False}
+        for s in BUILTIN_STICKERS
+    ]
+    custom = []
+    clean_h = (handle or "").strip()
+    if clean_h:
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, title, image_url
+            FROM user_stickers
+            WHERE LOWER(owner_handle) = LOWER(?)
+            ORDER BY created_at DESC, rowid DESC
+        """, (clean_h,))
+        custom = [
+            {"id": r["id"], "title": r["title"] or "Sticker", "url": r["image_url"], "is_custom": True}
+            for r in cursor.fetchall()
+        ]
+        conn.close()
+    return {"ok": True, "builtin": builtin, "custom": custom}
+
+@app.post("/api/stickers/upload")
+async def upload_custom_sticker(
+    file: UploadFile = File(...),
+    handle: str = Form(...),
+    title: str = Form("Özel Sticker")
+):
+    clean_h = (handle or "").strip()[:60]
+    if not clean_h:
+        return JSONResponse({"ok": False, "error": "Kullanıcı bilgisi gerekli."}, status_code=400)
+    content_type = (file.content_type or "").lower()
+    if not content_type.startswith("image/"):
+        return JSONResponse({"ok": False, "error": "Lütfen PNG, WebP, JPG veya GIF seçin."}, status_code=400)
+    content = await file.read()
+    if len(content) > 5 * 1024 * 1024:
+        return JSONResponse({"ok": False, "error": "Sticker boyutu en fazla 5 MB olabilir."}, status_code=400)
+    raw_ext = os.path.splitext(file.filename or ".png")[1].lower()
+    ext = raw_ext if raw_ext in (".webp", ".png", ".gif", ".jpg", ".jpeg") else ".png"
+    sticker_id = f"stk_{uuid.uuid4().hex[:10]}"
+    unique_name = f"sticker_{uuid.uuid4().hex[:10]}{ext}"
+    dest_path = os.path.join(UPLOADS_DIR, unique_name)
+    with open(dest_path, "wb") as buffer:
+        buffer.write(content)
+    image_url = f"/uploads/{unique_name}"
+    clean_title = (title or "Özel Sticker").strip()[:40] or "Özel Sticker"
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO user_stickers (id, owner_handle, title, image_url)
+        VALUES (?, ?, ?, ?)
+    """, (sticker_id, clean_h, clean_title, image_url))
+    conn.commit()
+    conn.close()
+    return {"ok": True, "sticker": {"id": sticker_id, "title": clean_title, "url": image_url, "is_custom": True}}
+
+@app.delete("/api/stickers/{sticker_id}")
+def delete_custom_sticker(sticker_id: str, handle: str = ""):
+    clean_h = (handle or "").strip()
+    if not clean_h:
+        return {"ok": False, "error": "Kullanıcı bilgisi gerekli."}
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT image_url FROM user_stickers WHERE id = ? AND LOWER(owner_handle) = LOWER(?)", (sticker_id, clean_h))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return {"ok": False, "error": "Sticker bulunamadı."}
+    img_url = row["image_url"] or ""
+    cursor.execute("DELETE FROM user_stickers WHERE id = ? AND LOWER(owner_handle) = LOWER(?)", (sticker_id, clean_h))
+    cursor.execute("DELETE FROM user_media_favorites WHERE LOWER(owner_handle) = LOWER(?) AND kind = 'sticker' AND url = ?", (clean_h, img_url))
+    conn.commit()
+    conn.close()
+    if img_url.startswith("/uploads/"):
+        disk_path = os.path.join(UPLOADS_DIR, os.path.basename(img_url))
+        if os.path.exists(disk_path):
+            try:
+                os.remove(disk_path)
+            except Exception:
+                pass
+    return {"ok": True}
+
+@app.get("/api/favorites/media")
+def get_media_favorites(handle: str = ""):
+    return {"ok": True, "favorites": get_user_media_favorites_db(handle)}
+
+@app.post("/api/favorites/media/toggle")
+def toggle_media_favorite(payload: dict = Body(...)):
+    handle = str(payload.get("handle", "") or "").strip()[:60]
+    kind = str(payload.get("kind", "") or "").strip().lower()
+    url = str(payload.get("url", "") or "").strip()[:500]
+    title = str(payload.get("title", "") or "").strip()[:60]
+    if not handle:
+        return {"ok": False, "error": "Kullanıcı bilgisi gerekli."}
+    if kind not in ("sticker", "gif"):
+        return {"ok": False, "error": "Geçersiz medya türü."}
+    if not (url.startswith("/uploads/") or url.startswith("/api/stickers/pack/") or url.startswith("https://") or url.startswith("http://")):
+        return {"ok": False, "error": "Geçersiz medya bağlantısı."}
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id FROM user_media_favorites
+        WHERE LOWER(owner_handle) = LOWER(?) AND kind = ? AND url = ?
+    """, (handle, kind, url))
+    existing = cursor.fetchone()
+    if existing:
+        cursor.execute("DELETE FROM user_media_favorites WHERE id = ?", (existing[0],))
+        favorited = False
+    else:
+        fav_id = f"fav_{uuid.uuid4().hex[:10]}"
+        cursor.execute("""
+            INSERT OR IGNORE INTO user_media_favorites (id, owner_handle, kind, url, title)
+            VALUES (?, ?, ?, ?, ?)
+        """, (fav_id, handle, kind, url, title or ("Sticker" if kind == "sticker" else "GIF")))
+        favorited = True
+    conn.commit()
+    conn.close()
+    return {"ok": True, "favorited": favorited, "favorites": get_user_media_favorites_db(handle)}
+
 @app.get("/api/gifs/search")
 def search_gifs(q: str = "", category: str = ""):
     query = (q or "").strip().lower()
@@ -3782,6 +4001,8 @@ async def websocket_endpoint(websocket: WebSocket):
                             preview = "📍 Konum Paylaşımı"
                         elif m_row["msg_type"] == "gif":
                             preview = "🎞️ GIF"
+                        elif m_row["msg_type"] == "sticker":
+                            preview = "🎨 Sticker"
                         preview = preview[:120]
 
                         cursor.execute("""

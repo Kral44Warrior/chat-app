@@ -2799,6 +2799,7 @@ function enterApp() {
 
   initNotifications();
   initEmojiPicker();
+  loadStickersAndFavorites();
   loadIceServers();
   loadProfiles();
 
@@ -4121,6 +4122,7 @@ function getMessagePreviewLabel(m) {
   if (m.msg_type === 'game') return m.content || '🎮 Mini Oyun';
   if (m.msg_type === 'location') return '📍 Konum Paylaşımı';
   if (m.msg_type === 'gif') return '🎞️ GIF';
+  if (m.msg_type === 'sticker') return '🎨 Sticker';
   return m.content || '';
 }
 
@@ -4479,10 +4481,21 @@ function buildMessageBodyHTML(m) {
   if (m.msg_type === 'location') {
     return buildLocationBodyHTML(m);
   }
+  if (m.msg_type === 'sticker' && m.file_url) {
+    const isFav = isMediaFavorited('sticker', m.file_url);
+    return `
+      <div class="msg-sticker-wrap">
+        <img src="${escapeHtml(m.file_url)}" class="msg-sticker-img" onclick="openImageModal('${escapeHtml(m.file_url)}')" loading="lazy" alt="${escapeHtml(m.file_name || 'Sticker')}">
+        <button type="button" class="media-fav-float-btn ${isFav ? 'favorited' : ''}" data-fav-kind="sticker" data-fav-url="${escapeHtml(m.file_url)}" data-fav-title="${escapeHtml(m.file_name || 'Sticker')}" title="${isFav ? 'Favorilerden çıkar' : 'Favorilere ekle'}"><i class="fa-solid fa-star"></i></button>
+      </div>
+    `;
+  }
   if (m.msg_type === 'gif' && m.file_url) {
+    const isFav = isMediaFavorited('gif', m.file_url);
     return `
       <div class="msg-gif-wrap">
-        <img src="${escapeHtml(m.file_url)}" class="msg-gif-img" onclick="openImageModal('${escapeHtml(m.file_url)}')" loading="lazy" alt="${escapeHtml(m.content || 'GIF')}">
+        <img src="${escapeHtml(m.file_url)}" class="msg-gif-img" onclick="openImageModal('${escapeHtml(m.file_url)}')" loading="lazy" alt="${escapeHtml(m.file_name || m.content || 'GIF')}">
+        <button type="button" class="media-fav-float-btn ${isFav ? 'favorited' : ''}" data-fav-kind="gif" data-fav-url="${escapeHtml(m.file_url)}" data-fav-title="${escapeHtml(m.file_name || m.content || 'GIF')}" title="${isFav ? 'Favorilerden çıkar' : 'Favorilere ekle'}"><i class="fa-solid fa-star"></i></button>
         <span class="msg-gif-badge">GIF</span>
       </div>
     `;
@@ -4523,6 +4536,13 @@ function buildMessageBodyHTML(m) {
 function bindInteractiveMessageBody(row, m) {
   const bodyEl = row.querySelector('.bubble-body');
   if (!bodyEl) return;
+
+  bodyEl.querySelectorAll('[data-fav-kind]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleMediaFavorite(btn.dataset.favKind, btn.dataset.favUrl, btn.dataset.favTitle || '');
+    });
+  });
 
   bodyEl.querySelectorAll('[data-poll-opt]').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -4688,7 +4708,8 @@ function appendMessage(m, skipPanelRefresh = false) {
   const isBotMsg = m.msg_type === 'bot';
   const isMe = !isBotMsg && (m.sender === currentUser.handle || m.sender === currentUser.username);
   const botExtra = (isBotMsg && m.extra_data) ? m.extra_data : {};
-  const isFramelessMedia = !m.deleted && ((m.msg_type === 'gif' && !!m.file_url) || (m.msg_type === 'image' && !!m.file_url && !m.content));
+  const isStickerMsg = !m.deleted && m.msg_type === 'sticker' && !!m.file_url;
+  const isFramelessMedia = !m.deleted && (isStickerMsg || (m.msg_type === 'gif' && !!m.file_url) || (m.msg_type === 'image' && !!m.file_url && !m.content));
   const isPollMsg = m.msg_type === 'poll' && !m.deleted;
   const row = document.createElement('div');
   row.className = `message-row ${isMe ? 'me' : 'other'}${isBotMsg ? ' bot-msg' : ''}${isPollMsg ? ' is-poll-msg' : ''}`;
@@ -4718,7 +4739,7 @@ function appendMessage(m, skipPanelRefresh = false) {
 
   row.innerHTML = `
     <div class="msg-bubble-wrap">
-      <div class="message-bubble bubble ${isFramelessMedia ? 'media-frameless' : ''}">
+      <div class="message-bubble bubble ${isFramelessMedia ? 'media-frameless' : ''}${isStickerMsg ? ' sticker-bubble' : ''}">
         ${senderHeaderHtml}
         ${replyHTML}
         <div class="bubble-body">${buildMessageBodyHTML(m)}</div>
@@ -6053,6 +6074,314 @@ function openUserProfileCard(handleOrName) {
 }
 
 // ==================== GIF ARAMA & GÖNDERME ====================
+let activeMediaPickerTab = 'emoji';
+let stickerFilterMode = 'all';
+let favFilterMode = 'all';
+let stickersState = { builtin: [], custom: [] };
+let mediaFavorites = [];
+
+function isMediaFavorited(kind, url) {
+  const k = (kind || '').toLowerCase();
+  const u = (url || '').trim();
+  if (!k || !u) return false;
+  return mediaFavorites.some(f => f.kind === k && f.url === u);
+}
+
+function updateMediaFavoriteBadgesAndStars() {
+  const countBadge = document.getElementById('fav-media-count');
+  if (countBadge) {
+    countBadge.textContent = String(mediaFavorites.length);
+    countBadge.style.display = mediaFavorites.length > 0 ? 'inline-flex' : 'none';
+  }
+  document.querySelectorAll('[data-fav-kind][data-fav-url]').forEach(btn => {
+    const fav = isMediaFavorited(btn.dataset.favKind, btn.dataset.favUrl);
+    btn.classList.toggle('favorited', fav);
+    btn.title = fav ? 'Favorilerden çıkar' : 'Favorilere ekle';
+  });
+}
+
+async function loadStickersAndFavorites() {
+  const h = (currentUser && currentUser.handle) ? currentUser.handle : '';
+  try {
+    const [sRes, fRes] = await Promise.all([
+      fetch(`/api/stickers?handle=${encodeURIComponent(h)}`),
+      h ? fetch(`/api/favorites/media?handle=${encodeURIComponent(h)}`) : Promise.resolve(null)
+    ]);
+    if (sRes && sRes.ok) {
+      const sData = await sRes.json();
+      if (sData && sData.ok) {
+        stickersState = {
+          builtin: Array.isArray(sData.builtin) ? sData.builtin : [],
+          custom: Array.isArray(sData.custom) ? sData.custom : []
+        };
+      }
+    }
+    if (fRes && fRes.ok) {
+      const fData = await fRes.json();
+      if (fData && fData.ok && Array.isArray(fData.favorites)) {
+        mediaFavorites = fData.favorites;
+      }
+    }
+  } catch (e) {}
+  updateMediaFavoriteBadgesAndStars();
+  if (activeMediaPickerTab === 'sticker') renderStickersGrid();
+  if (activeMediaPickerTab === 'favorites') renderFavoritesMediaGrid();
+}
+
+async function toggleMediaFavorite(kind, url, title = '') {
+  if (!currentUser || !currentUser.handle) {
+    showToast('Favorilere eklemek için önce giriş yapın.');
+    return;
+  }
+  try {
+    const res = await fetch('/api/favorites/media/toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        handle: currentUser.handle,
+        kind,
+        url,
+        title: title || (kind === 'sticker' ? 'Sticker' : 'GIF')
+      })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      mediaFavorites = Array.isArray(data.favorites) ? data.favorites : [];
+      updateMediaFavoriteBadgesAndStars();
+      if (activeMediaPickerTab === 'favorites') renderFavoritesMediaGrid();
+      showToast(data.favorited ? 'Favorilere eklendi ⭐' : 'Favorilerden çıkarıldı.');
+    } else {
+      showToast((data && data.error) || 'Favori güncellenemedi.');
+    }
+  } catch (e) {
+    showToast('Favori güncellenirken bağlantı hatası oluştu.');
+  }
+}
+
+function sendStickerMessage(url, title = 'Sticker') {
+  if (!activeChat.id) {
+    showToast('Önce bir sunucu, grup veya sohbet seçin.');
+    return;
+  }
+  if (!url || !(/^(\/uploads\/|\/api\/stickers\/pack\/|https?:\/\/)/i.test(url))) {
+    showToast('Geçersiz sticker bağlantısı.');
+    return;
+  }
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    showToast('Sunucu bağlantısı yok.');
+    return;
+  }
+  socket.send(JSON.stringify({
+    action: 'send_message',
+    room_id: activeChat.id,
+    content: '',
+    msg_type: 'sticker',
+    file_url: url,
+    file_name: title
+  }));
+  if (emojiPicker) emojiPicker.style.display = 'none';
+}
+
+function resizeStickerFileIfNeeded(file) {
+  return new Promise((resolve) => {
+    const type = String(file.type || '').toLowerCase();
+    if (type === 'image/gif' || !type.startsWith('image/')) {
+      resolve(file);
+      return;
+    }
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const maxSide = 512;
+        let w = img.naturalWidth || maxSide;
+        let h = img.naturalHeight || maxSide;
+        if (w > maxSide || h > maxSide) {
+          const ratio = Math.min(maxSide / w, maxSide / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob((blob) => {
+          URL.revokeObjectURL(objUrl);
+          if (blob) {
+            const baseName = (file.name || 'sticker').replace(/\.[^.]+$/, '');
+            resolve(new File([blob], `${baseName}.png`, { type: 'image/png' }));
+          } else {
+            resolve(file);
+          }
+        }, 'image/png');
+      } catch (e) {
+        URL.revokeObjectURL(objUrl);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      resolve(file);
+    };
+    img.src = objUrl;
+  });
+}
+
+async function handleCustomStickerUpload(file) {
+  if (!file) return;
+  if (!String(file.type || '').startsWith('image/')) {
+    showToast('Lütfen PNG, WebP, JPG veya GIF seçin.');
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    showToast('Sticker en fazla 5 MB olabilir.');
+    return;
+  }
+  showToast('Sticker hazırlanıyor...');
+  try {
+    const prepared = await resizeStickerFileIfNeeded(file);
+    const fd = new FormData();
+    fd.append('file', prepared);
+    fd.append('handle', currentUser.handle);
+    fd.append('title', (file.name || 'Özel Sticker').replace(/\.[^.]+$/, '').slice(0, 32));
+    const res = await fetch('/api/stickers/upload', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (res.ok && data.ok && data.sticker) {
+      stickersState.custom = [data.sticker, ...(stickersState.custom || [])];
+      renderStickersGrid();
+      showToast('Sticker eklendi! 🎨');
+    } else {
+      showToast((data && data.error) || 'Sticker eklenemedi.');
+    }
+  } catch (e) {
+    showToast('Sticker yüklenirken hata oluştu.');
+  }
+}
+
+async function deleteCustomStickerById(stickerId) {
+  try {
+    const res = await fetch(`/api/stickers/${encodeURIComponent(stickerId)}?handle=${encodeURIComponent(currentUser.handle)}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (data && data.ok) {
+      const removed = (stickersState.custom || []).find(s => s.id === stickerId);
+      stickersState.custom = (stickersState.custom || []).filter(s => s.id !== stickerId);
+      if (removed) {
+        mediaFavorites = mediaFavorites.filter(f => !(f.kind === 'sticker' && f.url === removed.url));
+        updateMediaFavoriteBadgesAndStars();
+      }
+      renderStickersGrid();
+      if (activeMediaPickerTab === 'favorites') renderFavoritesMediaGrid();
+      showToast('Sticker silindi.');
+    } else {
+      showToast((data && data.error) || 'Sticker silinemedi.');
+    }
+  } catch (e) {
+    showToast('Sticker silinirken hata oluştu.');
+  }
+}
+
+function renderStickersGrid() {
+  const grid = document.getElementById('sticker-grid');
+  if (!grid) return;
+  let items = [];
+  if (stickerFilterMode === 'custom') items = stickersState.custom || [];
+  else if (stickerFilterMode === 'builtin') items = stickersState.builtin || [];
+  else items = [...(stickersState.custom || []), ...(stickersState.builtin || [])];
+
+  grid.innerHTML = '';
+  if (!items.length) {
+    grid.innerHTML = `<div class="picker-empty-state">${stickerFilterMode === 'custom' ? 'Henüz kendi sticker\'ını eklemedin. Üstteki <strong>+ Sticker Ekle</strong> butonundan fotoğraf yükleyebilirsin.' : 'Sticker bulunamadı.'}</div>`;
+    return;
+  }
+
+  items.forEach(stk => {
+    const card = document.createElement('div');
+    card.className = 'sticker-card-item';
+    card.title = stk.title || 'Sticker Gönder';
+    const isFav = isMediaFavorited('sticker', stk.url);
+    card.innerHTML = `
+      <img src="${escapeHtml(stk.url)}" loading="lazy" alt="${escapeHtml(stk.title || 'Sticker')}">
+      <button type="button" class="media-fav-btn ${isFav ? 'favorited' : ''}" data-fav-kind="sticker" data-fav-url="${escapeHtml(stk.url)}" data-fav-title="${escapeHtml(stk.title || 'Sticker')}" title="${isFav ? 'Favorilerden çıkar' : 'Favorilere ekle'}"><i class="fa-solid fa-star"></i></button>
+      ${stk.is_custom ? `<button type="button" class="sticker-del-btn" title="Sticker'ı sil"><i class="fa-solid fa-trash"></i></button>` : ''}
+    `;
+    card.addEventListener('click', () => sendStickerMessage(stk.url, stk.title || 'Sticker'));
+    const favBtn = card.querySelector('.media-fav-btn');
+    if (favBtn) {
+      favBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleMediaFavorite('sticker', stk.url, stk.title || 'Sticker');
+      });
+    }
+    const delBtn = card.querySelector('.sticker-del-btn');
+    if (delBtn) {
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteCustomStickerById(stk.id);
+      });
+    }
+    grid.appendChild(card);
+  });
+}
+
+function renderFavoritesMediaGrid() {
+  const grid = document.getElementById('favorites-media-grid');
+  if (!grid) return;
+  const filtered = mediaFavorites.filter(f => favFilterMode === 'all' || f.kind === favFilterMode);
+  grid.innerHTML = '';
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="picker-empty-state">Henüz favori eklemedin.<br>GIF veya Sticker üzerindeki <strong>⭐</strong> ikonuna tıklayarak buraya kaydedebilirsin.</div>';
+    return;
+  }
+  filtered.forEach(item => {
+    const card = document.createElement('div');
+    card.className = `fav-card-item ${item.kind === 'gif' ? 'is-gif' : 'is-sticker'}`;
+    card.title = item.title || (item.kind === 'gif' ? 'GIF Gönder' : 'Sticker Gönder');
+    card.innerHTML = `
+      <img src="${escapeHtml(item.url)}" loading="lazy" alt="${escapeHtml(item.title || '')}">
+      <span class="fav-kind-pill">${item.kind === 'gif' ? 'GIF' : 'Sticker'}</span>
+      <button type="button" class="media-fav-btn favorited" data-fav-kind="${escapeHtml(item.kind)}" data-fav-url="${escapeHtml(item.url)}" data-fav-title="${escapeHtml(item.title || '')}" title="Favorilerden çıkar"><i class="fa-solid fa-star"></i></button>
+    `;
+    card.addEventListener('click', () => {
+      if (item.kind === 'gif') sendGifMessage(item.url, item.title || 'GIF');
+      else sendStickerMessage(item.url, item.title || 'Sticker');
+    });
+    const favBtn = card.querySelector('.media-fav-btn');
+    if (favBtn) {
+      favBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleMediaFavorite(item.kind, item.url, item.title || '');
+      });
+    }
+    grid.appendChild(card);
+  });
+}
+
+function switchMediaPickerTab(tabName) {
+  const valid = ['emoji', 'gif', 'sticker', 'favorites'];
+  activeMediaPickerTab = valid.includes(tabName) ? tabName : 'emoji';
+  document.querySelectorAll('#media-picker-tabs [data-media-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mediaTab === activeMediaPickerTab);
+  });
+  valid.forEach(t => {
+    const pane = document.getElementById(`picker-pane-${t}`);
+    if (pane) pane.style.display = t === activeMediaPickerTab ? 'flex' : 'none';
+  });
+  if (activeMediaPickerTab === 'gif') {
+    fetchAndRenderGifs(gifSearchInput ? gifSearchInput.value.trim() : '', activeGifCategory);
+    if (gifSearchInput) gifSearchInput.focus();
+  } else if (activeMediaPickerTab === 'sticker') {
+    if (!stickersState.builtin.length) {
+      loadStickersAndFavorites();
+    } else {
+      renderStickersGrid();
+    }
+  } else if (activeMediaPickerTab === 'favorites') {
+    loadStickersAndFavorites().then(() => renderFavoritesMediaGrid());
+  }
+}
+
 async function fetchAndRenderGifs(query = '', category = 'populer') {
   if (!gifGrid) return;
   gifGrid.innerHTML = '<div class="gif-loading">GIFler yükleniyor...</div>';
@@ -6066,8 +6395,7 @@ async function fetchAndRenderGifs(query = '', category = 'populer') {
       return;
     }
     list.forEach(g => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
+      const btn = document.createElement('div');
       btn.className = 'gif-card-item';
       btn.title = g.title || 'GIF Gönder';
       const img = document.createElement('img');
@@ -6077,7 +6405,21 @@ async function fetchAndRenderGifs(query = '', category = 'populer') {
       img.onerror = () => { btn.remove(); };
       const lbl = document.createElement('span');
       lbl.textContent = g.title || '';
+      const favBtn = document.createElement('button');
+      favBtn.type = 'button';
+      const isFav = isMediaFavorited('gif', g.url);
+      favBtn.className = `media-fav-btn ${isFav ? 'favorited' : ''}`;
+      favBtn.dataset.favKind = 'gif';
+      favBtn.dataset.favUrl = g.url;
+      favBtn.dataset.favTitle = g.title || 'GIF';
+      favBtn.title = isFav ? 'Favorilerden çıkar' : 'Favorilere ekle';
+      favBtn.innerHTML = '<i class="fa-solid fa-star"></i>';
+      favBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleMediaFavorite('gif', g.url, g.title || 'GIF');
+      });
       btn.appendChild(img);
+      btn.appendChild(favBtn);
       btn.appendChild(lbl);
       btn.addEventListener('click', () => sendGifMessage(g.url, g.title || 'GIF'));
       gifGrid.appendChild(btn);
@@ -6108,7 +6450,7 @@ function sendGifMessage(url, title = 'GIF') {
     file_url: url,
     file_name: title
   }));
-  if (gifPicker) gifPicker.style.display = 'none';
+  if (emojiPicker) emojiPicker.style.display = 'none';
 }
 
 // ==================== FILE & VOICE UPLOAD ====================
@@ -8267,44 +8609,82 @@ function setupEventListeners() {
     });
   }
 
+  // Unified Emoji, GIF, Sticker & Favorites Picker
+  const openGifMenuBtn = document.getElementById('open-gif-menu-btn');
+  const closeMediaPickerBtn = document.getElementById('close-media-picker-btn');
+  const mediaPickerTabsEl = document.getElementById('media-picker-tabs');
+  const customStickerInput = document.getElementById('custom-sticker-input');
+  const stickerFilterPills = document.getElementById('sticker-filter-pills');
+  const favFilterPills = document.getElementById('fav-filter-pills');
+
+  const openUnifiedMediaPicker = (targetTab = null, toggleIfOpen = false) => {
+    if (!emojiPicker) return;
+    if (toolsMenu) toolsMenu.style.display = 'none';
+    const isVis = emojiPicker.style.display === 'flex';
+    if (isVis && toggleIfOpen && (!targetTab || targetTab === activeMediaPickerTab)) {
+      emojiPicker.style.display = 'none';
+      return;
+    }
+    emojiPicker.style.display = 'flex';
+    switchMediaPickerTab(targetTab || activeMediaPickerTab || 'emoji');
+  };
+
   if (emojiBtn && emojiPicker) {
     emojiBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (toolsMenu) toolsMenu.style.display = 'none';
-      if (gifPicker) gifPicker.style.display = 'none';
-      emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'flex' : 'none';
+      openUnifiedMediaPicker(null, true);
     });
     document.addEventListener('click', (e) => {
-      if (!emojiPicker.contains(e.target) && e.target !== emojiBtn) {
+      if (
+        !emojiPicker.contains(e.target) &&
+        !emojiBtn.contains(e.target) &&
+        !(openGifMenuBtn && openGifMenuBtn.contains(e.target))
+      ) {
         emojiPicker.style.display = 'none';
       }
     });
   }
-
-  // GIF Picker
-  const openGifMenuBtn = document.getElementById('open-gif-menu-btn');
-  const openGifPickerFn = (e) => {
-    if (e) e.stopPropagation();
-    if (toolsMenu) toolsMenu.style.display = 'none';
-    if (emojiPicker) emojiPicker.style.display = 'none';
-    if (!gifPicker) return;
-    const isVis = gifPicker.style.display === 'flex';
-    gifPicker.style.display = isVis ? 'none' : 'flex';
-    if (!isVis) {
-      fetchAndRenderGifs(gifSearchInput ? gifSearchInput.value.trim() : '', activeGifCategory);
-      if (gifSearchInput) gifSearchInput.focus();
-    }
-  };
-  if (gifBtn) gifBtn.addEventListener('click', openGifPickerFn);
-  if (openGifMenuBtn) openGifMenuBtn.addEventListener('click', openGifPickerFn);
-  if (closeGifPickerBtn && gifPicker) {
-    closeGifPickerBtn.addEventListener('click', () => { gifPicker.style.display = 'none'; });
+  if (openGifMenuBtn) {
+    openGifMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openUnifiedMediaPicker('gif', false);
+    });
   }
-  if (gifPicker) {
-    document.addEventListener('click', (e) => {
-      if (!gifPicker.contains(e.target) && e.target !== gifBtn && e.target !== openGifMenuBtn) {
-        gifPicker.style.display = 'none';
-      }
+  if (closeMediaPickerBtn && emojiPicker) {
+    closeMediaPickerBtn.addEventListener('click', () => { emojiPicker.style.display = 'none'; });
+  }
+  if (mediaPickerTabsEl) {
+    mediaPickerTabsEl.addEventListener('click', (e) => {
+      const tabBtn = e.target.closest('[data-media-tab]');
+      if (!tabBtn) return;
+      switchMediaPickerTab(tabBtn.dataset.mediaTab);
+    });
+  }
+  if (customStickerInput) {
+    customStickerInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      customStickerInput.value = '';
+      if (file) await handleCustomStickerUpload(file);
+    });
+  }
+  if (stickerFilterPills) {
+    stickerFilterPills.addEventListener('click', (e) => {
+      const pill = e.target.closest('[data-sticker-filter]');
+      if (!pill) return;
+      stickerFilterPills.querySelectorAll('.picker-filter-pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      stickerFilterMode = pill.dataset.stickerFilter || 'all';
+      renderStickersGrid();
+    });
+  }
+  if (favFilterPills) {
+    favFilterPills.addEventListener('click', (e) => {
+      const pill = e.target.closest('[data-fav-filter]');
+      if (!pill) return;
+      favFilterPills.querySelectorAll('.picker-filter-pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      favFilterMode = pill.dataset.favFilter || 'all';
+      renderFavoritesMediaGrid();
     });
   }
   if (gifCatChips) {
