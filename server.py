@@ -1,7 +1,9 @@
+import ast
 import asyncio
 import inspect
 import ipaddress
 import json
+import operator
 import os
 import random
 import re
@@ -789,6 +791,38 @@ BOT_CATALOG = [
         "color": "#f59e0b",
         "description": "Sohbette aktif üyelere XP kazandırır, seviye atlatır ve liderlik tablosu tutar.",
         "commands": ["/seviye", "/liderlik"]
+    },
+    {
+        "id": "music",
+        "name": "Müzik & Söz Botu",
+        "icon": "fa-music",
+        "color": "#ec4899",
+        "description": "Moduna göre şarkı önerisi yapar ve günün anlamlı sözünü paylaşır.",
+        "commands": ["/sarki", "/soz"]
+    },
+    {
+        "id": "trivia",
+        "name": "Bilgi & Quiz Botu",
+        "icon": "fa-brain",
+        "color": "#06b6d4",
+        "description": "Genel kültür soruları, bilmeceler ve ilginç gerçekler sorar.",
+        "commands": ["/quiz", "/bilmece", "/gercek"]
+    },
+    {
+        "id": "team",
+        "name": "Takım & Çekiliş Botu",
+        "icon": "fa-users-between-lines",
+        "color": "#14b8a6",
+        "description": "Oyuncuları rastgele takımlara böler, çekiliş yapar ve sıra belirler.",
+        "commands": ["/takim", "/cekilis", "/sira"]
+    },
+    {
+        "id": "tools",
+        "name": "Hesap & Sayaç Botu",
+        "icon": "fa-calculator",
+        "color": "#a855f7",
+        "description": "Hızlı matematik hesaplama, güncel saat ve sohbet içi geri sayım sayacı.",
+        "commands": ["/hesap", "/saat", "/gerisayim"]
     }
 ]
 BOT_MAP = {b["id"]: b for b in BOT_CATALOG}
@@ -802,7 +836,7 @@ SUBCHANNEL_DEFAULT_ICONS = {
     "announcement": "fa-bullhorn",
     "voice": "fa-volume-high",
     "poll": "fa-square-poll-vertical",
-    "netflix": "fa-film",
+    "netflix": "brand-netflix",
     "facebook": "fa-brands fa-facebook",
 }
 
@@ -1588,6 +1622,14 @@ async def handle_bot_command(room_id: str, handle: str, username: str, text: str
             lines.append("Seviye Botu: /seviye, /liderlik")
         if bots.get("automod"):
             lines.append("Moderasyon Botu: /temizle <sayı> (Kurucu)")
+        if bots.get("music"):
+            lines.append("Müzik & Söz Botu: /sarki [mod], /soz")
+        if bots.get("trivia"):
+            lines.append("Bilgi & Quiz Botu: /quiz, /bilmece, /gercek")
+        if bots.get("team"):
+            lines.append("Takım & Çekiliş Botu: /takim a, b, c, d | /cekilis a, b, c | /sira a, b, c")
+        if bots.get("tools"):
+            lines.append("Hesap & Sayaç Botu: /hesap 12*8+5, /saat, /gerisayim <saniye> [not]")
         for cb in custom_bots:
             lines.append(f"{cb['name']}: {cb['trigger_cmd']} — {cb.get('description') or 'Özel Bot'}")
         await save_and_broadcast_bot_message(room_id, "fun" if bots.get("fun") else next((k for k, v in bots.items() if v), "utility"), "\n".join(lines), {"bot_card": "help"})
@@ -1745,6 +1787,165 @@ async def handle_bot_command(room_id: str, handle: str, username: str, text: str
         await save_and_broadcast_bot_message(room_id, "automod", f"{username} son {len(ids)} mesajı temizledi.")
         return True
 
+    # Music & Quote Bot
+    if cmd in ("/sarki", "/soz"):
+        if not bots.get("music"):
+            await manager.send_to_user(handle, {"type": "toast_error", "message": "Müzik & Söz Botu bu odada aktif değil."})
+            return True
+        if cmd == "/sarki":
+            mood = arg.lower()
+            mood_tracks = {
+                "oyun": ["Imagine Dragons — Enemy", "K/DA — POP/STARS", "Linkin Park — In The End", "The Score — Unstoppable"],
+                "gece": ["The Weeknd — After Hours", "Duman — Senden Daha Güzel", "Arctic Monkeys — 505", "Madrigal — Seni Dert Etmeler"],
+                "enerji": ["Daft Punk — Harder, Better, Faster, Stronger", "Edis — Martılar", "Tarkan — Şımarık", "Dua Lipa — Levitating"],
+                "slow": ["Sezen Aksu — Tükeneceğiz", "Manga — Cevapsız Sorular", "Coldplay — Fix You", "Billie Eilish — Lovely"],
+            }
+            pool = next((v for k, v in mood_tracks.items() if k in mood), [t for lst in mood_tracks.values() for t in lst])
+            pick = random.choice(pool)
+            tag_txt = f" ({arg})" if arg else ""
+            await save_and_broadcast_bot_message(room_id, "music", f"🎵 {username} için şarkı önerisi{tag_txt}: {pick}")
+            return True
+        quotes = [
+            "Başlamak için mükemmel olmak zorunda değilsin, ama mükemmel olmak için başlamak zorundasın.",
+            "Küçük adımlar her gün atıldığında büyük yollar açar.",
+            "En karanlık gece bile sabahla biter.",
+            "Birlikte oynanan oyun, tek başına kazanılan zaferden güzeldir.",
+            "Bugün yapabileceğin en iyi şey, dünden bir adım daha ileri gitmektir.",
+        ]
+        await save_and_broadcast_bot_message(room_id, "music", f"✨ Günün sözü ({username}): \"{random.choice(quotes)}\"")
+        return True
+
+    # Trivia & Quiz Bot
+    if cmd in ("/quiz", "/bilmece", "/gercek"):
+        if not bots.get("trivia"):
+            await manager.send_to_user(handle, {"type": "toast_error", "message": "Bilgi & Quiz Botu bu odada aktif değil."})
+            return True
+        if cmd == "/quiz":
+            quizzes = [
+                ("Türkiye'nin en büyük gölü hangisidir?", "Van Gölü"),
+                ("Güneş sistemindeki en büyük gezegen hangisidir?", "Jüpiter"),
+                ("İstanbul'un fethi hangi yılda gerçekleşmiştir?", "1453"),
+                ("Bir satranç tahtasında toplam kaç kare vardır?", "64"),
+                ("Suyun kimyasal formülü nedir?", "H2O"),
+                ("Türk alfabesinde kaç harf vardır?", "29"),
+            ]
+            q, a = random.choice(quizzes)
+            await save_and_broadcast_bot_message(room_id, "trivia", f"🧠 Quiz ({username}): {q}\n(Cevap: {a})")
+            return True
+        if cmd == "/bilmece":
+            riddles = [
+                ("Çarşıdan aldım bir tane, eve geldim bin tane.", "Nar"),
+                ("Ben giderim o gider, üstümde gölge eder.", "Şemsiye"),
+                ("Kuyruğu var at değil, kanadı var kuş değil.", "Balık"),
+                ("Bilgi verir herkese, ağzı yoktur konuşur.", "Kitap"),
+                ("Gece olur yanar, gündüz olur söner.", "Sokak lambası / Yıldız"),
+            ]
+            q, a = random.choice(riddles)
+            await save_and_broadcast_bot_message(room_id, "trivia", f"❓ Bilmece: {q}\n(Yanıt: {a})")
+            return True
+        facts = [
+            "Ahtapotların üç kalbi vardır ve kanları mavi renktedir.",
+            "Bal, uygun şartlarda bozulmadan binlerce yıl saklanabilir.",
+            "Venüs gezegeninde bir gün, bir yıldan daha uzundur.",
+            "İnsan beyni saniyede yaklaşık 11 milyon bit bilgi işler.",
+            "Eyfel Kulesi yaz sıcağında genleşme nedeniyle yaklaşık 15 cm uzayabilir.",
+        ]
+        await save_and_broadcast_bot_message(room_id, "trivia", f"💡 Biliyor muydun? {random.choice(facts)}")
+        return True
+
+    # Team & Raffle Bot
+    if cmd in ("/takim", "/cekilis", "/sira"):
+        if not bots.get("team"):
+            await manager.send_to_user(handle, {"type": "toast_error", "message": "Takım & Çekiliş Botu bu odada aktif değil."})
+            return True
+        items = [x.strip() for x in re.split(r"[,|\s]+", arg) if x.strip()] if ("," in arg or "|" in arg) else [x.strip() for x in arg.split() if x.strip()]
+        if cmd == "/takim":
+            if len(items) < 2:
+                await save_and_broadcast_bot_message(room_id, "team", "Kullanım: /takim Ali, Veli, Ayşe, Mehmet")
+                return True
+            shuffled = list(items[:30])
+            random.shuffle(shuffled)
+            mid = (len(shuffled) + 1) // 2
+            team_a = ", ".join(shuffled[:mid])
+            team_b = ", ".join(shuffled[mid:])
+            await save_and_broadcast_bot_message(room_id, "team", f"⚔️ Takımlar Kuruldu:\n🔵 A Takımı: {team_a}\n🔴 B Takımı: {team_b}")
+            return True
+        if cmd == "/cekilis":
+            if len(items) < 2:
+                await save_and_broadcast_bot_message(room_id, "team", "Kullanım: /cekilis İsim1, İsim2, İsim3")
+                return True
+            winner = random.choice(items[:50])
+            await save_and_broadcast_bot_message(room_id, "team", f"🎉 Çekilişi Kazanan ({username} başlattı): 🏆 {winner}")
+            return True
+        if len(items) < 2:
+            await save_and_broadcast_bot_message(room_id, "team", "Kullanım: /sira İsim1, İsim2, İsim3")
+            return True
+        shuffled = list(items[:30])
+        random.shuffle(shuffled)
+        order_txt = " → ".join(f"{i+1}. {name}" for i, name in enumerate(shuffled))
+        await save_and_broadcast_bot_message(room_id, "team", f"🔢 Rastgele Sıra: {order_txt}")
+        return True
+
+    # Tools Bot (Safe Calculator, Time, Countdown)
+    if cmd in ("/hesap", "/saat", "/gerisayim"):
+        if not bots.get("tools"):
+            await manager.send_to_user(handle, {"type": "toast_error", "message": "Hesap & Sayaç Botu bu odada aktif değil."})
+            return True
+        if cmd == "/saat":
+            now_str = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+            await save_and_broadcast_bot_message(room_id, "tools", f"🕒 Güncel Tarih & Saat: {now_str}")
+            return True
+        if cmd == "/hesap":
+            expr = arg.replace(",", ".").replace("x", "*").replace("×", "*").replace("÷", "/")
+            if not expr or len(expr) > 80:
+                await save_and_broadcast_bot_message(room_id, "tools", "Kullanım: /hesap (12 + 8) * 3")
+                return True
+            ops = {
+                ast.Add: operator.add,
+                ast.Sub: operator.sub,
+                ast.Mult: operator.mul,
+                ast.Div: operator.truediv,
+                ast.FloorDiv: operator.floordiv,
+                ast.Mod: operator.mod,
+                ast.Pow: operator.pow,
+            }
+            def _eval_node(node):
+                if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+                    return node.value
+                if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+                    v = _eval_node(node.operand)
+                    return v if isinstance(node.op, ast.UAdd) else -v
+                if isinstance(node, ast.BinOp) and type(node.op) in ops:
+                    left = _eval_node(node.left)
+                    right = _eval_node(node.right)
+                    if isinstance(node.op, ast.Pow) and abs(right) > 20:
+                        raise ValueError("Üs çok büyük")
+                    return ops[type(node.op)](left, right)
+                raise ValueError("Geçersiz ifade")
+            try:
+                tree = ast.parse(expr, mode="eval")
+                res = _eval_node(tree.body)
+                if isinstance(res, float) and res.is_integer():
+                    res = int(res)
+                elif isinstance(res, float):
+                    res = round(res, 6)
+                await save_and_broadcast_bot_message(room_id, "tools", f"🧮 {arg} = {res}")
+            except Exception:
+                await save_and_broadcast_bot_message(room_id, "tools", "Hesaplanamadı. Örnek: /hesap 12*8+5")
+            return True
+        parts_timer = arg.split(None, 1)
+        if not parts_timer or not parts_timer[0].isdigit():
+            await save_and_broadcast_bot_message(room_id, "tools", "Kullanım: /gerisayim 10 Hazır mıyız?")
+            return True
+        sec = max(3, min(300, int(parts_timer[0])))
+        note = parts_timer[1].strip()[:80] if len(parts_timer) > 1 else "Süre doldu!"
+        await save_and_broadcast_bot_message(room_id, "tools", f"⏱️ {username} {sec} saniyelik geri sayım başlattı: {note}")
+        async def _finish_timer():
+            await asyncio.sleep(sec)
+            await save_and_broadcast_bot_message(room_id, "tools", f"⏰ Süre bitti! ({sec} sn) — {note}")
+        asyncio.create_task(_finish_timer())
+        return True
+
     # Custom Personal Bots
     custom_bots = room_cfg.get("custom_bots") or []
     matched_cb = next((cb for cb in custom_bots if (cb.get("trigger_cmd") or "").lower() == cmd), None)
@@ -1787,7 +1988,14 @@ async def handle_bot_command(room_id: str, handle: str, username: str, text: str
                 reply_msg = ""
         if not reply_msg:
             tpl = (matched_cb.get("reply_text") or "").strip() or f"{matched_cb['name']} komutu çalıştırıldı."
-            reply_msg = tpl.replace("{user}", username).replace("{arg}", arg).replace("{server}", room_cfg.get("name", ""))
+            room_name_val = room_cfg.get("name", "")
+            reply_msg = (
+                tpl.replace("{user}", username)
+                .replace("{handle}", handle)
+                .replace("{arg}", arg)
+                .replace("{room}", room_name_val)
+                .replace("{server}", room_name_val)
+            )
 
         bot_override_id = f"custom_{matched_cb['id']}"
         msg_id = uuid.uuid4().hex[:10]
@@ -1851,8 +2059,9 @@ async def create_custom_room(payload: dict = Body(...)):
     password = str(payload.get("password", "") or "").strip()[:32]
     created_by = str(payload.get("created_by", "") or "").strip()[:60]
     bots = parse_bots_config(payload.get("bots"))
-    if room_kind == "group":
-        bots = dict(DEFAULT_BOTS_CONFIG)
+    if room_kind == "group" and not any(bots.values()):
+        bots["fun"] = True
+        bots["utility"] = True
     rules = str(payload.get("rules", "") or "").strip()[:1000]
     welcome_message = str(payload.get("welcome_message", "") or "").strip()[:300]
     try:
@@ -2119,9 +2328,7 @@ async def update_room_settings(room_id: str, payload: dict = Body(...)):
     handle = str(payload.get("handle", "") or "").strip()
     room = get_room_full_db(room_id)
     if not room or room["is_direct"]:
-        return {"ok": False, "error": "Sunucu bulunamadı."}
-    if room.get("room_kind") == "group":
-        return {"ok": False, "error": "Grup sohbetlerinde sunucu ayarları ve botlar bulunmaz."}
+        return {"ok": False, "error": "Sunucu veya grup bulunamadı."}
     owner = room["created_by"]
     if owner and handle.lower() != owner.lower():
         return {"ok": False, "error": "Sunucu ayarlarını sadece kurucu düzenleyebilir."}
@@ -2163,10 +2370,10 @@ async def update_room_settings(room_id: str, payload: dict = Body(...)):
 async def add_custom_room_bot(room_id: str, payload: dict = Body(...)):
     room = get_room_full_db(room_id)
     handle = str(payload.get("handle", "") or "").strip()
-    if not room or room["is_direct"] or room.get("room_kind") == "group":
-        return {"ok": False, "error": "Harici botlar yalnızca sunuculara eklenebilir."}
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Özel botlar yalnızca sunuculara ve gruplara eklenebilir."}
     if not room.get("created_by") or handle.lower() != room["created_by"].lower():
-        return {"ok": False, "error": "Botları yalnızca sunucu kurucusu ekleyebilir."}
+        return {"ok": False, "error": "Botları yalnızca oda kurucusu ekleyebilir."}
     name = str(payload.get("name", "") or "").strip()[:32]
     command = str(payload.get("trigger_cmd", "") or "").strip().lower()[:25]
     webhook_url = validate_public_webhook_url(payload.get("webhook_url", "")) if payload.get("webhook_url") else ""
@@ -2198,10 +2405,10 @@ async def add_custom_room_bot(room_id: str, payload: dict = Body(...)):
 @app.delete("/api/rooms/{room_id}/bots/custom/{bot_id}")
 async def delete_custom_room_bot(room_id: str, bot_id: str, handle: str = ""):
     room = get_room_full_db(room_id)
-    if not room or room["is_direct"] or room.get("room_kind") == "group":
-        return {"ok": False, "error": "Sunucu bulunamadı."}
+    if not room or room["is_direct"]:
+        return {"ok": False, "error": "Sunucu veya grup bulunamadı."}
     if not room.get("created_by") or handle.strip().lower() != room["created_by"].lower():
-        return {"ok": False, "error": "Botları yalnızca sunucu kurucusu kaldırabilir."}
+        return {"ok": False, "error": "Botları yalnızca oda kurucusu kaldırabilir."}
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM room_custom_bots WHERE id = ? AND room_id = ?", (bot_id, room_id))
@@ -2894,18 +3101,30 @@ def compute_msg_status(room_id: str, handle: str, username: str, websocket: WebS
     return "sent"
 
 def build_initial_game_state(game_type: str, handle: str, payload: dict) -> Optional[dict]:
+    opponent = str(payload.get("opponent", "") or "").strip()[:60]
+    has_challenge = bool(opponent and opponent.lower() != handle.lower())
+    invite_meta = {}
+    if has_challenge:
+        invite_meta = {
+            "challenger": handle,
+            "opponent": opponent,
+            "players": [handle, opponent],
+            "invite_status": "pending",
+        }
+
     if game_type == "xox":
         return {
             "game_type": "xox",
             "player_x": handle,
-            "player_o": None,
+            "player_o": opponent if has_challenge else None,
             "board": ["", "", "", "", "", "", "", "", ""],
             "turn": "X",
             "status": "playing",
             "winner": None,
             "win_line": None,
             "round": 1,
-            "scores": {}
+            "scores": {},
+            **invite_meta,
         }
     elif game_type == "rps":
         return {
@@ -2917,7 +3136,8 @@ def build_initial_game_state(game_type: str, handle: str, payload: dict) -> Opti
             "revealed_picks": {},
             "round": 1,
             "scores": {},
-            "last_result": ""
+            "last_result": "",
+            **invite_meta,
         }
     elif game_type == "word":
         mode = payload.get("mode", "random")
@@ -2941,7 +3161,8 @@ def build_initial_game_state(game_type: str, handle: str, payload: dict) -> Opti
             "max_wrong": 6,
             "status": "playing",
             "winner": None,
-            "scores": {}
+            "scores": {},
+            **invite_meta,
         }
     return None
 
@@ -2949,6 +3170,53 @@ def apply_game_action(extra: dict, handle: str, payload: dict) -> tuple[bool, Op
     """Oyun hamlesini uygular. (degisti_mi, hata_mesaji) dondurur."""
     gtype = extra.get("game_type")
     action_type = payload.get("action_type", "")
+    game_labels = {"xox": "XOX", "rps": "Taş-Kağıt-Makas", "word": "Kelime Oyunu"}
+    game_label = game_labels.get(gtype, "Mini Oyun")
+
+    if action_type == "accept_invite":
+        if extra.get("invite_status") != "pending":
+            return False, "Bu oyun daveti artık beklemede değil."
+        opp = (extra.get("opponent") or "").strip()
+        chal = (extra.get("challenger") or "").strip()
+        if not opp or handle.lower() != opp.lower():
+            return False, "Bu daveti sadece davet edilen kişi kabul edebilir."
+        extra["invite_status"] = "accepted"
+        chal_name = chal.split("#")[0] if chal else "Oyuncu 1"
+        opp_name = opp.split("#")[0]
+        extra["_notice"] = f"✅ {opp_name} oyun davetini kabul etti! {chal_name} ve {opp_name} şimdi {game_label} oynuyor."
+        return True, None
+
+    if action_type == "decline_invite":
+        if extra.get("invite_status") != "pending":
+            return False, "Bu oyun daveti artık beklemede değil."
+        opp = (extra.get("opponent") or "").strip()
+        chal = (extra.get("challenger") or "").strip()
+        is_opp = bool(opp and handle.lower() == opp.lower())
+        is_chal = bool(chal and handle.lower() == chal.lower())
+        if not (is_opp or is_chal):
+            return False, "Bu davete sadece davet edilen kişi yanıt verebilir."
+        extra["invite_status"] = "declined"
+        extra["status"] = "declined"
+        chal_name = chal.split("#")[0] if chal else "Oyuncu 1"
+        opp_name = opp.split("#")[0] if opp else "Oyuncu 2"
+        if is_opp:
+            extra["_notice"] = f"❌ {opp_name}, {chal_name} tarafından gönderilen {game_label} davetini reddetti."
+        else:
+            extra["_notice"] = f"❌ {chal_name} gönderdiği {game_label} davetini iptal etti."
+        return True, None
+
+    if extra.get("invite_status") == "pending":
+        opp_name = (extra.get("opponent") or "").split("#")[0] or "rakip"
+        return False, f"Oyun henüz başlamadı — {opp_name} kabul etmeli."
+
+    if extra.get("invite_status") == "declined":
+        return False, "Bu oyun daveti reddedildi."
+
+    players = extra.get("players") or []
+    if isinstance(players, list) and len(players) >= 2:
+        if handle.lower() not in [str(p).lower() for p in players]:
+            p_names = " ve ".join(str(p).split("#")[0] for p in players[:2])
+            return False, f"Bu oyun sadece {p_names} arasında oynanıyor!"
 
     if gtype == "xox":
         if action_type == "rematch":
@@ -3675,6 +3943,15 @@ async def websocket_endpoint(websocket: WebSocket):
                         "deleted": False,
                         "extra_data": sanitize_game_extra(initial)
                     })
+                    if initial.get("invite_status") == "pending" and initial.get("opponent"):
+                        await manager.send_to_user(initial["opponent"], {
+                            "type": "game_invite_received",
+                            "room_id": room_id,
+                            "msg_id": msg_id,
+                            "challenger": handle,
+                            "game_type": game_type,
+                            "title": title,
+                        })
 
             elif action == "game_action":
                 msg_id = payload.get("msg_id")
@@ -3688,7 +3965,16 @@ async def websocket_endpoint(websocket: WebSocket):
                         extra = json.loads(row[0])
                         changed, err_msg = apply_game_action(extra, handle, payload)
                         if changed:
+                            notice = extra.pop("_notice", None)
                             cursor.execute("UPDATE messages SET extra_data = ? WHERE id = ?", (json.dumps(extra), msg_id))
+                            if notice and room_id:
+                                sys_id = uuid.uuid4().hex[:10]
+                                sys_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                                cursor.execute("""
+                                    INSERT INTO messages
+                                    (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
+                                    VALUES (?, ?, 'Sistem', ?, 'system', NULL, NULL, NULL, NULL, NULL, NULL, ?, '{}', 'delivered', 0, 0, '{}')
+                                """, (sys_id, room_id, notice, sys_ts))
                             conn.commit()
                             conn.close()
                             await manager.broadcast_to_room(room_id, {
@@ -3697,6 +3983,27 @@ async def websocket_endpoint(websocket: WebSocket):
                                 "room_id": room_id,
                                 "extra_data": sanitize_game_extra(extra)
                             })
+                            if notice and room_id:
+                                await manager.broadcast_to_room(room_id, {
+                                    "type": "new_message",
+                                    "id": sys_id,
+                                    "room_id": room_id,
+                                    "sender": "Sistem",
+                                    "content": notice,
+                                    "msg_type": "system",
+                                    "file_url": None,
+                                    "file_name": None,
+                                    "file_size": None,
+                                    "reply_to_id": None,
+                                    "reply_to_text": None,
+                                    "reply_to_sender": None,
+                                    "timestamp": sys_ts,
+                                    "reactions": {},
+                                    "status": "delivered",
+                                    "edited": False,
+                                    "deleted": False,
+                                    "extra_data": {}
+                                })
                         else:
                             conn.close()
                             if err_msg:

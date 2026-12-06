@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/static/icons/chat-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261206a">
+  <link rel="stylesheet" href="/static/style.css?v=20261206b">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -469,7 +469,7 @@
               <div class="cinema-screen-stage" id="cinema-screen-stage">
                 <video id="cinema-screen-video" autoplay playsinline></video>
                 <div class="cinema-screen-placeholder" id="cinema-screen-placeholder">
-                  <div class="cinema-netflix-emblem"><i class="fa-solid fa-film"></i></div>
+                  <div class="cinema-netflix-emblem"><svg class="netflix-n-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#B1060F" d="M5 2h4.2l.2 20H5z"/><path fill="#B1060F" d="M14.8 2H19v20h-4.2z"/><path fill="#E50914" d="M5 2h4.2L19 22h-4.2z"/></svg></div>
                   <h5>Netflix veya Masaüstü Ekranını Gruba Yayınla</h5>
                   <p>Tarayıcından Netflix sekmesini <strong>"Sekme sesini de paylaş"</strong> seçeneğiyle paylaşarak gruptaki herkesle aynı anda film / dizi izleyebilirsin.</p>
                 </div>
@@ -499,7 +499,7 @@
                   <i class="fa-solid fa-expand"></i> Tam Ekran
                 </button>
                 <a class="feature-btn-secondary cinema-netflix-open-link" id="cinema-quick-open-link" href="https://www.netflix.com" target="_blank" rel="noopener noreferrer">
-                  <i class="fa-solid fa-arrow-up-right-from-square"></i> Netflix'i Aç
+                  <svg class="netflix-n-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#B1060F" d="M5 2h4.2l.2 20H5z"/><path fill="#B1060F" d="M14.8 2H19v20h-4.2z"/><path fill="#E50914" d="M5 2h4.2L19 22h-4.2z"/></svg> Netflix'i Aç
                 </a>
               </div>
             </div>
@@ -1024,6 +1024,15 @@
       </div>
       <div class="profile-modal-body">
         <div class="form-group">
+          <label>Hızlı Şablonlar</label>
+          <div class="poll-quick-templates" id="poll-quick-templates">
+            <button type="button" class="poll-tpl-chip" data-poll-q="Onaylıyor musun?" data-poll-opts="Evet|Hayır">Evet / Hayır</button>
+            <button type="button" class="poll-tpl-chip" data-poll-q="Katılıyor musun?" data-poll-opts="Katılıyorum|Katılmıyorum|Belki">Katılıyor musun?</button>
+            <button type="button" class="poll-tpl-chip" data-poll-q="Bu akşam ne oynayalım?" data-poll-opts="Valorant|CS2|Minecraft|GTA V">Ne oynayalım?</button>
+            <button type="button" class="poll-tpl-chip" data-poll-q="Hangi filmi / diziyi izleyelim?" data-poll-opts="Aksiyon|Komedi|Bilim Kurgu|Korku">Film / Dizi</button>
+          </div>
+        </div>
+        <div class="form-group">
           <label for="poll-question-input">Anket Sorusu</label>
           <input type="text" id="poll-question-input" class="feature-input" placeholder="Örn: Bu akşam ne oynayalım?" maxlength="200">
         </div>
@@ -1056,6 +1065,14 @@
         <button class="icon-btn close-btn-sm" id="close-games-modal-btn"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="games-launcher-list">
+        <div class="game-opponent-box" id="game-opponent-section">
+          <div class="game-opponent-head">
+            <strong><i class="fa-solid fa-user-check"></i> Kiminle oynamak istiyorsun?</strong>
+            <small>Seçtiğin kişi daveti kabul edince oyun ikiniz arasında başlar.</small>
+          </div>
+          <div class="game-opponent-list" id="game-opponent-list"></div>
+        </div>
+
         <div class="game-launch-card">
           <div class="game-launch-info">
             <span class="game-icon-badge"><i class="fa-solid fa-table-cells"></i></span>
@@ -1360,6 +1377,10 @@
                   <label class="create-bot-toggle"><input type="checkbox" data-create-bot="automod"><i class="fa-solid fa-shield-halved" style="color:#f43f5e;"></i><span>Moderasyon</span></label>
                   <label class="create-bot-toggle"><input type="checkbox" data-create-bot="utility"><i class="fa-solid fa-bullhorn" style="color:#0ea5e9;"></i><span>Duyuru &amp; anket</span></label>
                   <label class="create-bot-toggle"><input type="checkbox" data-create-bot="leveling"><i class="fa-solid fa-trophy" style="color:#f59e0b;"></i><span>Seviye &amp; XP</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="music"><i class="fa-solid fa-music" style="color:#ec4899;"></i><span>Müzik &amp; Söz</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="trivia"><i class="fa-solid fa-brain" style="color:#06b6d4;"></i><span>Bilgi &amp; Quiz</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="team"><i class="fa-solid fa-users-between-lines" style="color:#14b8a6;"></i><span>Takım &amp; Çekiliş</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="tools"><i class="fa-solid fa-calculator" style="color:#a855f7;"></i><span>Hesap &amp; Sayaç</span></label>
                 </div>
               </div>
               <div class="invite-only-note"><i class="fa-solid fa-link"></i><span>Üyeler özel davet bağlantısıyla katılır. Oda türlerini ve harici botları sunucu ayarlarından ekleyebilirsin.</span></div>
@@ -1437,8 +1458,8 @@
       <div class="profile-modal-body srv-modal-body">
         <div class="srv-tab-pane active" id="srv-pane-bots">
           <div class="external-bot-panel" id="external-bot-panel">
-            <div class="external-bot-heading"><div><strong><i class="fa-solid fa-plug"></i> Harici bot ekle</strong><small>Kendi botunu bir HTTPS webhook adresine bağla.</small></div><span class="external-bot-badge">WEBHOOK</span></div>
-            <details class="external-bot-help"><summary>Webhook nasıl çalışır?</summary><p>Komut kullanıldığında adresine <code>room_id</code>, <code>room_name</code>, <code>sender</code>, <code>username</code>, <code>command</code>, <code>arg</code> ve <code>text</code> alanları JSON POST edilir. Yanıt olarak <code>{"reply":"Bot mesajı"}</code> döndür.</p></details>
+            <div class="external-bot-heading"><div><strong><i class="fa-solid fa-plug"></i> Kendi Özel Botunu Entegre Et</strong><small>İstediğin kadar kendi yaptığın botu (/komut, sabit yanıt veya HTTPS webhook) ekle.</small></div><span class="external-bot-badge">SINIRSIZ</span></div>
+            <details class="external-bot-help"><summary>Webhook ve değişkenler nasıl çalışır?</summary><p>Komut kullanıldığında HTTPS adresine <code>room_id</code>, <code>room_name</code>, <code>sender</code>, <code>username</code>, <code>command</code>, <code>arg</code> ve <code>text</code> alanları JSON POST edilir (yanıt: <code>{"reply":"Bot mesajı"}</code>). Sabit yanıtta <code>{user}</code>, <code>{arg}</code>, <code>{room}</code> kullanabilirsin.</p></details>
             <div class="external-bot-form">
               <input type="text" id="external-bot-name" class="feature-input" maxlength="32" placeholder="Bot adı">
               <input type="text" id="external-bot-command" class="feature-input" maxlength="25" placeholder="Komut, ör. /yardim">
@@ -1551,7 +1572,7 @@
               <div><strong>Anket Odası</strong><small>Gruba özel oylamalar</small></div>
             </button>
             <button type="button" class="sub-type-card" data-sub-type="netflix">
-              <span class="sub-type-ico netflix"><i class="fa-solid fa-film"></i></span>
+              <span class="sub-type-ico netflix"><svg class="netflix-n-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#B1060F" d="M5 2h4.2l.2 20H5z"/><path fill="#B1060F" d="M14.8 2H19v20h-4.2z"/><path fill="#E50914" d="M5 2h4.2L19 22h-4.2z"/></svg></span>
               <div><strong>Netflix / Sinema</strong><small>Ekran paylaş &amp; izle</small></div>
             </button>
             <button type="button" class="sub-type-card" data-sub-type="facebook">
@@ -1798,6 +1819,6 @@
       });
     }
   </script>
-  <script src="/static/app.js?v=20261206a"></script>
+  <script src="/static/app.js?v=20261206b"></script>
 </body>
 </html>
