@@ -157,6 +157,7 @@ def init_db():
         "ALTER TABLE rooms ADD COLUMN slowmode_seconds INTEGER DEFAULT 0",
         "ALTER TABLE rooms ADD COLUMN banned_words TEXT DEFAULT ''",
         "ALTER TABLE rooms ADD COLUMN room_kind TEXT DEFAULT 'server'",
+        "ALTER TABLE rooms ADD COLUMN avatar_url TEXT DEFAULT ''",
     ]:
         try:
             cursor.execute(room_col)
@@ -973,7 +974,8 @@ def get_room_invites_for_user_db(handle: str) -> list:
     cursor = conn.cursor()
     cursor.execute("""
         SELECT ri.id, ri.room_id, ri.from_handle, ri.to_handle, ri.status, ri.created_at,
-               r.name AS room_name, r.icon AS room_icon, r.room_kind AS room_kind, r.description AS room_description
+               r.name AS room_name, r.icon AS room_icon, r.room_kind AS room_kind,
+               r.description AS room_description, r.avatar_url AS room_avatar_url
         FROM room_invites ri
         JOIN rooms r ON r.id = ri.room_id
         WHERE LOWER(ri.to_handle) = LOWER(?) AND ri.status = 'pending' AND r.is_direct = 0
@@ -990,6 +992,7 @@ def get_room_invites_for_user_db(handle: str) -> list:
             "status": r["status"],
             "room_name": r["room_name"],
             "room_icon": r["room_icon"] or "fa-hashtag",
+            "room_avatar_url": (r["room_avatar_url"] or "").strip(),
             "room_kind": r["room_kind"] or "server",
             "room_description": r["room_description"] or "",
         }
@@ -1002,7 +1005,7 @@ def get_room_full_db(room_id: str) -> Optional[dict]:
     cursor = conn.cursor()
     cursor.execute("""
         SELECT id, name, description, icon, is_direct, password, created_by, invite_code,
-               bots_config, rules, welcome_message, slowmode_seconds, banned_words, room_kind
+               bots_config, rules, welcome_message, slowmode_seconds, banned_words, room_kind, avatar_url
         FROM rooms WHERE id = ?
     """, (room_id,))
     row = cursor.fetchone()
@@ -1016,6 +1019,7 @@ def get_room_full_db(room_id: str) -> Optional[dict]:
         "name": row["name"],
         "description": row["description"] or "",
         "icon": row["icon"] or "fa-hashtag",
+        "avatar_url": (row["avatar_url"] or "").strip(),
         "room_kind": (row["room_kind"] or "server") if (row["room_kind"] or "server") in ("server", "group") else "server",
         "is_direct": row["is_direct"],
         "has_password": bool((row["password"] or "").strip()),
@@ -1065,7 +1069,7 @@ def get_rooms_list_db(handle: str = "") -> list:
 
     cursor.execute("""
         SELECT id, name, description, icon, is_direct, password, created_by, invite_code,
-               bots_config, rules, welcome_message, slowmode_seconds, banned_words, room_kind
+               bots_config, rules, welcome_message, slowmode_seconds, banned_words, room_kind, avatar_url
         FROM rooms WHERE is_direct = 0 ORDER BY created_at ASC
     """)
     res = []
@@ -1088,6 +1092,7 @@ def get_rooms_list_db(handle: str = "") -> list:
             "name": row["name"],
             "description": row["description"] or "",
             "icon": row["icon"] or "fa-hashtag",
+            "avatar_url": (row["avatar_url"] or "").strip(),
             "room_kind": rkind,
             "is_direct": row["is_direct"],
             "has_password": bool((row["password"] or "").strip()),
@@ -1828,10 +1833,14 @@ def get_rooms(handle: str = ""):
 async def create_custom_room(payload: dict = Body(...)):
     name = str(payload.get("name", "") or "").strip()[:36]
     description = str(payload.get("description", "") or "").strip()[:90]
-    icon = str(payload.get("icon", "fa-hashtag") or "fa-hashtag").strip()[:32]
     room_kind = str(payload.get("room_kind", "server") or "server").strip().lower()
     if room_kind not in ("server", "group"):
         room_kind = "server"
+    default_icon = "fa-user-group" if room_kind == "group" else "fa-server"
+    icon = str(payload.get("icon", default_icon) or default_icon).strip()[:32]
+    avatar_url = str(payload.get("avatar_url", "") or "").strip()[:300]
+    if not avatar_url.startswith("/uploads/"):
+        avatar_url = ""
     password = str(payload.get("password", "") or "").strip()[:32]
     created_by = str(payload.get("created_by", "") or "").strip()[:60]
     bots = parse_bots_config(payload.get("bots"))
@@ -1845,20 +1854,56 @@ async def create_custom_room(payload: dict = Body(...)):
         slowmode_seconds = 0
     banned_words = str(payload.get("banned_words", "") or "").strip()[:500]
 
+    raw_invites = payload.get("invite_handles") or []
+    invite_targets = []
+    if isinstance(raw_invites, list):
+        seen_inv = set()
+        for raw_h in raw_invites:
+            target_h = str(raw_h or "").strip()[:60]
+            if not target_h or "#" not in target_h:
+                continue
+            low_h = target_h.lower()
+            if (created_by and low_h == created_by.lower()) or low_h in seen_inv:
+                continue
+            seen_inv.add(low_h)
+            invite_targets.append(target_h)
+            if len(invite_targets) >= 30:
+                break
+
     if len(name) < 2:
         return {"ok": False, "error": "Oda adı en az 2 karakter olmalıdır."}
 
     room_id = f"room_{uuid.uuid4().hex[:8]}"
     invite_code = uuid.uuid4().hex[:10]
     default_desc = "Davetli özel arkadaş grubu" if room_kind == "group" else "Çok kanallı özel sunucu"
+    final_desc = description or default_desc
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO rooms (id, name, description, icon, is_direct, password, created_by, invite_code, bots_config, rules, welcome_message, slowmode_seconds, banned_words, room_kind)
-        VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (room_id, name, description or default_desc, icon, password, created_by, invite_code, json.dumps(bots), rules, welcome_message, slowmode_seconds, banned_words, room_kind))
+        INSERT INTO rooms (id, name, description, icon, is_direct, password, created_by, invite_code, bots_config, rules, welcome_message, slowmode_seconds, banned_words, room_kind, avatar_url)
+        VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (room_id, name, final_desc, icon, password, created_by, invite_code, json.dumps(bots), rules, welcome_message, slowmode_seconds, banned_words, room_kind, avatar_url))
     if created_by:
         cursor.execute("INSERT OR IGNORE INTO room_members (room_id, handle) VALUES (?, ?)", (room_id, created_by))
+    sent_invites = []
+    for target_h in invite_targets:
+        inv_id = f"rinv_{uuid.uuid4().hex[:10]}"
+        cursor.execute("""
+            INSERT INTO room_invites (id, room_id, from_handle, to_handle, status)
+            VALUES (?, ?, ?, ?, 'pending')
+        """, (inv_id, room_id, created_by, target_h))
+        sent_invites.append({
+            "id": inv_id,
+            "room_id": room_id,
+            "from_handle": created_by,
+            "to_handle": target_h,
+            "status": "pending",
+            "room_name": name,
+            "room_icon": icon,
+            "room_avatar_url": avatar_url,
+            "room_kind": room_kind,
+            "room_description": final_desc,
+        })
     conn.commit()
     conn.close()
 
@@ -1872,16 +1917,24 @@ async def create_custom_room(payload: dict = Body(...)):
             broadcast=False
         )
 
+    for inv_obj in sent_invites:
+        await manager.send_to_user(inv_obj["to_handle"], {
+            "type": "room_invite_received",
+            "invite": inv_obj,
+            "invites": get_room_invites_for_user_db(inv_obj["to_handle"]),
+        })
+
     rooms_list = get_rooms_list_db(created_by)
     created_room = next((r for r in rooms_list if r["id"] == room_id), {
-        "id": room_id, "name": name, "description": description, "icon": icon,
+        "id": room_id, "name": name, "description": final_desc, "icon": icon,
+        "avatar_url": avatar_url, "room_kind": room_kind,
         "is_direct": 0, "has_password": bool(password), "invite_only": True,
         "invite_code": invite_code, "created_by": created_by, "bots": bots,
         "active_bots_count": sum(1 for v in bots.values() if v),
     })
     if created_by:
         await manager.send_to_user(created_by, {"type": "rooms_updated", "rooms": rooms_list})
-    return {"ok": True, "room": created_room, "rooms": rooms_list}
+    return {"ok": True, "room": created_room, "rooms": rooms_list, "invited_count": len(sent_invites)}
 
 @app.post("/api/rooms/join_invite")
 async def join_room_by_invite(payload: dict = Body(...)):
@@ -1980,6 +2033,7 @@ async def api_send_room_invite(room_id: str, payload: dict = Body(...)):
         "status": "pending",
         "room_name": room["name"],
         "room_icon": room.get("icon") or "fa-hashtag",
+        "room_avatar_url": room.get("avatar_url") or "",
         "room_kind": room.get("room_kind") or "server",
         "room_description": room.get("description") or "",
     }
@@ -2617,6 +2671,22 @@ async def api_remove_friend(payload: dict):
 @app.get("/api/profiles")
 def get_profiles():
     return get_all_profiles_map()
+
+@app.post("/api/rooms/avatar")
+async def upload_room_avatar(file: UploadFile = File(...)):
+    content_type = (file.content_type or "").lower()
+    if not content_type.startswith("image/"):
+        return JSONResponse({"ok": False, "error": "Lütfen geçerli bir resim dosyası seçin."}, status_code=400)
+    content = await file.read()
+    if len(content) > 5 * 1024 * 1024:
+        return JSONResponse({"ok": False, "error": "Fotoğraf boyutu en fazla 5 MB olabilir."}, status_code=400)
+    raw_ext = os.path.splitext(file.filename or ".png")[1].lower()
+    ext = raw_ext if raw_ext in (".png", ".jpg", ".jpeg", ".webp", ".gif") else ".png"
+    unique_name = f"room_avatar_{uuid.uuid4().hex[:10]}{ext}"
+    dest_path = os.path.join(UPLOADS_DIR, unique_name)
+    with open(dest_path, "wb") as buffer:
+        buffer.write(content)
+    return {"ok": True, "avatar_url": f"/uploads/{unique_name}"}
 
 @app.post("/api/profile/avatar")
 async def upload_profile_avatar(

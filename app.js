@@ -1392,10 +1392,14 @@ let watchStreamReceivedAt = {};
 let pendingJumpStreamId = null;
 let unlockedRoomIds = new Set();
 let pendingPasswordRoom = null;
-let selectedCreateRoomIcon = 'fa-hashtag';
+let selectedCreateRoomIcon = 'fa-server';
 let copyInviteBtn = null;
 
-function renderRoomIconHtml(icon) {
+function renderRoomIconHtml(icon, avatarUrl = '') {
+  const cleanUrl = (avatarUrl || '').trim();
+  if (cleanUrl) {
+    return `<img class="room-avatar-img" src="${escapeHtml(cleanUrl)}" alt="">`;
+  }
   const val = (icon || '').trim();
   if (!val) return '<i class="fa-solid fa-hashtag"></i>';
   if (/^fa-(solid|brands|regular)\s+/.test(val)) {
@@ -2295,7 +2299,7 @@ function renderRoomInvitesSection() {
     row.className = 'friend-req-card';
     const kindLabel = inv.room_kind === 'group' ? 'Grup' : 'Sunucu';
     row.innerHTML = `
-      <div class="avatar sm room-avatar-icon">${renderRoomIconHtml(inv.room_icon)}</div>
+      <div class="avatar sm room-avatar-icon">${renderRoomIconHtml(inv.room_icon, inv.room_avatar_url)}</div>
       <div class="friend-req-info">
         <strong>${escapeHtml(inv.room_name || 'Oda')} <span class="room-kind-pill">${kindLabel}</span></strong>
         <small>${escapeHtml((inv.from_handle || '').split('#')[0])} seni davet etti</small>
@@ -3261,7 +3265,7 @@ function renderRoomsList() {
       const unread = unreadCounts[r.id] || 0;
       const hasVoice = Array.isArray(voiceRoomsMap[r.id]) && voiceRoomsMap[r.id].length > 0;
       btn.innerHTML = `
-        <span>${r.icon || '💬'}</span>
+        ${r.avatar_url ? `<img class="rail-room-avatar-img" src="${escapeHtml(r.avatar_url)}" alt="${escapeHtml(r.name)}">` : renderRoomIconHtml(r.icon)}
         ${unread > 0 ? `<span class="rail-badge">${unread}</span>` : ''}
         ${r.has_password ? '<span class="rail-lock-dot" title="Şifreli Özel Oda"><i class="fa-solid fa-lock"></i></span>' : ''}
         ${hasVoice ? '<span class="rail-voice-dot" title="Aktif Sesli Sohbet"><i class="fa-solid fa-volume-high"></i></span>' : ''}
@@ -3311,7 +3315,7 @@ function renderRoomsList() {
     const botCnt = Number(r.active_bots_count || 0);
 
     item.innerHTML = `
-      <div class="avatar room-avatar-icon">${renderRoomIconHtml(r.icon)}</div>
+      <div class="avatar room-avatar-icon">${renderRoomIconHtml(r.icon, r.avatar_url)}</div>
       <div class="chat-item-info">
         <div class="top-row">
           <span class="name">
@@ -3586,8 +3590,9 @@ function updateRightInfoPanel() {
     const roomObj = subHit ? subHit.channel : rooms.find(r => r.id === activeChat.id);
     const typeMeta = subHit ? getSubchannelTypeMeta(subHit.channel.channel_type) : null;
     if (rpanelAvatar) {
-      rpanelAvatar.innerHTML = renderRoomIconHtml(roomObj && roomObj.icon);
-      rpanelAvatar.style.background = typeMeta ? typeMeta.color : '#2563eb';
+      const hasRoomPhoto = Boolean(!subHit && roomObj && roomObj.avatar_url);
+      rpanelAvatar.innerHTML = renderRoomIconHtml(roomObj && roomObj.icon, hasRoomPhoto ? roomObj.avatar_url : '');
+      rpanelAvatar.style.background = hasRoomPhoto ? 'transparent' : (typeMeta ? typeMeta.color : '#2563eb');
     }
     if (rpanelTitle) rpanelTitle.textContent = activeChat.name;
     const voiceCnt = Array.isArray(voiceRoomsMap[activeChat.id]) ? voiceRoomsMap[activeChat.id].length : 0;
@@ -3891,8 +3896,9 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
   } else {
     const roomObj = parentRoomObj;
     if (activeChatAvatar) {
-      activeChatAvatar.innerHTML = renderRoomIconHtml(roomObj && roomObj.icon);
-      activeChatAvatar.style.background = 'var(--accent)';
+      const hasRoomPhoto = Boolean(roomObj && roomObj.avatar_url);
+      activeChatAvatar.innerHTML = renderRoomIconHtml(roomObj && roomObj.icon, hasRoomPhoto ? roomObj.avatar_url : '');
+      activeChatAvatar.style.background = hasRoomPhoto ? 'transparent' : 'var(--accent)';
     }
     if (activeChatStatus) {
       const lockTxt = (roomObj && roomObj.invite_only) ? 'Davetle Özel Oda • ' : '';
@@ -8189,38 +8195,202 @@ function setupEventListeners() {
     });
   }
 
-  // Custom Invite-Only Rooms Listeners
+  // Custom Invite-Only Rooms Wizard
+  let createRoomStep = 'choice';
+  let pendingRoomAvatarFile = null;
+  let pendingRoomAvatarPreviewUrl = '';
+  const pendingRoomInviteHandles = new Map();
+
+  const stepDetailsEl = document.getElementById('create-step-details');
+  const stepPhotoEl = document.getElementById('create-step-photo');
+  const stepInviteEl = document.getElementById('create-step-invite');
+  const stepToPhotoBtn = document.getElementById('create-step-to-photo-btn');
+  const photoContinueBtn = document.getElementById('create-photo-continue-btn');
+  const photoSkipBtn = document.getElementById('create-photo-skip-btn');
+  const inviteSkipBtn = document.getElementById('create-invite-skip-btn');
+  const photoPreviewEl = document.getElementById('create-room-avatar-preview');
+  const photoTitleEl = document.getElementById('create-photo-title');
+  const photoInputEl = document.getElementById('create-room-avatar-input');
+  const photoRemoveBtn = document.getElementById('create-room-avatar-remove-btn');
+  const inviteHandleInput = document.getElementById('create-invite-handle-input');
+  const inviteAddBtn = document.getElementById('create-invite-add-btn');
+  const inviteChipsEl = document.getElementById('create-invite-selected-chips');
+  const inviteCandidatesEl = document.getElementById('create-invite-candidates');
+
+  const clearPendingRoomPhoto = () => {
+    if (pendingRoomAvatarPreviewUrl) {
+      try { URL.revokeObjectURL(pendingRoomAvatarPreviewUrl); } catch {}
+      pendingRoomAvatarPreviewUrl = '';
+    }
+    pendingRoomAvatarFile = null;
+    if (photoInputEl) photoInputEl.value = '';
+    renderCreatePhotoPreview();
+  };
+
+  const renderCreatePhotoPreview = () => {
+    if (photoPreviewEl) {
+      if (pendingRoomAvatarPreviewUrl) {
+        photoPreviewEl.innerHTML = `<img src="${pendingRoomAvatarPreviewUrl}" alt="">`;
+      } else {
+        photoPreviewEl.innerHTML = createRoomKind === 'group'
+          ? '<i class="fa-solid fa-user-group"></i>'
+          : '<i class="fa-solid fa-server"></i>';
+      }
+    }
+    if (photoRemoveBtn) {
+      photoRemoveBtn.style.display = pendingRoomAvatarFile ? 'inline-flex' : 'none';
+    }
+  };
+
+  const updateCreateSubmitButtonLabel = () => {
+    const submitLabel = createRoomSubmitBtn && createRoomSubmitBtn.querySelector('span');
+    if (!submitLabel) return;
+    const baseText = createRoomKind === 'group' ? 'Grubu oluştur' : 'Sunucuyu oluştur';
+    const count = pendingRoomInviteHandles.size;
+    submitLabel.textContent = count > 0 ? `${baseText} (${count} davet)` : baseText;
+  };
+
+  const renderCreateInviteUI = () => {
+    if (inviteChipsEl) {
+      inviteChipsEl.innerHTML = '';
+      pendingRoomInviteHandles.forEach((info, lowKey) => {
+        const chip = document.createElement('span');
+        chip.className = 'create-invite-chip';
+        chip.innerHTML = `<span>${escapeHtml(info.handle)}</span><button type="button" aria-label="Kaldır"><i class="fa-solid fa-xmark"></i></button>`;
+        chip.querySelector('button').addEventListener('click', () => {
+          pendingRoomInviteHandles.delete(lowKey);
+          renderCreateInviteUI();
+        });
+        inviteChipsEl.appendChild(chip);
+      });
+    }
+
+    if (inviteCandidatesEl) {
+      inviteCandidatesEl.innerHTML = '';
+      const seen = new Set();
+      const candidates = [];
+      (friendsState.friends || []).forEach(f => {
+        if (f.handle && !seen.has(f.handle.toLowerCase()) && f.handle.toLowerCase() !== currentUser.handle.toLowerCase()) {
+          seen.add(f.handle.toLowerCase());
+          candidates.push({ handle: f.handle, username: f.handle.split('#')[0], color: f.color, avatar_url: f.avatar_url });
+        }
+      });
+      onlineUsers.forEach(u => {
+        if (u.handle && !seen.has(u.handle.toLowerCase()) && u.handle.toLowerCase() !== currentUser.handle.toLowerCase()) {
+          seen.add(u.handle.toLowerCase());
+          candidates.push({ handle: u.handle, username: u.username, color: u.color, avatar_url: u.avatar_url });
+        }
+      });
+
+      if (candidates.length === 0) {
+        inviteCandidatesEl.innerHTML = '<div class="friends-empty">Listede arkadaş veya çevrimiçi kişi yok. Yukarıdan ID yazarak ekleyebilir ya da sağ alttan Geç diyebilirsin.</div>';
+      } else {
+        candidates.forEach(c => {
+          const lowKey = c.handle.toLowerCase();
+          const isSelected = pendingRoomInviteHandles.has(lowKey);
+          const row = document.createElement('div');
+          row.className = `create-invite-row ${isSelected ? 'selected' : ''}`;
+          row.innerHTML = `
+            <div class="avatar sm create-inv-av"></div>
+            <div class="create-invite-row-info">
+              <strong>${escapeHtml(c.username)}</strong>
+              <small>${escapeHtml(c.handle)}</small>
+            </div>
+            <span class="create-invite-check"><i class="fa-solid fa-check"></i></span>
+          `;
+          setAvatarElement(row.querySelector('.create-inv-av'), c.username, c.color, c.avatar_url);
+          row.addEventListener('click', () => {
+            if (pendingRoomInviteHandles.has(lowKey)) {
+              pendingRoomInviteHandles.delete(lowKey);
+            } else {
+              pendingRoomInviteHandles.set(lowKey, { handle: c.handle, username: c.username });
+            }
+            renderCreateInviteUI();
+          });
+          inviteCandidatesEl.appendChild(row);
+        });
+      }
+    }
+
+    updateCreateSubmitButtonLabel();
+  };
+
+  const setCreateRoomStep = (step) => {
+    createRoomStep = step;
+    const inChoice = step === 'choice';
+    if (createRoomChoice) createRoomChoice.style.display = inChoice ? 'grid' : 'none';
+    if (createRoomForm) createRoomForm.style.display = inChoice ? 'none' : 'block';
+    if (createRoomBackBtn) createRoomBackBtn.style.display = inChoice ? 'none' : 'inline-flex';
+    if (stepDetailsEl) stepDetailsEl.style.display = step === 'details' ? 'block' : 'none';
+    if (stepPhotoEl) stepPhotoEl.style.display = step === 'photo' ? 'block' : 'none';
+    if (stepInviteEl) stepInviteEl.style.display = step === 'invite' ? 'block' : 'none';
+
+    const order = ['details', 'photo', 'invite'];
+    const currentIdx = order.indexOf(step);
+    document.querySelectorAll('#create-room-steps .create-step-pill').forEach((pill) => {
+      const idx = order.indexOf(pill.dataset.step || '');
+      pill.classList.toggle('active', idx === currentIdx);
+      pill.classList.toggle('done', currentIdx > -1 && idx > -1 && idx < currentIdx);
+    });
+
+    if (inChoice) {
+      if (createRoomHeading) createRoomHeading.innerHTML = '<i class="fa-solid fa-plus"></i> Ne oluşturmak istersin?';
+      return;
+    }
+
+    const isServer = createRoomKind === 'server';
+    if (createRoomHeading) {
+      createRoomHeading.innerHTML = isServer
+        ? '<i class="fa-solid fa-server"></i> Sunucu kur'
+        : '<i class="fa-solid fa-user-group"></i> Grup kur';
+    }
+    if (step === 'photo') {
+      if (photoTitleEl) {
+        photoTitleEl.textContent = isServer ? 'Sunucu Profil Fotoğrafı Ekle' : 'Grup Profil Fotoğrafı Ekle';
+      }
+      renderCreatePhotoPreview();
+    } else if (step === 'invite') {
+      renderCreateInviteUI();
+      setTimeout(() => { if (inviteHandleInput) inviteHandleInput.focus(); }, 60);
+    } else if (step === 'details') {
+      setTimeout(() => { if (newRoomName) newRoomName.focus(); }, 60);
+    }
+  };
+
+  const resetCreateRoomModal = () => {
+    if (newRoomName) newRoomName.value = '';
+    if (newRoomDesc) newRoomDesc.value = '';
+    if (inviteHandleInput) inviteHandleInput.value = '';
+    pendingRoomInviteHandles.clear();
+    clearPendingRoomPhoto();
+    createRoomKind = 'server';
+    selectedCreateRoomIcon = 'fa-server';
+    setCreateRoomStep('choice');
+  };
+
   if (railAddRoomBtn && createRoomModal) {
     railAddRoomBtn.addEventListener('click', () => {
-      if (newRoomName) newRoomName.value = '';
-      if (newRoomDesc) newRoomDesc.value = '';
-      createRoomKind = 'server';
-      if (createRoomChoice) createRoomChoice.style.display = 'grid';
-      if (createRoomForm) createRoomForm.style.display = 'none';
-      if (createRoomBackBtn) createRoomBackBtn.style.display = 'none';
-      if (createRoomHeading) createRoomHeading.innerHTML = '<i class="fa-solid fa-plus"></i> Ne oluşturmak istersin?';
+      resetCreateRoomModal();
       createRoomModal.style.display = 'flex';
     });
   }
+
   const openCreateRoomForm = (kind) => {
     createRoomKind = kind === 'group' ? 'group' : 'server';
-    if (createRoomChoice) createRoomChoice.style.display = 'none';
-    if (createRoomForm) createRoomForm.style.display = 'block';
-    if (createRoomBackBtn) createRoomBackBtn.style.display = 'inline-flex';
     const isServer = createRoomKind === 'server';
-    if (createRoomHeading) createRoomHeading.innerHTML = isServer ? '<i class="fa-solid fa-server"></i> Sunucu kur' : '<i class="fa-solid fa-user-group"></i> Grup kur';
+    selectedCreateRoomIcon = isServer ? 'fa-server' : 'fa-user-group';
     if (createRoomKindTitle) createRoomKindTitle.textContent = isServer ? 'Yeni sunucu' : 'Yeni grup sohbeti';
-    if (createRoomKindDescription) createRoomKindDescription.textContent = isServer ? 'Odaları ve botları şimdi veya daha sonra ekleyebilirsin.' : 'Grubun tek bir sohbet alanı olur; davet bağlantısını oluşturduktan sonra paylaşabilirsin.';
+    if (createRoomKindDescription) createRoomKindDescription.textContent = isServer ? 'Odaları ve botları şimdi veya daha sonra ekleyebilirsin.' : 'Arkadaşlarınla tek bir özel grup sohbeti kurabilirsin.';
     if (createRoomKindIcon) createRoomKindIcon.innerHTML = isServer ? '<i class="fa-solid fa-server"></i>' : '<i class="fa-solid fa-user-group"></i>';
     if (createRoomNameLabel) createRoomNameLabel.textContent = isServer ? 'Sunucu adı' : 'Grup adı';
     if (newRoomName) newRoomName.placeholder = isServer ? 'Örn: Oyun ekibim' : 'Örn: Hafta sonu planı';
     if (createRoomServerOptions) createRoomServerOptions.style.display = isServer ? 'block' : 'none';
-    if (createRoomIconGroup) createRoomIconGroup.style.display = isServer ? 'block' : 'none';
     if (createRoomDescGroup) createRoomDescGroup.style.display = isServer ? 'block' : 'none';
-    const submitLabel = createRoomSubmitBtn && createRoomSubmitBtn.querySelector('span');
-    if (submitLabel) submitLabel.textContent = isServer ? 'Sunucuyu oluştur' : 'Grubu oluştur';
-    setTimeout(() => { if (newRoomName) newRoomName.focus(); }, 60);
+    renderCreatePhotoPreview();
+    updateCreateSubmitButtonLabel();
+    setCreateRoomStep('details');
   };
+
   const createServerChoice = document.getElementById('create-server-choice');
   const createGroupChoice = document.getElementById('create-group-choice');
   if (createServerChoice) createServerChoice.addEventListener('click', () => openCreateRoomForm('server'));
@@ -8229,83 +8399,194 @@ function setupEventListeners() {
     const createButton = e.target.closest('[data-create-room-kind]');
     if (!createButton) return;
     e.preventDefault();
-    if (railAddRoomBtn) railAddRoomBtn.click();
+    resetCreateRoomModal();
+    if (createRoomModal) createRoomModal.style.display = 'flex';
     openCreateRoomForm(createButton.dataset.createRoomKind);
   });
-  if (createRoomBackBtn) createRoomBackBtn.addEventListener('click', () => {
-    if (createRoomForm) createRoomForm.style.display = 'none';
-    if (createRoomChoice) createRoomChoice.style.display = 'grid';
-    if (createRoomBackBtn) createRoomBackBtn.style.display = 'none';
-    if (createRoomHeading) createRoomHeading.innerHTML = '<i class="fa-solid fa-plus"></i> Ne oluşturmak istersin?';
-  });
+
+  if (createRoomBackBtn) {
+    createRoomBackBtn.addEventListener('click', () => {
+      if (createRoomStep === 'invite') setCreateRoomStep('photo');
+      else if (createRoomStep === 'photo') setCreateRoomStep('details');
+      else setCreateRoomStep('choice');
+    });
+  }
+
   if (closeCreateRoomBtn && createRoomModal) {
     closeCreateRoomBtn.addEventListener('click', () => { createRoomModal.style.display = 'none'; });
     createRoomModal.addEventListener('click', (e) => {
       if (e.target === createRoomModal) createRoomModal.style.display = 'none';
     });
   }
-  if (newRoomIconPicker) {
-    newRoomIconPicker.addEventListener('click', (e) => {
-      const opt = e.target.closest('.room-icon-opt');
-      if (!opt) return;
-      document.querySelectorAll('.room-icon-opt').forEach(b => b.classList.remove('active'));
-      opt.classList.add('active');
-      selectedCreateRoomIcon = opt.dataset.roomIcon || 'fa-hashtag';
-    });
-  }
-  if (createRoomSubmitBtn) {
-    createRoomSubmitBtn.addEventListener('click', async () => {
+
+  if (stepToPhotoBtn) {
+    stepToPhotoBtn.addEventListener('click', () => {
       const rName = newRoomName ? newRoomName.value.trim() : '';
-      const rDesc = newRoomDesc ? newRoomDesc.value.trim() : '';
       if (rName.length < 2) {
         showToast(`${createRoomKind === 'group' ? 'Grup' : 'Sunucu'} adı en az 2 karakter olmalıdır.`);
+        if (newRoomName) newRoomName.focus();
         return;
       }
-      const initialBots = {};
-      if (createRoomKind === 'server') {
-        document.querySelectorAll('#create-room-bots-grid input[data-create-bot]').forEach(cb => {
-          initialBots[cb.dataset.createBot] = !!cb.checked;
-        });
+      setCreateRoomStep('photo');
+    });
+  }
+
+  if (photoInputEl) {
+    photoInputEl.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (!String(file.type || '').startsWith('image/')) {
+        showToast('Lütfen geçerli bir resim dosyası seçin.');
+        photoInputEl.value = '';
+        return;
       }
-      createRoomSubmitBtn.disabled = true;
-      try {
-        const res = await fetch('/api/rooms/create', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: rName,
-            description: rDesc,
-            icon: selectedCreateRoomIcon,
-            created_by: currentUser.handle,
-            bots: initialBots,
-            room_kind: createRoomKind
-          })
-        });
-        const data = await res.json();
-        if (data.ok && data.room) {
-          unlockedRoomIds.add(data.room.id);
-          if (Array.isArray(data.rooms)) rooms = data.rooms;
-          renderRoomsList();
-          if (createRoomModal) createRoomModal.style.display = 'none';
-          const invUrl = data.room.invite_code
-            ? `${location.origin}/?join=${encodeURIComponent(data.room.id)}&code=${encodeURIComponent(data.room.invite_code)}`
-            : '';
-          if (invUrl && navigator.clipboard) {
-            navigator.clipboard.writeText(invUrl).catch(() => {});
-          }
-          showToast(invUrl
-            ? `"${data.room.name}" ${createRoomKind === 'group' ? 'grubu' : 'sunucusu'} oluşturuldu! Davet linki kopyalandı.`
-            : `"${data.room.name}" oluşturuldu!`);
-          await switchChat(data.room.id, data.room.name, false);
-        } else {
-          showToast(data.error || 'Sunucu oluşturulamadı.');
-        }
-      } catch (e) {
-        showToast('Sunucu oluşturulurken bağlantı hatası oluştu.');
-      } finally {
-        createRoomSubmitBtn.disabled = false;
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('Fotoğraf boyutu en fazla 5 MB olabilir.');
+        photoInputEl.value = '';
+        return;
+      }
+      if (pendingRoomAvatarPreviewUrl) {
+        try { URL.revokeObjectURL(pendingRoomAvatarPreviewUrl); } catch {}
+      }
+      pendingRoomAvatarFile = file;
+      pendingRoomAvatarPreviewUrl = URL.createObjectURL(file);
+      renderCreatePhotoPreview();
+    });
+  }
+
+  if (photoRemoveBtn) {
+    photoRemoveBtn.addEventListener('click', () => {
+      clearPendingRoomPhoto();
+    });
+  }
+
+  if (photoContinueBtn) {
+    photoContinueBtn.addEventListener('click', () => {
+      setCreateRoomStep('invite');
+    });
+  }
+
+  if (photoSkipBtn) {
+    photoSkipBtn.addEventListener('click', () => {
+      clearPendingRoomPhoto();
+      setCreateRoomStep('invite');
+    });
+  }
+
+  const addManualInviteHandle = () => {
+    const raw = inviteHandleInput ? inviteHandleInput.value.trim() : '';
+    if (!raw || !raw.includes('#')) {
+      showToast('Lütfen geçerli bir ID girin (ör: Ahmet#1234).');
+      return;
+    }
+    if (raw.toLowerCase() === currentUser.handle.toLowerCase()) {
+      showToast('Kendinizi davet listesine ekleyemezsiniz.');
+      return;
+    }
+    pendingRoomInviteHandles.set(raw.toLowerCase(), { handle: raw, username: raw.split('#')[0] });
+    if (inviteHandleInput) inviteHandleInput.value = '';
+    renderCreateInviteUI();
+  };
+
+  if (inviteAddBtn) inviteAddBtn.addEventListener('click', addManualInviteHandle);
+  if (inviteHandleInput) {
+    inviteHandleInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addManualInviteHandle();
       }
     });
+  }
+
+  const submitCreateRoom = async (skipInvites = false) => {
+    const rName = newRoomName ? newRoomName.value.trim() : '';
+    const rDesc = newRoomDesc ? newRoomDesc.value.trim() : '';
+    if (rName.length < 2) {
+      showToast(`${createRoomKind === 'group' ? 'Grup' : 'Sunucu'} adı en az 2 karakter olmalıdır.`);
+      setCreateRoomStep('details');
+      return;
+    }
+    const initialBots = {};
+    if (createRoomKind === 'server') {
+      document.querySelectorAll('#create-room-bots-grid input[data-create-bot]').forEach(cb => {
+        initialBots[cb.dataset.createBot] = !!cb.checked;
+      });
+    }
+
+    if (createRoomSubmitBtn) createRoomSubmitBtn.disabled = true;
+    if (inviteSkipBtn) inviteSkipBtn.disabled = true;
+    try {
+      let uploadedAvatarUrl = '';
+      if (pendingRoomAvatarFile) {
+        const fd = new FormData();
+        fd.append('file', pendingRoomAvatarFile);
+        const upRes = await fetch('/api/rooms/avatar', { method: 'POST', body: fd });
+        const upData = await upRes.json();
+        if (!upRes.ok || !upData.ok || !upData.avatar_url) {
+          showToast(upData.error || 'Profil fotoğrafı yüklenemedi.');
+          return;
+        }
+        uploadedAvatarUrl = upData.avatar_url;
+      }
+
+      const inviteHandles = skipInvites
+        ? []
+        : Array.from(pendingRoomInviteHandles.values()).map(item => item.handle);
+
+      const res = await fetch('/api/rooms/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: rName,
+          description: rDesc,
+          icon: createRoomKind === 'group' ? 'fa-user-group' : 'fa-server',
+          avatar_url: uploadedAvatarUrl,
+          created_by: currentUser.handle,
+          bots: initialBots,
+          room_kind: createRoomKind,
+          invite_handles: inviteHandles
+        })
+      });
+      const data = await res.json();
+      if (data.ok && data.room) {
+        unlockedRoomIds.add(data.room.id);
+        if (Array.isArray(data.rooms)) rooms = data.rooms;
+        renderRoomsList();
+        if (createRoomModal) createRoomModal.style.display = 'none';
+        resetCreateRoomModal();
+
+        const isGroup = createRoomKind === 'group' || data.room.room_kind === 'group';
+        const invCount = Number(data.invited_count || 0);
+        const invUrl = (!isGroup && data.room.invite_code)
+          ? `${location.origin}/?join=${encodeURIComponent(data.room.id)}&code=${encodeURIComponent(data.room.invite_code)}`
+          : '';
+        if (invUrl && navigator.clipboard) {
+          navigator.clipboard.writeText(invUrl).catch(() => {});
+        }
+        if (invCount > 0) {
+          showToast(`"${data.room.name}" oluşturuldu ve ${invCount} kişiye davet gönderildi!`);
+        } else if (invUrl) {
+          showToast(`"${data.room.name}" sunucusu oluşturuldu! Davet linki kopyalandı.`);
+        } else {
+          showToast(`"${data.room.name}" ${isGroup ? 'grubu' : 'sunucusu'} oluşturuldu!`);
+        }
+        await switchChat(data.room.id, data.room.name, false);
+      } else {
+        showToast(data.error || 'Oluşturulamadı.');
+      }
+    } catch (e) {
+      showToast('Oluşturulurken bağlantı hatası oluştu.');
+    } finally {
+      if (createRoomSubmitBtn) createRoomSubmitBtn.disabled = false;
+      if (inviteSkipBtn) inviteSkipBtn.disabled = false;
+    }
+  };
+
+  if (createRoomSubmitBtn) {
+    createRoomSubmitBtn.addEventListener('click', () => submitCreateRoom(false));
+  }
+  if (inviteSkipBtn) {
+    inviteSkipBtn.addEventListener('click', () => submitCreateRoom(true));
   }
 
   // Server Bots & Features Settings Modal

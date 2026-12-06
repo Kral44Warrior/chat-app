@@ -1335,44 +1335,79 @@
           </button>
         </div>
         <div id="create-room-form" style="display:none">
-          <div class="create-room-form-intro"><span id="create-room-kind-icon"><i class="fa-solid fa-server"></i></span><div><strong id="create-room-kind-title">Yeni sunucu</strong><small id="create-room-kind-description">Sohbet odalarını ve botları daha sonra da düzenleyebilirsin.</small></div></div>
-          <div class="form-group" id="new-room-icon-group">
-            <label>Sunucu simgesi</label>
-            <div class="room-icon-picker" id="new-room-icon-picker">
-              <button type="button" class="room-icon-opt active" data-room-icon="fa-hashtag" title="Genel"><i class="fa-solid fa-hashtag"></i></button>
-              <button type="button" class="room-icon-opt" data-room-icon="fa-gamepad" title="Oyun"><i class="fa-solid fa-gamepad"></i></button>
-              <button type="button" class="room-icon-opt" data-room-icon="fa-headphones" title="Müzik"><i class="fa-solid fa-headphones"></i></button>
-              <button type="button" class="room-icon-opt" data-room-icon="fa-film" title="Sinema"><i class="fa-solid fa-film"></i></button>
-              <button type="button" class="room-icon-opt" data-room-icon="fa-mug-hot" title="Sohbet"><i class="fa-solid fa-mug-hot"></i></button>
-              <button type="button" class="room-icon-opt" data-room-icon="fa-rocket" title="Teknoloji"><i class="fa-solid fa-rocket"></i></button>
-              <button type="button" class="room-icon-opt" data-room-icon="fa-crown" title="VIP"><i class="fa-solid fa-crown"></i></button>
-              <button type="button" class="room-icon-opt" data-room-icon="fa-futbol" title="Spor"><i class="fa-solid fa-futbol"></i></button>
-              <button type="button" class="room-icon-opt" data-room-icon="fa-moon" title="Gece"><i class="fa-solid fa-moon"></i></button>
-              <button type="button" class="room-icon-opt" data-room-icon="fa-lock" title="Özel"><i class="fa-solid fa-lock"></i></button>
-            </div>
+          <div class="create-room-steps" id="create-room-steps">
+            <span class="create-step-pill active" data-step="details">1. Bilgiler</span>
+            <span class="create-step-pill" data-step="photo">2. Fotoğraf</span>
+            <span class="create-step-pill" data-step="invite">3. Davet Et</span>
           </div>
-          <div class="form-group">
-            <label for="new-room-name" id="new-room-name-label">Sunucu adı</label>
-            <input type="text" id="new-room-name" class="feature-input" placeholder="Örn: Oyun ekibim" maxlength="36">
-          </div>
-          <div class="form-group" id="new-room-desc-group">
-            <label for="new-room-desc">Açıklama <span class="optional-label">· isteğe bağlı</span></label>
-            <input type="text" id="new-room-desc" class="feature-input" placeholder="Bu alanı daha sonra da düzenleyebilirsin" maxlength="90">
-          </div>
-          <div id="server-create-options">
+
+          <div id="create-step-details">
+            <div class="create-room-form-intro"><span id="create-room-kind-icon"><i class="fa-solid fa-server"></i></span><div><strong id="create-room-kind-title">Yeni sunucu</strong><small id="create-room-kind-description">Sohbet odalarını ve botları daha sonra da düzenleyebilirsin.</small></div></div>
             <div class="form-group">
-              <label>Başlangıç botları <span class="optional-label">· sonradan değiştirilebilir</span></label>
-              <div class="create-bots-grid" id="create-room-bots-grid">
-                <label class="create-bot-toggle"><input type="checkbox" data-create-bot="welcome" checked><i class="fa-solid fa-door-open" style="color:#10b981;"></i><span>Karşılama</span></label>
-                <label class="create-bot-toggle"><input type="checkbox" data-create-bot="fun" checked><i class="fa-solid fa-dice" style="color:#8b5cf6;"></i><span>Eğlence (/zar)</span></label>
-                <label class="create-bot-toggle"><input type="checkbox" data-create-bot="automod"><i class="fa-solid fa-shield-halved" style="color:#f43f5e;"></i><span>Moderasyon</span></label>
-                <label class="create-bot-toggle"><input type="checkbox" data-create-bot="utility"><i class="fa-solid fa-bullhorn" style="color:#0ea5e9;"></i><span>Duyuru &amp; anket</span></label>
-                <label class="create-bot-toggle"><input type="checkbox" data-create-bot="leveling"><i class="fa-solid fa-trophy" style="color:#f59e0b;"></i><span>Seviye &amp; XP</span></label>
+              <label for="new-room-name" id="new-room-name-label">Sunucu adı</label>
+              <input type="text" id="new-room-name" class="feature-input" placeholder="Örn: Oyun ekibim" maxlength="36">
+            </div>
+            <div class="form-group" id="new-room-desc-group">
+              <label for="new-room-desc">Açıklama <span class="optional-label">· isteğe bağlı</span></label>
+              <input type="text" id="new-room-desc" class="feature-input" placeholder="Bu alanı daha sonra da düzenleyebilirsin" maxlength="90">
+            </div>
+            <div id="server-create-options">
+              <div class="form-group">
+                <label>Başlangıç botları <span class="optional-label">· sonradan değiştirilebilir</span></label>
+                <div class="create-bots-grid" id="create-room-bots-grid">
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="welcome" checked><i class="fa-solid fa-door-open" style="color:#10b981;"></i><span>Karşılama</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="fun" checked><i class="fa-solid fa-dice" style="color:#8b5cf6;"></i><span>Eğlence (/zar)</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="automod"><i class="fa-solid fa-shield-halved" style="color:#f43f5e;"></i><span>Moderasyon</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="utility"><i class="fa-solid fa-bullhorn" style="color:#0ea5e9;"></i><span>Duyuru &amp; anket</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="leveling"><i class="fa-solid fa-trophy" style="color:#f59e0b;"></i><span>Seviye &amp; XP</span></label>
+                </div>
+              </div>
+              <div class="invite-only-note"><i class="fa-solid fa-link"></i><span>Üyeler özel davet bağlantısıyla katılır. Oda türlerini ve harici botları sunucu ayarlarından ekleyebilirsin.</span></div>
+            </div>
+            <button type="button" class="btn-primary w-100" id="create-step-to-photo-btn"><span>Devam Et</span> <i class="fa-solid fa-arrow-right"></i></button>
+          </div>
+
+          <div id="create-step-photo" style="display:none">
+            <div class="create-step-heading">
+              <strong id="create-photo-title">Profil Fotoğrafı Ekle</strong>
+              <small>Yüklemek istemiyorsan sağ alttaki <strong>Geç</strong> butonunu kullanabilirsin.</small>
+            </div>
+            <div class="create-photo-stage">
+              <div class="avatar create-room-avatar-preview" id="create-room-avatar-preview">
+                <i class="fa-solid fa-server"></i>
+              </div>
+              <div class="create-photo-actions">
+                <label for="create-room-avatar-input" class="feature-btn-secondary">
+                  <i class="fa-solid fa-camera"></i> Profil Fotoğrafı Seç
+                </label>
+                <input type="file" id="create-room-avatar-input" accept="image/*" style="display:none;">
+                <button type="button" class="feature-btn-danger-outline" id="create-room-avatar-remove-btn" style="display:none;">
+                  <i class="fa-solid fa-trash"></i> Kaldır
+                </button>
               </div>
             </div>
-            <div class="invite-only-note"><i class="fa-solid fa-link"></i><span>Üyeler özel davet bağlantısıyla katılır. Oda türlerini ve harici botları sunucu ayarlarından ekleyebilirsin.</span></div>
+            <div class="create-step-footer">
+              <button type="button" class="btn-primary" id="create-photo-continue-btn"><span>Devam Et</span> <i class="fa-solid fa-arrow-right"></i></button>
+              <button type="button" class="create-skip-btn" id="create-photo-skip-btn">Geç <i class="fa-solid fa-forward-step"></i></button>
+            </div>
           </div>
-          <button type="button" class="btn-primary w-100" id="create-room-submit-btn"><i class="fa-solid fa-plus"></i> <span>Sunucuyu oluştur</span></button>
+
+          <div id="create-step-invite" style="display:none">
+            <div class="create-step-heading">
+              <strong>Davet Etmek İstediğin Kişiler</strong>
+              <small>Kişi seç veya ID ekle; davet etmek istemiyorsan sağ alttan <strong>Geç</strong> diyebilirsin.</small>
+            </div>
+            <div class="create-invite-add-row">
+              <input type="text" id="create-invite-handle-input" class="feature-input" placeholder="Kullanıcı ID (Örn: Ahmet#1234)" maxlength="60">
+              <button type="button" class="feature-btn-secondary" id="create-invite-add-btn"><i class="fa-solid fa-plus"></i> Ekle</button>
+            </div>
+            <div class="create-invite-chips" id="create-invite-selected-chips"></div>
+            <div class="create-invite-list" id="create-invite-candidates"></div>
+            <div class="create-step-footer">
+              <button type="button" class="btn-primary" id="create-room-submit-btn"><i class="fa-solid fa-check"></i> <span>Sunucuyu oluştur</span></button>
+              <button type="button" class="create-skip-btn" id="create-invite-skip-btn">Geç <i class="fa-solid fa-forward-step"></i></button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
