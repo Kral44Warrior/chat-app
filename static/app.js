@@ -7311,9 +7311,14 @@ async function initPeerConnection(isAnswerer) {
           }
           vStream.addTrack(event.track);
         }
+        remoteVideo.style.display = 'block';
+        remoteVideo.style.opacity = '1';
         remoteVideo.muted = true;
         remoteVideo.play().catch(e => console.warn('remoteVideo play:', e));
       }
+      const audioDisplay = document.getElementById('audio-call-display');
+      if (audioDisplay) audioDisplay.style.display = 'none';
+      if (typeof updateActiveCallLayoutMode === 'function') updateActiveCallLayoutMode(true);
     } else if (event.track.kind === 'audio') {
       event.track.enabled = true;
       const aStream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
@@ -7447,6 +7452,18 @@ async function handleWebRTCSignal(data) {
   }
 }
 
+function updateActiveCallLayoutMode(hasRemoteVideo = false) {
+  const modal = activeCallModal || document.getElementById('active-call-modal');
+  if (!modal) return;
+  const remoteVideo = document.getElementById('remote-video');
+  const remoteHasVideoTrack = Boolean(
+    hasRemoteVideo ||
+    (remoteVideo && remoteVideo.srcObject && typeof remoteVideo.srcObject.getVideoTracks === 'function' && remoteVideo.srcObject.getVideoTracks().length > 0)
+  );
+  const mode = isScreenSharing ? 'screen' : ((currentCall.isVideo || remoteHasVideoTrack) ? 'video' : 'audio');
+  modal.dataset.callMode = mode;
+}
+
 function setupActiveCallScreen(displayName, isVideo) {
   const peerNameEl = document.getElementById('active-call-peer-name');
   const floatingPeerEl = document.getElementById('floating-call-peer-name');
@@ -7457,6 +7474,7 @@ function setupActiveCallScreen(displayName, isVideo) {
   const audioName = document.getElementById('audio-call-name');
   const localVideo = document.getElementById('local-video');
   const remoteVideo = document.getElementById('remote-video');
+  const screenBox = document.getElementById('active-call-screen-box');
 
   if (peerNameEl) {
     peerNameEl.textContent = currentCall.listenOnly ? `${displayName} (🎧 Dinleme)` : displayName;
@@ -7465,9 +7483,20 @@ function setupActiveCallScreen(displayName, isVideo) {
   if (floatingBar) floatingBar.style.display = 'none';
   currentCall.minimized = false;
 
+  if (activeCallModal) activeCallModal.classList.remove('is-fullscreen');
+  if (screenBox) screenBox.classList.remove('fullscreen-call');
+  updateActiveCallLayoutMode(false);
+
+  const callRid = getCurrentCallChatRoomId();
+  if (currentCall.peerUser && callRid && (!activeChat || activeChat.id !== callRid)) {
+    switchChat(callRid, displayName, true, currentCall.peerUser);
+  } else if (appLayout) {
+    appLayout.classList.add('chat-open');
+    appLayout.classList.add('mobile-chat-open');
+  }
+
   if (inCallFeed) {
     inCallFeed.innerHTML = '';
-    const callRid = getCurrentCallChatRoomId();
     if (activeChat && activeChat.id === callRid && typeof messagesStore === 'object') {
       const recent = Object.values(messagesStore).slice(-6);
       recent.forEach(m => pushInCallFeedMessage(m));
@@ -7580,7 +7609,11 @@ function endCall(sendSignal = true) {
 
   iceCandidateQueue = [];
 
-  if (activeCallModal) activeCallModal.style.display = 'none';
+  if (activeCallModal) {
+    activeCallModal.style.display = 'none';
+    activeCallModal.classList.remove('is-fullscreen');
+    activeCallModal.dataset.callMode = 'audio';
+  }
   if (incomingCallModal) incomingCallModal.style.display = 'none';
 
   const screenBox = document.getElementById('active-call-screen-box');
@@ -7707,7 +7740,17 @@ function toggleActiveCallMic() {
 function minimizeActiveCall() {
   if (!currentCall.peerUser) return;
   currentCall.minimized = true;
-  if (activeCallModal) activeCallModal.style.display = 'none';
+  if (activeCallModal) {
+    activeCallModal.style.display = 'none';
+    activeCallModal.classList.remove('is-fullscreen');
+  }
+  const screenBox = document.getElementById('active-call-screen-box');
+  if (screenBox) screenBox.classList.remove('fullscreen-call');
+  const fsBtn = document.getElementById('fullscreen-call-btn');
+  if (fsBtn) fsBtn.innerHTML = '<i class="fa-solid fa-expand"></i>';
+  if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
   const floatingBar = document.getElementById('floating-call-bar');
   const floatingPeerEl = document.getElementById('floating-call-peer-name');
   if (floatingPeerEl) floatingPeerEl.textContent = currentCall.peerUser.split('#')[0];
@@ -7729,6 +7772,7 @@ function expandActiveCall() {
   const floatingBar = document.getElementById('floating-call-bar');
   if (floatingBar) floatingBar.style.display = 'none';
   if (activeCallModal) activeCallModal.style.display = 'flex';
+  updateActiveCallLayoutMode(false);
   syncCallMicButtonsUI();
 }
 
@@ -7826,13 +7870,15 @@ function toggleCallFullscreen() {
 
   const willEnter = !screenBox.classList.contains('fullscreen-call');
   screenBox.classList.toggle('fullscreen-call', willEnter);
+  if (activeCallModal) activeCallModal.classList.toggle('is-fullscreen', willEnter);
   if (fsBtn) {
     fsBtn.innerHTML = willEnter ? '<i class="fa-solid fa-compress"></i>' : '<i class="fa-solid fa-expand"></i>';
   }
 
   try {
-    if (willEnter && !document.fullscreenElement && screenBox.requestFullscreen) {
-      screenBox.requestFullscreen().catch(() => {});
+    const fsTarget = activeCallModal || screenBox;
+    if (willEnter && !document.fullscreenElement && fsTarget.requestFullscreen) {
+      fsTarget.requestFullscreen().catch(() => {});
     } else if (!willEnter && document.fullscreenElement && document.exitFullscreen) {
       document.exitFullscreen().catch(() => {});
     }
@@ -7934,6 +7980,7 @@ async function toggleScreenShare() {
 
       isScreenSharing = true;
       if (shareBtn) shareBtn.classList.add('active-screen');
+      updateActiveCallLayoutMode(false);
       showToast('Ekran paylaşımı başlatıldı 🖥️');
     } catch (err) {
       console.warn('Ekran paylaşımı iptal:', err);
@@ -7951,6 +7998,7 @@ async function stopScreenShare() {
     screenStream = null;
   }
   isScreenSharing = false;
+  updateActiveCallLayoutMode(false);
 
   const shareBtn = document.getElementById('share-screen-btn');
   if (shareBtn) shareBtn.classList.remove('active-screen');
@@ -10040,6 +10088,7 @@ function setupEventListeners() {
     const fsBtn = document.getElementById('fullscreen-call-btn');
     if (screenBox && !document.fullscreenElement) {
       screenBox.classList.remove('fullscreen-call');
+      if (activeCallModal) activeCallModal.classList.remove('is-fullscreen');
       if (fsBtn) fsBtn.innerHTML = '<i class="fa-solid fa-expand"></i>';
     }
   });
