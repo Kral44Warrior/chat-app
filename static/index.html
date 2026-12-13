@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b141a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/static/icons/chat-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Chat - Anlık Sohbet</title>
+  <link rel="stylesheet" href="/static/style.css?v=20261206e">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="dark-theme">
+
+  <!-- Initial English Language Selector Modal -->
+  <div id="language-modal" class="modal-overlay language-modal-overlay" style="display: none;">
+    <div class="call-card language-card">
+      <button type="button" class="icon-btn close-btn-sm lang-close-btn" id="close-language-modal-btn" style="display: none;" title="Close">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <div class="lang-header">
+        <div class="lang-globe-badge"><i class="fa-solid fa-globe"></i></div>
+        <h2>Choose Your Language</h2>
+        <p>Please select your preferred language to continue</p>
+      </div>
+      <div class="lang-grid" id="language-grid">
+        <button type="button" class="lang-option-card" data-lang="en">
+          <span class="lang-flag lang-code-badge">EN</span>
+          <div class="lang-names"><strong>English</strong><small>English</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="tr">
+          <span class="lang-flag lang-code-badge">TR</span>
+          <div class="lang-names"><strong>Türkçe</strong><small>Turkish</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="ar">
+          <span class="lang-flag lang-code-badge">AR</span>
+          <div class="lang-names"><strong>العربية</strong><small>Arabic</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="fa">
+          <span class="lang-flag lang-code-badge">FA</span>
+          <div class="lang-names"><strong>فارسی</strong><small>Persian</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="de">
+          <span class="lang-flag lang-code-badge">DE</span>
+          <div class="lang-names"><strong>Deutsch</strong><small>German</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="fr">
+          <span class="lang-flag lang-code-badge">FR</span>
+          <div class="lang-names"><strong>Français</strong><small>French</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="zh">
+          <span class="lang-flag lang-code-badge">ZH</span>
+          <div class="lang-names"><strong>中文</strong><small>Chinese</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="hi">
+          <span class="lang-flag lang-code-badge">HI</span>
+          <div class="lang-names"><strong>हिन्दी</strong><small>Hindi</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="ku">
+          <span class="lang-flag lang-code-badge">KU</span>
+          <div class="lang-names"><strong>Kurmancî</strong><small>Kurmanji</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="ckb">
+          <span class="lang-flag lang-code-badge">CKB</span>
+          <div class="lang-names"><strong>سۆرانی</strong><small>Sorani</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="zza">
+          <span class="lang-flag lang-code-badge">ZZA</span>
+          <div class="lang-names"><strong>Zazakî</strong><small>Zazaki</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="pt">
+          <span class="lang-flag lang-code-badge">PT</span>
+          <div class="lang-names"><strong>Português</strong><small>Portuguese</small></div>
+        </button>
+        <button type="button" class="lang-option-card" data-lang="es">
+          <span class="lang-flag lang-code-badge">ES</span>
+          <div class="lang-names"><strong>Español</strong><small>Spanish</small></div>
+        </button>
+        <button type="button" class="lang-flag-wrap lang-option-card" data-lang="ru">
+          <span class="lang-flag lang-code-badge">RU</span>
+          <div class="lang-names"><strong>Русский</strong><small>Russian</small></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Login Modal -->
+  <div id="login-modal" class="modal-overlay">
+    <div class="login-card" style="position: relative;">
+      <button type="button" class="login-lang-btn" id="login-lang-btn" title="Change Language">
+        <i class="fa-solid fa-globe"></i> <span data-i18n="lang_short">Language</span>
+      </button>
+      <div class="login-header">
+        <div class="brand-logo">
+          <i class="fa-solid fa-comments"></i>
+        </div>
+        <h2 data-i18n="login_title">Welcome to Chat</h2>
+        <p data-i18n="login_subtitle">Real-time chat, voice &amp; video calls</p>
+      </div>
+      <form id="login-form">
+        <div class="form-group">
+          <label for="username-input" data-i18n="login_username_label">Your Username &amp; Unique ID</label>
+          <div class="id-input-wrap">
+            <div class="input-with-icon" style="flex: 1;">
+              <i class="fa-solid fa-user"></i>
+              <input type="text" id="username-input" placeholder="e.g. Alex, Furkan, Maya..." data-i18n-placeholder="login_username_placeholder" maxlength="20" required autofocus>
+            </div>
+            <div class="user-id-chip" title="Your Unique ID Tag">
+              <span class="hash-symbol">#</span>
+              <input type="text" id="user-tag-input" maxlength="4" placeholder="4401" title="You can set a custom 4-digit ID">
+              <button type="button" id="random-tag-btn" class="icon-btn-chip" title="Generate Random ID">
+                <i class="fa-solid fa-dice"></i>
+              </button>
+            </div>
+          </div>
+          <small style="display:block; margin-top:6px; color:var(--text-muted); font-size:11px;" data-i18n="login_id_hint">
+            Every user gets a unique ID like #1042 so friends can easily find you.
+          </small>
+        </div>
+        <div class="form-group">
+          <label data-i18n="login_color_label">Choose Avatar Color</label>
+          <div class="avatar-colors" id="avatar-colors">
+            <span class="color-dot active" data-color="#00a884" style="background:#00a884"></span>
+            <span class="color-dot" data-color="#10b981" style="background:#10b981"></span>
+            <span class="color-dot" data-color="#14b8a6" style="background:#14b8a6"></span>
+            <span class="color-dot" data-color="#06b6d4" style="background:#06b6d4"></span>
+            <span class="color-dot" data-color="#0ea5e9" style="background:#0ea5e9"></span>
+            <span class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></span>
+            <span class="color-dot" data-color="#6366f1" style="background:#6366f1"></span>
+            <span class="color-dot" data-color="#8b5cf6" style="background:#8b5cf6"></span>
+            <span class="color-dot" data-color="#a855f7" style="background:#a855f7"></span>
+            <span class="color-dot" data-color="#ec4899" style="background:#ec4899"></span>
+            <span class="color-dot" data-color="#f43f5e" style="background:#f43f5e"></span>
+            <span class="color-dot" data-color="#ef4444" style="background:#ef4444"></span>
+            <span class="color-dot" data-color="#f97316" style="background:#f97316"></span>
+            <span class="color-dot" data-color="#f59e0b" style="background:#f59e0b"></span>
+            <span class="color-dot" data-color="#84cc16" style="background:#84cc16"></span>
+            <span class="color-dot" data-color="#64748b" style="background:#64748b"></span>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary w-100">
+          <span data-i18n="login_start_btn">Start Chatting</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Chat Container -->
+  <div class="app-layout right-panel-collapsed" id="app-layout" style="display: none;">
+
+    <!-- Column 1: Far-Left Modern Navigation Rail -->
+    <nav class="room-rail desktop-nav-sidebar" id="room-rail" aria-label="Ana Menü">
+      <div class="nav-brand-row">
+        <div class="rail-brand" title="Chat">
+          <i class="fa-solid fa-comments"></i>
+        </div>
+        <span class="nav-brand-title">Chat</span>
+      </div>
+
+      <div class="nav-menu-list">
+        <button type="button" class="nav-menu-btn active" id="nav-chats-btn" title="Sohbetler">
+          <i class="fa-solid fa-message"></i>
+          <span data-i18n="nav_chats">Sohbetler</span>
+          <span class="nav-pill-badge" id="nav-unread-pill" style="display: none;">0</span>
+        </button>
+        <button type="button" class="nav-menu-btn" id="nav-rooms-btn" title="Sunucular">
+          <i class="fa-solid fa-server"></i>
+          <span data-i18n="nav_groups">Sunucular</span>
+        </button>
+        <button type="button" class="nav-menu-btn" id="nav-people-btn" title="Kişiler">
+          <i class="fa-solid fa-users"></i>
+          <span data-i18n="nav_people">Kişiler</span>
+          <span class="nav-pill-badge subtle" id="nav-online-pill">0</span>
+        </button>
+        <button type="button" class="rail-action-btn nav-menu-btn" id="rail-friends-btn" title="Arkadaşlar & İstekler">
+          <i class="fa-solid fa-user-plus"></i>
+          <span>Arkadaşlar</span>
+          <span class="nav-pill-badge" id="friends-req-badge" style="display: none;">0</span>
+        </button>
+        <button type="button" class="rail-action-btn rail-add-btn nav-menu-btn" id="rail-add-room-btn" title="Sunucu / Grup Kur">
+          <i class="fa-solid fa-plus"></i>
+          <span data-i18n="nav_create_room">Sunucu Kur</span>
+        </button>
+        <button type="button" class="rail-action-btn nav-menu-btn" id="rail-theme-btn" title="Tema & Ayarlar">
+          <i class="fa-solid fa-gear"></i>
+          <span data-i18n="nav_settings">Ayarlar</span>
+        </button>
+      </div>
+
+      <!-- Hidden compatibility container for room icons -->
+      <div class="rail-rooms-list" id="rail-rooms-list" style="display: none;"></div>
+      <div class="rail-spacer"></div>
+
+      <!-- Bottom Pinned User Profile Bar -->
+      <div class="nav-profile-footer">
+        <div class="my-profile" id="open-profile-btn" title="Profil Fotoğrafı ve Durumu Düzenle">
+          <div class="avatar my-avatar" id="my-avatar">U</div>
+          <div class="my-info">
+            <div class="my-name-row">
+              <span class="my-name" id="my-name-display">Kullanıcı</span>
+              <span class="my-tag-pill" id="my-tag-display" title="ID'yi Kopyala">#4401 <i class="fa-regular fa-copy"></i></span>
+            </div>
+            <span class="my-status"><span class="status-indicator online" id="my-status-dot"></span> <span id="my-status-text">Müsait</span> <i class="fa-solid fa-pen profile-edit-hint"></i></span>
+            <span class="my-twitch-badge" id="my-twitch-badge" style="display: none;"></span>
+          </div>
+        </div>
+        <div class="sidebar-actions nav-footer-actions">
+          <button class="icon-btn" id="edit-profile-btn" title="Profil & Durum Düzenle">
+            <i class="fa-solid fa-user-pen"></i>
+          </button>
+          <button class="icon-btn" id="theme-toggle" title="Koyu / Açık Geçiş">
+            <i class="fa-solid fa-moon"></i>
+          </button>
+          <button class="icon-btn" id="logout-btn" title="Çıkış Yap">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Column 2: Chat List, Stories & Voice Channel -->
+    <aside class="sidebar" id="sidebar">
+      <div class="mobile-sidebar-top">
+        <div class="mobile-brand-chip">
+          <span class="mobile-brand-icon"><i class="fa-solid fa-comments"></i></span>
+          <strong>Chat</strong>
+        </div>
+        <div class="mobile-top-actions">
+          <button type="button" class="icon-btn" onclick="document.getElementById('theme-toggle').click()" title="Koyu / Açık">
+            <i class="fa-solid fa-circle-half-stroke"></i>
+          </button>
+          <button type="button" class="icon-btn" onclick="document.getElementById('rail-add-room-btn').click()" title="Özel Oda Kur">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+          <button type="button" class="icon-btn" onclick="document.getElementById('logout-btn').click()" title="Çıkış">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Theme Bar -->
+      <div class="search-box-wrap">
+        <div class="search-box-row">
+          <div class="search-box" style="flex:1;">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="chat-search" placeholder="Sohbet veya kişi ara..." data-i18n-placeholder="search_placeholder">
+          </div>
+          <button type="button" class="theme-pill-btn" id="open-theme-btn" title="Tema Seç">
+            <i class="fa-solid fa-sliders"></i>
+          </button>
+          <button type="button" class="theme-pill-btn add-room-mini-btn" id="sidebar-add-room-btn" title="Özel Oda Kur">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+        </div>
+        <div class="sidebar-filter-pills" id="sidebar-filter-pills">
+          <button type="button" class="sf-pill active" data-sf="all">Tümü</button>
+          <button type="button" class="sf-pill" data-sf="rooms">Odalar</button>
+          <button type="button" class="sf-pill" data-sf="users">Kişiler</button>
+        </div>
+      </div>
+
+      <!-- Horizontal Stories / Online Circles Strip -->
+      <div class="stories-bar" id="stories-bar">
+        <button type="button" class="story-item add-story" id="stories-add-status-btn" title="Durumunu Güncelle">
+          <div class="story-ring add"><i class="fa-solid fa-plus"></i></div>
+          <span data-i18n="add_status">Durum Ekle</span>
+        </button>
+        <div class="stories-list" id="stories-list"></div>
+      </div>
+
+      <!-- Discord-Style Voice Channel Box -->
+      <div class="voice-channel-box" id="voice-channel-box" style="display: none;">
+        <div class="voice-channel-header">
+          <div class="voice-channel-title-wrap">
+            <i class="fa-solid fa-volume-high"></i>
+            <span id="voice-channel-title">Sesli Kanal</span>
+          </div>
+          <span class="voice-channel-count" id="voice-channel-count">0 kişi</span>
+        </div>
+        <div class="voice-channel-members" id="voice-channel-members">
+          <span class="voice-empty-hint" data-i18n="voice_empty">Sesli odada kimse yok, ilk sen katıl!</span>
+        </div>
+        <div class="voice-channel-actions">
+          <button type="button" class="voice-join-btn" id="voice-join-btn">
+            <i class="fa-solid fa-headphones"></i> <span data-i18n="voice_join">Sesliye Katıl</span>
+          </button>
+          <div class="voice-active-controls" id="voice-active-controls" style="display: none;">
+            <button type="button" class="voice-ctrl-icon-btn" id="voice-mute-btn" title="Mikrofonu Kapat / Aç">
+              <i class="fa-solid fa-microphone"></i>
+            </button>
+            <button type="button" class="voice-ctrl-icon-btn" id="voice-deafen-btn" title="Sesi Kapat / Aç (Sağırlaştır)">
+              <i class="fa-solid fa-headphones"></i>
+            </button>
+            <button type="button" class="voice-ctrl-icon-btn danger" id="voice-leave-btn" title="Sesli Kanaldan Ayrıl">
+              <i class="fa-solid fa-phone-slash"></i> <span data-i18n="voice_leave">Ayrıl</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unified Chat List (Rooms + Online Friends) -->
+      <div class="sidebar-content">
+        <div class="sidebar-section-title" id="rooms-section-title">
+          <span><i class="fa-solid fa-comments"></i> <span data-i18n="rooms_groups">Odalar & Gruplar</span></span>
+        </div>
+        <div class="chat-list" id="rooms-list">
+          <!-- Dynamic Rooms -->
+        </div>
+
+        <div class="sidebar-section-title" id="users-section-title">
+          <span><i class="fa-solid fa-users"></i> <span data-i18n="online_people">Çevrimiçi Kişiler</span> (<span id="online-count">0</span>)</span>
+        </div>
+        <div class="chat-list" id="users-list">
+          <!-- Dynamic Users -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- Chat Area -->
+    <main class="chat-area" id="chat-area">
+      <!-- Mobile Back Button & Chat Header -->
+      <header class="chat-header">
+        <button class="icon-btn mobile-back-btn" id="mobile-back-btn" title="Geri Dön">
+          <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        <div class="active-chat-info">
+          <div class="avatar active-avatar" id="active-chat-avatar"><i class="fa-solid fa-comments"></i></div>
+          <div class="details">
+            <h3 id="active-chat-title">Sohbet Seçin</h3>
+            <p id="active-chat-status">Bir sunucu kurun veya sohbet seçin</p>
+          </div>
+        </div>
+        <div class="chat-header-actions">
+          <button class="icon-btn" id="invite-member-btn" title="Üye Davet Et" style="display: none;">
+            <i class="fa-solid fa-user-plus"></i>
+          </button>
+          <button class="icon-btn server-bots-header-btn" id="server-bots-btn" title="Sunucu Botları & Ayarlar" style="display: none;">
+            <i class="fa-solid fa-robot"></i>
+            <span class="header-bot-badge" id="server-bots-badge" style="display: none;">0</span>
+          </button>
+          <button class="icon-btn" id="copy-invite-btn" title="Oda Davet Linkini Kopyala" style="display: none;">
+            <i class="fa-solid fa-link"></i>
+          </button>
+          <button class="icon-btn danger-header-btn" id="delete-room-btn" title="Grubu / Sunucuyu Sil" style="display: none;">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+          <button class="icon-btn" id="edit-subchannel-btn" title="Alt Kanalı Düzenle" style="display: none;">
+            <i class="fa-solid fa-sliders"></i>
+          </button>
+          <button class="icon-btn" id="header-voice-btn" title="Sesli Kanala Katıl">
+            <i class="fa-solid fa-volume-high"></i>
+          </button>
+          <button class="icon-btn" id="watch-together-btn" title="Birlikte İzle">
+            <i class="fa-solid fa-tv"></i>
+          </button>
+          <button class="icon-btn" id="voice-call-btn" title="Sesli Arama Yap">
+            <i class="fa-solid fa-phone"></i>
+          </button>
+          <button class="icon-btn" id="video-call-btn" title="Görüntülü Arama Yap">
+            <i class="fa-solid fa-video"></i>
+          </button>
+          <button class="icon-btn" id="search-chat-btn" title="Mesajlarda Ara">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </button>
+          <button class="icon-btn" id="toggle-right-panel-btn" title="Detaylar">
+            <i class="fa-solid fa-ellipsis"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Notification Permission Banner -->
+      <div id="notif-permission-banner" class="notif-banner" style="display: none;">
+        <div class="notif-banner-content">
+          <i class="fa-solid fa-bell"></i>
+          <span data-i18n="notif_banner_text">Mesaj ve aramalarda anında ses ve bildirim almak için izin verin.</span>
+        </div>
+        <button id="enable-notif-btn" class="notif-enable-btn" data-i18n="notif_enable_btn">Bildirimleri Aç</button>
+      </div>
+
+      <!-- In-Chat Search Bar -->
+      <div class="in-chat-search-bar" id="in-chat-search-bar" style="display: none;">
+        <i class="fa-solid fa-magnifying-glass search-bar-icon"></i>
+        <input type="text" id="in-chat-search-input" placeholder="Bu sohbette mesaj ara..." data-i18n-placeholder="search_in_chat">
+        <span id="search-result-count" class="search-count"></span>
+        <button class="icon-btn close-search-btn" id="close-in-chat-search" title="Aramayı Kapat">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Pinned Message Banner -->
+      <div class="pinned-banner" id="pinned-banner" style="display: none;">
+        <div class="pinned-banner-body" id="pinned-banner-click" title="Sabitlenen mesaja git">
+          <i class="fa-solid fa-thumbtack pinned-icon"></i>
+          <div class="pinned-text-wrap">
+            <span class="pinned-label" id="pinned-sender-label">Sabitlenen Mesaj</span>
+            <p id="pinned-preview-text">Mesaj...</p>
+          </div>
+        </div>
+        <button class="icon-btn close-pin-btn" id="unpin-banner-btn" title="Sabitlemeyi Kaldır">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Sub-Channel Dedicated Workspace Stage -->
+      <section class="subchannel-workspace" id="subchannel-workspace" style="display: none;">
+        <!-- Poll Room Workspace -->
+        <div class="sub-ws-panel sub-poll-workspace" id="sub-poll-workspace" style="display: none;">
+          <div class="sub-ws-header">
+            <div class="sub-ws-title-group">
+              <span class="sub-ws-badge poll"><i class="fa-solid fa-square-poll-vertical"></i></span>
+              <div>
+                <h4 id="sub-poll-title">Anket Odası</h4>
+                <small id="sub-poll-sub">Sadece bu gruba özel oylamalar • <span id="sub-poll-count">0</span> anket</small>
+              </div>
+            </div>
+            <div class="sub-ws-actions">
+              <div class="sub-poll-filter-pills">
+                <button type="button" class="sub-filter-pill active" id="sub-poll-filter-all" data-poll-filter="all">Tümü</button>
+                <button type="button" class="sub-filter-pill" id="sub-poll-filter-only" data-poll-filter="polls">Sadece Anketler</button>
+              </div>
+              <button type="button" class="btn-primary sub-ws-cta" id="sub-new-poll-btn">
+                <i class="fa-solid fa-plus"></i> Yeni Anket Aç
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Netflix / Cinema Watch & Screen Share Workspace -->
+        <div class="sub-ws-panel sub-cinema-workspace" id="sub-cinema-workspace" style="display: none;">
+          <div class="sub-ws-header">
+            <div class="sub-ws-title-group">
+              <span class="sub-ws-badge netflix"><i class="fa-solid fa-film"></i></span>
+              <div>
+                <h4 id="sub-cinema-title">Sinema &amp; İzleme Odası</h4>
+                <small id="sub-cinema-sub">Ekran paylaşımı ile Netflix izle veya YouTube / Twitch senkronize et</small>
+              </div>
+            </div>
+            <div class="sub-ws-actions">
+              <button type="button" class="sub-mini-btn" id="sub-cinema-voice-btn" title="Sesli sohbete bağlan">
+                <i class="fa-solid fa-headphones"></i> <span>Sesliye Katıl</span>
+              </button>
+              <button type="button" class="sub-mini-btn" id="sub-cinema-collapse-btn" title="Paneli Küçült / Genişlet">
+                <i class="fa-solid fa-chevron-up"></i>
+              </button>
+            </div>
+          </div>
+          <div class="sub-cinema-body" id="sub-cinema-body">
+            <div class="sub-cinema-tabs">
+              <button type="button" class="sub-cinema-tab active" data-cinema-tab="screen">
+                <i class="fa-solid fa-display"></i> Ekran Paylaşımı (Netflix / Film)
+              </button>
+              <button type="button" class="sub-cinema-tab" data-cinema-tab="watch">
+                <i class="fa-brands fa-youtube"></i> Birlikte İzle (YouTube / Twitch)
+              </button>
+              <button type="button" class="sub-cinema-tab" data-cinema-tab="links">
+                <i class="fa-solid fa-link"></i> Netflix &amp; Platform Linkleri
+              </button>
+            </div>
+
+            <!-- Tab 1: Group WebRTC Screen Share -->
+            <div class="sub-cinema-pane active" id="cinema-pane-screen">
+              <div class="cinema-screen-stage" id="cinema-screen-stage">
+                <video id="cinema-screen-video" autoplay playsinline></video>
+                <div class="cinema-screen-placeholder" id="cinema-screen-placeholder">
+                  <div class="cinema-netflix-emblem"><svg class="netflix-n-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#B1060F" d="M5 2h4.2l.2 20H5z"/><path fill="#B1060F" d="M14.8 2H19v20h-4.2z"/><path fill="#E50914" d="M5 2h4.2L19 22h-4.2z"/></svg></div>
+                  <h5>Netflix veya Masaüstü Ekranını Gruba Yayınla</h5>
+                  <p>Tarayıcından Netflix sekmesini <strong>"Sekme sesini de paylaş"</strong> seçeneğiyle paylaşarak gruptaki herkesle aynı anda film / dizi izleyebilirsin.</p>
+                </div>
+                <div class="cinema-screen-overlay-top" id="cinema-screen-overlay" style="display: none;">
+                  <span class="cinema-live-badge"><span class="live-dot"></span> CANLI EKRAN YAYINI</span>
+                  <span class="cinema-host-pill" id="cinema-host-pill">Yayıncı</span>
+                  <span class="cinema-viewers-pill" id="cinema-viewers-pill"><i class="fa-solid fa-eye"></i> 0 izleyici</span>
+                </div>
+              </div>
+              <div class="cinema-screen-controls">
+                <button type="button" class="btn-primary cinema-ctrl-btn" id="cinema-share-start-btn">
+                  <i class="fa-solid fa-display"></i> Ekranımı Paylaş
+                </button>
+                <button type="button" class="feature-btn-danger-outline cinema-ctrl-btn" id="cinema-share-stop-btn" style="display: none;">
+                  <i class="fa-solid fa-stop"></i> Yayını Durdur
+                </button>
+                <button type="button" class="btn-primary cinema-ctrl-btn" id="cinema-watch-join-btn" style="display: none;">
+                  <i class="fa-solid fa-play"></i> Yayını İzle
+                </button>
+                <button type="button" class="feature-btn-secondary cinema-ctrl-btn" id="cinema-watch-leave-btn" style="display: none;">
+                  <i class="fa-solid fa-eye-slash"></i> İzlemeyi Bırak
+                </button>
+                <button type="button" class="feature-btn-secondary cinema-ctrl-btn" id="cinema-screen-mute-btn" style="display: none;">
+                  <i class="fa-solid fa-volume-high"></i> Sesi Kapat
+                </button>
+                <button type="button" class="feature-btn-secondary cinema-ctrl-btn" id="cinema-screen-fs-btn" style="display: none;">
+                  <i class="fa-solid fa-expand"></i> Tam Ekran
+                </button>
+                <a class="feature-btn-secondary cinema-netflix-open-link" id="cinema-quick-open-link" href="https://www.netflix.com" target="_blank" rel="noopener noreferrer">
+                  <svg class="netflix-n-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#B1060F" d="M5 2h4.2l.2 20H5z"/><path fill="#B1060F" d="M14.8 2H19v20h-4.2z"/><path fill="#E50914" d="M5 2h4.2L19 22h-4.2z"/></svg> Netflix'i Aç
+                </a>
+              </div>
+            </div>
+
+            <!-- Tab 2: Info shortcut for Watch Together -->
+            <div class="sub-cinema-pane" id="cinema-pane-watch" style="display: none;">
+              <div class="cinema-watch-bridge">
+                <i class="fa-solid fa-tv"></i>
+                <div>
+                  <strong>Senkronize YouTube, Twitch ve Direkt Video Odası</strong>
+                  <p>Aşağıdaki Birlikte İzle panelinden video veya Twitch kanalı başlatın; gruptaki herkes anlık olarak aynı saniyede izlesin.</p>
+                </div>
+                <button type="button" class="btn-primary" id="cinema-open-watch-panel-btn">
+                  <i class="fa-solid fa-play"></i> Yayın Başlat / Aç
+                </button>
+              </div>
+            </div>
+
+            <!-- Tab 3: Netflix & Platform Links Board -->
+            <div class="sub-cinema-pane" id="cinema-pane-links" style="display: none;">
+              <div class="sub-configured-link-card" id="cinema-main-link-card" style="display: none;"></div>
+              <div class="sub-links-list" id="cinema-links-list"></div>
+              <div class="sub-link-add-form" id="cinema-link-add-form">
+                <input type="text" id="cinema-link-title-input" class="feature-input" placeholder="Başlık (ör: Stranger Things 5. Sezon)" maxlength="80">
+                <input type="text" id="cinema-link-url-input" class="feature-input" placeholder="https://www.netflix.com/title/..." maxlength="400">
+                <button type="button" class="btn-primary" id="cinema-link-add-btn"><i class="fa-solid fa-plus"></i> Ekle</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Facebook / Social Link Hub Workspace -->
+        <div class="sub-ws-panel sub-social-workspace" id="sub-social-workspace" style="display: none;">
+          <div class="sub-ws-header">
+            <div class="sub-ws-title-group">
+              <span class="sub-ws-badge facebook" id="sub-social-badge"><i class="fa-brands fa-facebook"></i></span>
+              <div>
+                <h4 id="sub-social-title">Facebook &amp; Sosyal Odası</h4>
+                <small id="sub-social-sub">Gruba özel sosyal medya bağlantıları ve sabitlenen paylaşımlar</small>
+              </div>
+            </div>
+            <div class="sub-ws-actions">
+              <a class="btn-primary sub-ws-cta" id="sub-social-primary-link" href="https://www.facebook.com" target="_blank" rel="noopener noreferrer" style="display: none;">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> <span id="sub-social-open-label">Facebook'ta Aç</span>
+              </a>
+              <button type="button" class="sub-mini-btn" id="sub-social-embed-toggle" style="display: none;" title="Herkese açık Facebook sayfa/gönderi önizlemesi">
+                <i class="fa-solid fa-window-maximize"></i> <span>Önizleme</span>
+              </button>
+              <button type="button" class="sub-mini-btn" id="sub-social-collapse-btn" title="Paneli Küçült / Genişlet">
+                <i class="fa-solid fa-chevron-up"></i>
+              </button>
+            </div>
+          </div>
+          <div class="sub-social-body" id="sub-social-body">
+            <div class="sub-social-note" id="sub-social-note" style="display: none;"></div>
+            <div class="sub-social-embed-wrap" id="sub-social-embed-wrap" style="display: none;">
+              <iframe id="sub-social-embed-iframe" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
+              <small class="sub-embed-hint">Not: Özel gruplar veya giriş gerektiren Facebook sayfaları güvenlik nedeniyle tarayıcı içinde gömülmeyebilir; bu durumda üstteki "Aç" butonunu kullanın.</small>
+            </div>
+            <div class="sub-links-list" id="sub-social-links-list"></div>
+            <div class="sub-link-add-form" id="sub-social-link-add-form">
+              <input type="text" id="social-link-title-input" class="feature-input" placeholder="Başlık (ör: Grup Facebook Sayfası)" maxlength="80">
+              <input type="text" id="social-link-url-input" class="feature-input" placeholder="https://www.facebook.com/..." maxlength="400">
+              <button type="button" class="btn-primary" id="social-link-add-btn"><i class="fa-solid fa-plus"></i> Ekle</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dedicated Voice Room Workspace -->
+        <div class="sub-ws-panel sub-voice-workspace" id="sub-voice-workspace" style="display: none;">
+          <div class="sub-ws-header">
+            <div class="sub-ws-title-group">
+              <span class="sub-ws-badge voice"><i class="fa-solid fa-volume-high"></i></span>
+              <div>
+                <h4 id="sub-voice-title">Sesli Oda</h4>
+                <small id="sub-voice-sub">Gruba özel sesli sohbet ve ekran paylaşımı</small>
+              </div>
+            </div>
+            <div class="sub-ws-actions">
+              <button type="button" class="btn-primary sub-ws-cta" id="sub-voice-join-btn">
+                <i class="fa-solid fa-headphones"></i> Sesliye Katıl
+              </button>
+              <button type="button" class="feature-btn-secondary" id="sub-voice-mute-btn" style="display: none;">
+                <i class="fa-solid fa-microphone"></i> Mikrofon
+              </button>
+              <button type="button" class="feature-btn-secondary" id="sub-voice-deafen-btn" style="display: none;">
+                <i class="fa-solid fa-headphones"></i> Kulaklık
+              </button>
+              <button type="button" class="feature-btn-secondary" id="sub-voice-share-btn">
+                <i class="fa-solid fa-display"></i> Ekran Paylaş
+              </button>
+              <button type="button" class="feature-btn-danger-outline" id="sub-voice-leave-btn" style="display: none;">
+                <i class="fa-solid fa-phone-slash"></i> Ayrıl
+              </button>
+            </div>
+          </div>
+          <div class="sub-voice-members-grid" id="sub-voice-members-grid"></div>
+          <div class="sub-voice-screen-preview" id="sub-voice-screen-preview" style="display: none;">
+            <video id="sub-voice-screen-video" autoplay playsinline></video>
+            <div class="sub-voice-screen-bar">
+              <span id="sub-voice-screen-label"><span class="live-dot"></span> Ekran Paylaşımı</span>
+              <div>
+                <button type="button" class="sub-mini-btn" id="sub-voice-watch-join-btn" style="display: none;"><i class="fa-solid fa-play"></i> İzle</button>
+                <button type="button" class="sub-mini-btn" id="sub-voice-share-stop-btn" style="display: none;"><i class="fa-solid fa-stop"></i> Durdur</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Watch Together Panel (YouTube / Video Odası) -->
+      <div class="watch-together-panel" id="watch-together-panel" style="display: none;">
+        <div class="watch-top-bar">
+          <div class="watch-title-wrap">
+            <i class="fa-solid fa-tv"></i>
+            <span>Birlikte İzle</span>
+            <span class="watch-sync-badge" id="watch-sync-status">Hazır</span>
+          </div>
+          <div class="watch-top-actions">
+            <button class="watch-mini-btn" id="watch-expand-btn" title="Sinema Boyutu">
+              <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+            </button>
+            <button class="watch-mini-btn" id="watch-minimize-btn" title="Paneli Gizle">
+              <i class="fa-solid fa-chevron-up"></i>
+            </button>
+            <button class="watch-mini-btn danger" id="watch-close-all-btn" title="Yayınımı Kapat">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+        <div class="watch-streams-bar" id="watch-streams-bar">
+          <div class="watch-streams-list" id="watch-streams-list"></div>
+          <button type="button" class="watch-new-stream-btn" id="watch-new-stream-btn" title="Kendi Yayınını Başlat">
+            <i class="fa-solid fa-plus"></i> Yayın Aç
+          </button>
+        </div>
+        <div class="watch-url-bar" id="watch-url-bar">
+          <input type="text" id="watch-url-input" placeholder="YouTube veya video linki yapıştır (youtube.com/watch?v=...)">
+          <button class="watch-load-btn" id="watch-load-btn">
+            <i class="fa-solid fa-play"></i> Yayınla
+          </button>
+        </div>
+        <div class="watch-player-wrap" id="watch-player-wrap">
+          <div id="watch-yt-placeholder" class="watch-empty-state">
+            <i class="fa-brands fa-youtube"></i>
+            <p>Yukarıya YouTube linki yapıştırıp Yayınla'ya bas; herkes izleyebilsin ve yayını sadece sen yönet!</p>
+          </div>
+          <div id="yt-player-container"></div>
+          <video id="watch-direct-video" playsinline style="display:none; width:100%; height:100%; background:#000;"></video>
+          <div id="watch-viewer-shield" class="watch-viewer-shield" style="display: none;" title="Yayın kontrolü sadece yayını açan kişiye aittir"></div>
+        </div>
+        <div class="watch-controls-row" id="watch-host-controls">
+          <button class="watch-ctrl-btn" id="watch-back10-btn" title="10 saniye geri">
+            <i class="fa-solid fa-rotate-left"></i> 10sn
+          </button>
+          <button class="watch-ctrl-btn primary" id="watch-playpause-btn" title="Oynat / Duraklat">
+            <i class="fa-solid fa-play"></i> Oynat / Durdur
+          </button>
+          <button class="watch-ctrl-btn" id="watch-fwd10-btn" title="10 saniye ileri">
+            10sn <i class="fa-solid fa-rotate-right"></i>
+          </button>
+          <button class="watch-ctrl-btn" id="watch-sync-now-btn" title="Saniyeyi Herkesle Eşitle">
+            <i class="fa-solid fa-arrows-rotate"></i> Eşitle
+          </button>
+        </div>
+        <div class="watch-viewer-bar" id="watch-viewer-bar" style="display: none;">
+          <span class="watch-viewer-label" id="watch-viewer-label"><i class="fa-solid fa-eye"></i> İzleyici Modu • Kontrol sadece yayıncıda</span>
+          <div class="watch-viewer-actions">
+            <button type="button" class="watch-ctrl-btn" id="watch-viewer-mute-btn" title="Sesi Aç / Kapat">
+              <i class="fa-solid fa-volume-high"></i> Ses
+            </button>
+            <button type="button" class="watch-ctrl-btn" id="watch-viewer-resync-btn" title="Yayıncının Anlık Saniyesine Eşitle">
+              <i class="fa-solid fa-arrows-rotate"></i> Yayına Eşitle
+            </button>
+            <button type="button" class="watch-ctrl-btn primary" id="watch-viewer-own-btn" title="Kendi Yayınını Başlat">
+              <i class="fa-solid fa-plus"></i> Yayın Aç
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Message History Container -->
+      <div class="messages-container" id="messages-container">
+        <div class="welcome-box">
+          <div class="welcome-icon"><i class="fa-solid fa-comments"></i></div>
+          <h3>Sohbete Hoş Geldiniz!</h3>
+          <p>Mesajlaşmaya başlamak için aşağıdan ilk mesajınızı yazın.</p>
+        </div>
+        <!-- Messages injected here -->
+      </div>
+
+      <!-- Typing Indicator -->
+      <div class="typing-bar" id="typing-bar" style="display: none;">
+        <span class="typing-dots">
+          <span></span><span></span><span></span>
+        </span>
+        <span id="typing-text">Biri yazıyor...</span>
+      </div>
+
+      <!-- Reply Banner -->
+      <div class="reply-banner" id="reply-banner" style="display: none;">
+        <div class="reply-content">
+          <i class="fa-solid fa-reply"></i>
+          <div class="reply-text-wrap">
+            <strong id="reply-sender">Kullanıcı</strong>
+            <p id="reply-preview">Mesaj metni...</p>
+          </div>
+        </div>
+        <button class="icon-btn close-reply-btn" id="cancel-reply-btn">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Edit Message Banner -->
+      <div class="reply-banner edit-mode-banner" id="edit-banner" style="display: none;">
+        <div class="reply-content">
+          <i class="fa-solid fa-pen"></i>
+          <div class="reply-text-wrap">
+            <strong>Mesajı Düzenle</strong>
+            <p id="edit-preview">Mesaj metni...</p>
+          </div>
+        </div>
+        <button class="icon-btn close-reply-btn" id="cancel-edit-btn">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Active Server Bots Quick Dock -->
+      <div class="room-bots-dock" id="room-bots-dock" style="display: none;"></div>
+
+      <!-- Input Bar -->
+      <footer class="chat-input-bar">
+        <!-- Plus Tools Menu Button -->
+        <button class="icon-btn" id="tools-btn" title="Anket, Mini Oyun, Birlikte İzle, Konum">
+          <i class="fa-solid fa-circle-plus"></i>
+        </button>
+
+        <!-- Attachment Button -->
+        <button class="icon-btn" id="attach-btn" title="Dosya, PDF, APK veya Medya Gönder">
+          <i class="fa-solid fa-paperclip"></i>
+        </button>
+        <input type="file" id="file-input" style="display:none;" accept="image/*,audio/*,video/*,.pdf,.apk,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.json">
+
+        <!-- Message Textarea -->
+        <div class="input-wrapper">
+          <textarea id="message-input" rows="1" placeholder="Mesaj yazın..." data-i18n-placeholder="type_message" maxlength="2000"></textarea>
+        </div>
+
+        <!-- Unified Emoji / GIF / Sticker Button -->
+        <button class="icon-btn" id="emoji-btn" title="Emoji, GIF & Sticker">
+          <i class="fa-regular fa-face-smile"></i>
+        </button>
+
+        <!-- Voice Record Button -->
+        <button class="icon-btn voice-btn" id="voice-btn" title="Ses Kaydı Gönder">
+          <i class="fa-solid fa-microphone"></i>
+        </button>
+
+        <!-- Send Button -->
+        <button class="icon-btn send-btn" id="send-btn" title="Gönder">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </footer>
+
+      <!-- Tools Popover Menu -->
+      <div class="tools-menu-popover" id="tools-menu" style="display: none;">
+        <button class="tools-menu-item" id="open-file-menu-btn">
+          <span class="tools-icon file"><i class="fa-solid fa-file-arrow-up"></i></span>
+          <div>
+            <strong>Dosya / PDF / APK</strong>
+            <small>Belge, APK veya arşiv gönder</small>
+          </div>
+        </button>
+        <button class="tools-menu-item" id="open-poll-modal-btn">
+          <span class="tools-icon poll"><i class="fa-solid fa-square-poll-vertical"></i></span>
+          <div>
+            <strong data-i18n="tool_poll">Anket Oluştur</strong>
+            <small data-i18n="tool_poll_sub">Odada oylama başlat</small>
+          </div>
+        </button>
+        <button class="tools-menu-item" id="open-game-modal-btn">
+          <span class="tools-icon game"><i class="fa-solid fa-gamepad"></i></span>
+          <div>
+            <strong data-i18n="tool_games">Mini Oyun Başlat</strong>
+            <small data-i18n="tool_games_sub">XOX, Taş-Kağıt-Makas, Kelime</small>
+          </div>
+        </button>
+        <button class="tools-menu-item" id="open-watch-menu-btn">
+          <span class="tools-icon watch"><i class="fa-solid fa-tv"></i></span>
+          <div>
+            <strong data-i18n="tool_watch">Birlikte İzle</strong>
+            <small data-i18n="tool_watch_sub">Senkronize YouTube izle</small>
+          </div>
+        </button>
+        <button class="tools-menu-item" id="open-gif-menu-btn">
+          <span class="tools-icon gif"><i class="fa-solid fa-photo-film"></i></span>
+          <div>
+            <strong data-i18n="tool_gif">GIF Gönder</strong>
+            <small data-i18n="tool_gif_sub">Eğlenceli animasyonlar</small>
+          </div>
+        </button>
+        <button class="tools-menu-item" id="share-location-btn">
+          <span class="tools-icon location"><i class="fa-solid fa-location-dot"></i></span>
+          <div>
+            <strong data-i18n="tool_location">Konum Paylaş</strong>
+            <small data-i18n="tool_location_sub">Mevcut konumunu gönder</small>
+          </div>
+        </button>
+      </div>
+
+      <!-- Voice Recording Bar (Hidden by default) -->
+      <div class="recording-bar" id="recording-bar" style="display: none;">
+        <div class="rec-indicator">
+          <span class="rec-dot"></span>
+          <span>Ses Kaydediliyor...</span>
+          <span id="rec-timer">00:00</span>
+        </div>
+        <div class="rec-actions">
+          <button class="btn-cancel-rec" id="cancel-rec-btn">
+            <i class="fa-solid fa-trash"></i> İptal
+          </button>
+          <button class="btn-send-rec" id="send-rec-btn">
+            <i class="fa-solid fa-paper-plane"></i> Gönder
+          </button>
+        </div>
+      </div>
+
+      <!-- Unified Emoji, GIF, Sticker & Favorites Picker -->
+      <div class="emoji-picker-container unified-media-picker" id="emoji-picker" style="display: none;">
+        <div class="media-picker-tabs" id="media-picker-tabs">
+          <button type="button" class="media-tab-btn active" data-media-tab="emoji"><i class="fa-regular fa-face-smile"></i><span>Emoji</span></button>
+          <button type="button" class="media-tab-btn" data-media-tab="gif"><i class="fa-solid fa-film"></i><span>GIF</span></button>
+          <button type="button" class="media-tab-btn" data-media-tab="sticker"><i class="fa-regular fa-note-sticky"></i><span>Sticker</span></button>
+          <button type="button" class="media-tab-btn" data-media-tab="favorites"><i class="fa-solid fa-star"></i><span>Favoriler</span><span class="fav-tab-badge" id="fav-media-count" style="display: none;">0</span></button>
+          <button type="button" class="icon-btn close-btn-sm" id="close-media-picker-btn" title="Kapat"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="media-picker-pane" id="picker-pane-emoji">
+          <div class="emoji-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="emoji-search-input" placeholder="Kategori veya emoji ara...">
+          </div>
+          <div class="emoji-nav-tabs" id="emoji-nav-tabs"></div>
+          <div class="emoji-scroll-content" id="emoji-scroll-content"></div>
+        </div>
+
+        <div class="media-picker-pane" id="picker-pane-gif" style="display: none;">
+          <div class="gif-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="gif-search-input" placeholder="GIF ara (kahkaha, dans, oyun...)">
+          </div>
+          <div class="gif-cat-chips" id="gif-cat-chips">
+            <button type="button" class="gif-cat-btn active" data-gif-cat="populer">Popüler</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="kahkaha">Kahkaha</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="alkis">Alkış</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="dans">Dans</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="kedi">Kedi</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="saskin">Şaşkın</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="ask">Aşk</button>
+            <button type="button" class="gif-cat-btn" data-gif-cat="oyun">Oyun</button>
+          </div>
+          <div class="gif-grid" id="gif-grid"></div>
+        </div>
+
+        <div class="media-picker-pane" id="picker-pane-sticker" style="display: none;">
+          <div class="sticker-toolbar">
+            <label for="custom-sticker-input" class="sticker-upload-btn" title="PNG, WebP, JPG veya GIF yükle">
+              <i class="fa-solid fa-plus"></i> Sticker Ekle
+            </label>
+            <input type="file" id="custom-sticker-input" accept="image/png,image/webp,image/jpeg,image/gif" style="display: none;">
+            <div class="picker-filter-pills" id="sticker-filter-pills">
+              <button type="button" class="picker-filter-pill active" data-sticker-filter="all">Tümü</button>
+              <button type="button" class="picker-filter-pill" data-sticker-filter="custom">Benimkiler</button>
+              <button type="button" class="picker-filter-pill" data-sticker-filter="builtin">Hazır</button>
+            </div>
+          </div>
+          <div class="sticker-grid" id="sticker-grid"></div>
+        </div>
+
+        <div class="media-picker-pane" id="picker-pane-favorites" style="display: none;">
+          <div class="sticker-toolbar favorites-toolbar">
+            <div class="picker-filter-pills" id="fav-filter-pills">
+              <button type="button" class="picker-filter-pill active" data-fav-filter="all">Tümü</button>
+              <button type="button" class="picker-filter-pill" data-fav-filter="sticker">Sticker</button>
+              <button type="button" class="picker-filter-pill" data-fav-filter="gif">GIF</button>
+            </div>
+          </div>
+          <div class="favorites-media-grid" id="favorites-media-grid"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Column 4: Right Details & Shared Media Panel (Desktop) -->
+    <aside class="right-info-panel" id="right-info-panel">
+      <div class="rpanel-top">
+        <button type="button" class="icon-btn close-btn-sm" id="close-right-panel-btn" title="Paneli Gizle">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="rpanel-profile-hero">
+        <div class="avatar rpanel-avatar" id="rpanel-avatar"><i class="fa-solid fa-comments"></i></div>
+        <h3 id="rpanel-title">Sohbet</h3>
+        <span class="rpanel-subtitle" id="rpanel-subtitle">Henüz sohbet seçilmedi</span>
+        <div class="rpanel-quick-actions">
+          <button type="button" class="rpanel-action-btn" id="rpanel-action-1">
+            <span class="rpanel-action-circle"><i class="fa-solid fa-phone"></i></span>
+            <small>Ara</small>
+          </button>
+          <button type="button" class="rpanel-action-btn" id="rpanel-action-2">
+            <span class="rpanel-action-circle"><i class="fa-solid fa-video"></i></span>
+            <small>Görüntülü</small>
+          </button>
+          <button type="button" class="rpanel-action-btn" id="rpanel-action-3">
+            <span class="rpanel-action-circle"><i class="fa-solid fa-user"></i></span>
+            <small>Profil</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="rpanel-section">
+        <div class="rpanel-sec-header">
+          <span data-i18n="shared_media">Paylaşılan Medyalar</span>
+        </div>
+        <div class="rpanel-media-grid" id="rpanel-media-grid">
+          <div class="rpanel-empty-text">Henüz medya paylaşılmadı</div>
+        </div>
+      </div>
+
+      <div class="rpanel-section">
+        <div class="rpanel-sec-header">
+          <span data-i18n="pinned_messages">Sabitlenen Mesajlar</span>
+        </div>
+        <div class="rpanel-pinned-box" id="rpanel-pinned-box">
+          <div class="rpanel-empty-text">Sabitlenmiş mesaj yok</div>
+        </div>
+      </div>
+
+      <div class="rpanel-section">
+        <div class="rpanel-sec-header">
+          <span data-i18n="about">Hakkında</span>
+        </div>
+        <div class="rpanel-about-card">
+          <p id="rpanel-about-text">Yeni bir sunucu kurabilir veya çevrimiçi arkadaşlarınızla sohbet edebilirsiniz.</p>
+          <div id="rpanel-twitch-slot" style="display: none;"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Bottom 5-Tab Bar -->
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobil Menü">
+      <button type="button" class="mob-nav-btn active" id="mob-nav-home">
+        <i class="fa-solid fa-house"></i>
+        <span data-i18n="mob_home">Ana Sayfa</span>
+      </button>
+      <button type="button" class="mob-nav-btn" id="mob-nav-rooms">
+        <i class="fa-solid fa-server"></i>
+        <span data-i18n="mob_groups">Sunucular</span>
+      </button>
+      <button type="button" class="mob-nav-btn" id="mob-nav-settings">
+        <i class="fa-solid fa-gear"></i>
+        <span data-i18n="nav_settings">Ayarlar</span>
+      </button>
+      <button type="button" class="mob-nav-btn" id="mob-nav-search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <span data-i18n="mob_search">Ara</span>
+      </button>
+      <button type="button" class="mob-nav-btn" id="mob-nav-profile">
+        <i class="fa-solid fa-user"></i>
+        <span data-i18n="mob_profile">Profil</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Profile & Status Modal -->
+  <div id="profile-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-id-card"></i> <span data-i18n="profile_modal_title">Profil & Durum</span></h3>
+        <button class="icon-btn close-btn-sm" id="close-profile-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div class="profile-avatar-editor">
+          <div class="avatar profile-preview-avatar" id="profile-preview-avatar">U</div>
+          <div class="profile-avatar-btns">
+            <label for="profile-avatar-input" class="feature-btn-secondary">
+              <i class="fa-solid fa-camera"></i> Fotoğraf Yükle
+            </label>
+            <input type="file" id="profile-avatar-input" accept="image/*" style="display:none;">
+            <button type="button" class="feature-btn-danger-outline" id="remove-avatar-btn">
+              <i class="fa-solid fa-trash"></i> Kaldır
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Hazır Durumlar</label>
+          <div class="status-presets" id="status-presets">
+            <button type="button" class="status-preset-chip" data-status="Müsait"><i class="fa-solid fa-circle-check status-ico available"></i> Müsait</button>
+            <button type="button" class="status-preset-chip" data-status="Meşgul"><i class="fa-solid fa-circle-minus status-ico busy"></i> Meşgul</button>
+            <button type="button" class="status-preset-chip" data-status="Oyunda"><i class="fa-solid fa-gamepad status-ico gaming"></i> Oyunda</button>
+            <button type="button" class="status-preset-chip" data-status="Molada"><i class="fa-solid fa-mug-hot status-ico break"></i> Molada</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="profile-status-input">Özel Durum Yazısı</label>
+          <input type="text" id="profile-status-input" class="feature-input" placeholder="Örn: Kahve içiyorum, yazabilirsiniz..." maxlength="50">
+        </div>
+
+        <div class="form-group">
+          <label>Avatar Rengi</label>
+          <div class="avatar-colors" id="profile-avatar-colors">
+            <span class="color-dot" data-color="#00a884" style="background:#00a884"></span>
+            <span class="color-dot" data-color="#10b981" style="background:#10b981"></span>
+            <span class="color-dot" data-color="#14b8a6" style="background:#14b8a6"></span>
+            <span class="color-dot" data-color="#06b6d4" style="background:#06b6d4"></span>
+            <span class="color-dot" data-color="#0ea5e9" style="background:#0ea5e9"></span>
+            <span class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></span>
+            <span class="color-dot" data-color="#6366f1" style="background:#6366f1"></span>
+            <span class="color-dot" data-color="#8b5cf6" style="background:#8b5cf6"></span>
+            <span class="color-dot" data-color="#a855f7" style="background:#a855f7"></span>
+            <span class="color-dot" data-color="#ec4899" style="background:#ec4899"></span>
+            <span class="color-dot" data-color="#f43f5e" style="background:#f43f5e"></span>
+            <span class="color-dot" data-color="#ef4444" style="background:#ef4444"></span>
+            <span class="color-dot" data-color="#f97316" style="background:#f97316"></span>
+            <span class="color-dot" data-color="#f59e0b" style="background:#f59e0b"></span>
+            <span class="color-dot" data-color="#84cc16" style="background:#84cc16"></span>
+            <span class="color-dot" data-color="#64748b" style="background:#64748b"></span>
+          </div>
+        </div>
+
+        <div class="form-group desktop-activity-box" id="desktop-activity-section" style="display: none;">
+          <label class="desktop-activity-row" for="desktop-activity-toggle">
+            <input type="checkbox" id="desktop-activity-toggle" checked>
+            <span>Masaüstünde açık uygulamayı durumumda göster</span>
+          </label>
+          <div class="desktop-activity-preview" id="desktop-activity-preview">Masaüstü uygulaması algılanıyor...</div>
+        </div>
+
+        <button type="button" class="btn-primary w-100" id="save-profile-btn">
+          <i class="fa-solid fa-check"></i> <span data-i18n="save_profile_btn">Profili Kaydet</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Poll Creation Modal -->
+  <div id="poll-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-square-poll-vertical"></i> Anket Oluştur</h3>
+        <button class="icon-btn close-btn-sm" id="close-poll-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div class="form-group">
+          <label>Hızlı Şablonlar</label>
+          <div class="poll-quick-templates" id="poll-quick-templates">
+            <button type="button" class="poll-tpl-chip" data-poll-q="Onaylıyor musun?" data-poll-opts="Evet|Hayır">Evet / Hayır</button>
+            <button type="button" class="poll-tpl-chip" data-poll-q="Katılıyor musun?" data-poll-opts="Katılıyorum|Katılmıyorum|Belki">Katılıyor musun?</button>
+            <button type="button" class="poll-tpl-chip" data-poll-q="Bu akşam ne oynayalım?" data-poll-opts="Valorant|CS2|Minecraft|GTA V">Ne oynayalım?</button>
+            <button type="button" class="poll-tpl-chip" data-poll-q="Hangi filmi / diziyi izleyelim?" data-poll-opts="Aksiyon|Komedi|Bilim Kurgu|Korku">Film / Dizi</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="poll-question-input">Anket Sorusu</label>
+          <input type="text" id="poll-question-input" class="feature-input" placeholder="Örn: Bu akşam ne oynayalım?" maxlength="200">
+        </div>
+        <div class="form-group">
+          <label>Seçenekler</label>
+          <div id="poll-options-inputs" class="poll-options-inputs">
+            <input type="text" class="feature-input poll-opt-field" placeholder="1. Seçenek" maxlength="100">
+            <input type="text" class="feature-input poll-opt-field" placeholder="2. Seçenek" maxlength="100">
+          </div>
+          <button type="button" class="feature-btn-secondary mt-8" id="add-poll-option-btn">
+            <i class="fa-solid fa-plus"></i> Seçenek Ekle
+          </button>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="poll-multi-check">
+          <span>Birden fazla seçenek işaretlenebilsin</span>
+        </label>
+        <button type="button" class="btn-primary w-100" id="create-poll-submit-btn">
+          <i class="fa-solid fa-paper-plane"></i> Anketi Gönder
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mini Games Modal -->
+  <div id="games-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-gamepad"></i> Sohbet İçi Mini Oyunlar</h3>
+        <button class="icon-btn close-btn-sm" id="close-games-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="games-launcher-list">
+        <div class="game-opponent-box" id="game-opponent-section">
+          <div class="game-opponent-head">
+            <strong><i class="fa-solid fa-user-check"></i> Kiminle oynamak istiyorsun?</strong>
+            <small>Seçtiğin kişi daveti kabul edince oyun ikiniz arasında başlar.</small>
+          </div>
+          <div class="game-opponent-list" id="game-opponent-list"></div>
+        </div>
+
+        <div class="game-launch-card">
+          <div class="game-launch-info">
+            <span class="game-icon-badge"><i class="fa-solid fa-table-cells"></i></span>
+            <div>
+              <strong>XOX (Tic-Tac-Toe)</strong>
+              <p>Arkadaşınla sohbet içinde sırayla 3'lü yakala!</p>
+            </div>
+          </div>
+          <button type="button" class="call-btn-chip voice" id="start-xox-btn">Başlat</button>
+        </div>
+
+        <div class="game-launch-card">
+          <div class="game-launch-info">
+            <span class="game-icon-badge"><i class="fa-solid fa-hand-back-fist"></i></span>
+            <div>
+              <strong>Taş - Kağıt - Makas</strong>
+              <p>Gizli seçim yap, ikiniz de seçince el açılsın!</p>
+            </div>
+          </div>
+          <button type="button" class="call-btn-chip video" id="start-rps-btn">Başlat</button>
+        </div>
+
+        <div class="game-launch-card word-game-launch">
+          <div class="game-launch-top">
+            <div class="game-launch-info">
+              <span class="game-icon-badge"><i class="fa-solid fa-font"></i></span>
+              <div>
+                <strong>Kelime Oyunu</strong>
+                <p>Rastgele Türkçe kelime veya kendi gizli kelimeni sor!</p>
+              </div>
+            </div>
+            <button type="button" class="call-btn-chip word" id="start-word-random-btn">Rastgele Başlat</button>
+          </div>
+          <div class="custom-word-form">
+            <input type="text" id="custom-word-input" class="feature-input" placeholder="Kendi gizli kelimen (isteğe bağlı)" maxlength="24">
+            <input type="text" id="custom-hint-input" class="feature-input" placeholder="İpucu (ör: Şehir, Yemek...)" maxlength="60">
+            <button type="button" class="feature-btn-secondary w-100" id="start-word-custom-btn">
+              <i class="fa-solid fa-lock"></i> Gizli Kelimemle Başlat
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Theme & Settings Modal -->
+  <div id="theme-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card theme-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-sliders"></i> <span data-i18n="theme_modal_title">Görünüm & Ayarlar</span></h3>
+        <button class="icon-btn close-btn-sm" id="close-theme-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <p class="call-picker-sub" data-i18n="theme_modal_sub">Sohbet arayüzü ve renk paletini seç:</p>
+        <div class="theme-grid">
+          <button type="button" class="theme-option-card" data-theme-preset="obsidian">
+            <span class="theme-mini-preview" style="--tp-bg:#0a0a0f; --tp-side:#13131b; --tp-accent:#6366f1;">
+              <i></i><b></b>
+            </span>
+            <div class="theme-opt-meta">
+              <strong>Obsidian İndigo</strong>
+              <small>Grafit koyu &amp; elektrik mor-mavi</small>
+            </div>
+          </button>
+          <button type="button" class="theme-option-card" data-theme-preset="light">
+            <span class="theme-mini-preview" style="--tp-bg:#f8fafc; --tp-side:#e2e8f0; --tp-accent:#2563eb;">
+              <i></i><b></b>
+            </span>
+            <div class="theme-opt-meta">
+              <strong>Pearl Aydınlık</strong>
+              <small>Temiz gündüz &amp; safir vurgu</small>
+            </div>
+          </button>
+          <button type="button" class="theme-option-card" data-theme-preset="emerald">
+            <span class="theme-mini-preview" style="--tp-bg:#04130e; --tp-side:#082018; --tp-accent:#10b981;">
+              <i></i><b></b>
+            </span>
+            <div class="theme-opt-meta">
+              <strong>Emerald Orman</strong>
+              <small>Derin yeşim &amp; zümrüt yeşili</small>
+            </div>
+          </button>
+          <button type="button" class="theme-option-card" data-theme-preset="crimson">
+            <span class="theme-mini-preview" style="--tp-bg:#14070c; --tp-side:#210c14; --tp-accent:#f43f5e;">
+              <i></i><b></b>
+            </span>
+            <div class="theme-opt-meta">
+              <strong>Crimson Yakut</strong>
+              <small>Koyu bordo &amp; gül kırmızısı</small>
+            </div>
+          </button>
+          <button type="button" class="theme-option-card" data-theme-preset="amber">
+            <span class="theme-mini-preview" style="--tp-bg:#120d06; --tp-side:#1d150a; --tp-accent:#f59e0b;">
+              <i></i><b></b>
+            </span>
+            <div class="theme-opt-meta">
+              <strong>Sunset Kehribar</strong>
+              <small>Sıcak espresso &amp; altın sarısı</small>
+            </div>
+          </button>
+          <button type="button" class="theme-option-card" data-theme-preset="ocean">
+            <span class="theme-mini-preview" style="--tp-bg:#030e1c; --tp-side:#071b33; --tp-accent:#0ea5e9;">
+              <i></i><b></b>
+            </span>
+            <div class="theme-opt-meta">
+              <strong>Nordic Okyanus</strong>
+              <small>Arktik lacivert &amp; buz mavisi</small>
+            </div>
+          </button>
+          <button type="button" class="theme-option-card" data-theme-preset="cyberpunk">
+            <span class="theme-mini-preview" style="--tp-bg:#0d0419; --tp-side:#17092b; --tp-accent:#ec4899;">
+              <i></i><b></b>
+            </span>
+            <div class="theme-opt-meta">
+              <strong>Amethyst Neon</strong>
+              <small>Gece moru &amp; neon pembe</small>
+            </div>
+          </button>
+        </div>
+        <div class="wallpaper-section">
+          <label data-i18n="wallpaper_label">Sohbet Arka Planı</label>
+          <div class="wallpaper-chips" id="wallpaper-chips">
+            <button type="button" class="status-preset-chip active" data-wallpaper="default"><i class="fa-solid fa-wand-magic-sparkles"></i> Varsayılan</button>
+            <button type="button" class="status-preset-chip" data-wallpaper="aurora"><i class="fa-solid fa-water"></i> Aurora</button>
+            <button type="button" class="status-preset-chip" data-wallpaper="grid"><i class="fa-solid fa-border-all"></i> Izgara</button>
+            <button type="button" class="status-preset-chip" data-wallpaper="dots"><i class="fa-solid fa-braille"></i> Noktalı</button>
+            <button type="button" class="status-preset-chip" data-wallpaper="waves"><i class="fa-solid fa-wave-square"></i> Dalga</button>
+            <button type="button" class="status-preset-chip" data-wallpaper="solid"><i class="fa-solid fa-square"></i> Düz Mat</button>
+          </div>
+        </div>
+        <div class="wallpaper-section settings-lang-section">
+          <label data-i18n="language_label">Dil / Language</label>
+          <div class="settings-lang-row">
+            <span class="current-lang-pill" id="current-lang-label">EN • English</span>
+            <button type="button" class="feature-btn-secondary" id="open-language-modal-btn">
+              <i class="fa-solid fa-globe"></i> <span data-i18n="change_lang_btn">Dili Değiştir</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="image-modal" class="modal-overlay" style="display: none;">
+    <div class="image-modal-content">
+      <button class="icon-btn close-modal-btn" id="close-image-modal">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <img id="modal-img" src="" alt="Büyütülmüş Resim">
+    </div>
+  </div>
+
+  <!-- User Call Picker Modal -->
+  <div id="call-picker-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card call-picker-card">
+      <div class="call-picker-header">
+        <h3 id="call-picker-title">Arama Başlat</h3>
+        <button class="icon-btn close-btn-sm" id="close-call-picker-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="call-picker-sub">Aramak istediğiniz kişiyi seçin:</p>
+      <div id="call-picker-list" class="call-picker-list"></div>
+    </div>
+  </div>
+
+  <!-- Incoming Call Modal (WhatsApp Style) -->
+  <div id="incoming-call-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card incoming-call-card">
+      <div class="call-pulse-wrap">
+        <div class="avatar call-avatar-pulse" id="incoming-call-avatar"><i class="fa-solid fa-user"></i></div>
+      </div>
+      <h3 id="incoming-caller-name">Arkadaşın</h3>
+      <div id="incoming-call-badge" class="call-badge-pill"><i class="fa-solid fa-phone"></i> SESLİ ARAMA</div>
+      <p id="incoming-call-type">WhatsApp Araması Geliyor...</p>
+      <div class="call-modal-actions">
+        <button class="call-circle-btn decline-btn" id="decline-call-btn" title="Reddet">
+          <i class="fa-solid fa-phone-slash"></i>
+        </button>
+        <button class="call-circle-btn accept-btn" id="accept-call-btn" title="Cevapla">
+          <i class="fa-solid fa-phone"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Call Video / Voice Screen -->
+  <div id="active-call-modal" class="modal-overlay" style="display: none;">
+    <div class="active-call-screen" id="active-call-screen-box">
+      <div id="call-flash-overlay" class="call-flash-overlay"></div>
+      <div class="call-screen-header">
+        <div class="call-peer-info">
+          <span id="active-call-peer-name">Arkadaşın</span>
+          <span class="call-timer-badge" id="active-call-timer">00:00</span>
+        </div>
+        <div class="call-react-strip" id="call-react-strip">
+          <button type="button" class="call-react-pill" data-call-react="love" title="Kalp"><i class="fa-solid fa-heart"></i></button>
+          <button type="button" class="call-react-pill" data-call-react="laugh" title="Gül"><i class="fa-solid fa-face-laugh"></i></button>
+          <button type="button" class="call-react-pill" data-call-react="fire" title="Ateş"><i class="fa-solid fa-fire"></i></button>
+          <button type="button" class="call-react-pill" data-call-react="clap" title="Alkış"><i class="fa-solid fa-hands-clapping"></i></button>
+        </div>
+      </div>
+      
+      <!-- Video Area -->
+      <div class="video-grid" id="video-grid">
+        <video id="remote-video" autoplay playsinline></video>
+        <video id="local-video" autoplay playsinline muted></video>
+        <div id="audio-call-display" class="audio-call-display" style="display: none;">
+          <div class="call-pulse-wrap">
+            <div class="avatar call-large-avatar" id="audio-call-avatar"><i class="fa-solid fa-user"></i></div>
+          </div>
+          <h3 id="audio-call-name" class="audio-call-title">Arkadaşın</h3>
+          <p id="audio-call-status" class="audio-call-subtitle">Sesli Görüşme</p>
+        </div>
+      </div>
+
+      <!-- Snapshot Preview Toast -->
+      <div id="snapshot-preview-box" class="snapshot-preview-box" style="display: none;">
+        <img id="snapshot-preview-img" src="" alt="Yakalanan Anı">
+        <div class="snapshot-preview-actions">
+          <span><i class="fa-solid fa-camera"></i> Anı Yakalandı!</span>
+          <div class="snapshot-btns-row">
+            <button class="snap-btn download" id="snap-download-btn"><i class="fa-solid fa-download"></i> İndir</button>
+            <button class="snap-btn send" id="snap-send-btn"><i class="fa-solid fa-paper-plane"></i> Sohbete At</button>
+            <button class="snap-btn close" id="snap-close-btn"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- In-Call Quick Chat -->
+      <div class="in-call-chat-area" id="in-call-chat-area">
+        <div class="in-call-chat-feed" id="in-call-chat-feed"></div>
+        <div class="in-call-chat-bar" id="in-call-chat-bar">
+          <input type="text" class="in-call-msg-input" id="in-call-msg-input" placeholder="Aramadayken mesaj yaz... (Enter)" autocomplete="off">
+          <button type="button" class="in-call-send-btn" id="in-call-send-btn" title="Mesaj Gönder">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="call-controls-bar">
+        <button class="call-control-btn" id="toggle-mic-btn" title="Mikrofon Aç/Kapat">
+          <i class="fa-solid fa-microphone"></i>
+        </button>
+        <button class="call-control-btn" id="toggle-cam-btn" title="Kamera Aç/Kapat">
+          <i class="fa-solid fa-video"></i>
+        </button>
+        <button class="call-control-btn" id="flip-cam-btn" title="Kamerayı Çevir (Ön / Arka)">
+          <i class="fa-solid fa-camera-rotate"></i>
+        </button>
+        <button class="call-control-btn" id="share-screen-btn" title="Ekran Paylaş">
+          <i class="fa-solid fa-desktop"></i>
+        </button>
+        <button class="call-control-btn" id="snapshot-call-btn" title="Anı Yakala (Fotoğraf Çek)">
+          <i class="fa-solid fa-camera"></i>
+        </button>
+        <button class="call-control-btn" id="fullscreen-call-btn" title="Tam Ekran Modu">
+          <i class="fa-solid fa-expand"></i>
+        </button>
+        <button class="call-control-btn call-chat-btn" id="minimize-call-btn" title="Sohbete Geç (Aramayı Küçült)">
+          <i class="fa-solid fa-comment-dots"></i>
+        </button>
+        <button class="call-control-btn hangup-btn" id="hangup-call-btn" title="Aramayı Kapat">
+          <i class="fa-solid fa-phone-slash"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Minimized Call Bar -->
+  <div id="floating-call-bar" class="floating-call-bar" style="display: none;">
+    <div class="floating-call-info" id="floating-call-expand-area" title="Arama ekranına dön">
+      <span class="floating-call-dot"></span>
+      <div class="floating-call-meta">
+        <span class="floating-call-peer" id="floating-call-peer-name">Arama</span>
+        <span class="floating-call-sub">
+          <span id="floating-call-timer">00:00</span>
+          <span class="floating-call-listen-pill" id="floating-call-listen-pill" style="display: none;">🎧 Dinleme Modu</span>
+        </span>
+      </div>
+    </div>
+    <div class="floating-call-actions">
+      <button type="button" class="floating-call-btn" id="floating-call-mic-btn" title="Mikrofon Aç/Kapat">
+        <i class="fa-solid fa-microphone"></i>
+      </button>
+      <button type="button" class="floating-call-btn expand" id="floating-call-expand-btn" title="Arama Ekranını Büyüt">
+        <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+      </button>
+      <button type="button" class="floating-call-btn hangup" id="floating-call-hangup-btn" title="Aramayı Kapat">
+        <i class="fa-solid fa-phone-slash"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Server and group creation -->
+  <div id="create-room-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card create-room-modal-card">
+      <div class="call-picker-header">
+        <button type="button" class="icon-btn close-btn-sm" id="create-room-back-btn" style="display:none" aria-label="Geri"><i class="fa-solid fa-arrow-left"></i></button>
+        <h3 id="create-room-heading"><i class="fa-solid fa-plus"></i> Ne oluşturmak istersin?</h3>
+        <button class="icon-btn close-btn-sm" id="close-create-room-btn" aria-label="Kapat"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div id="create-room-choice" class="create-room-choice-grid">
+          <button type="button" class="create-room-choice-card" id="create-server-choice">
+            <span class="create-room-choice-icon"><i class="fa-solid fa-server"></i></span>
+            <strong>Sunucu kur</strong>
+            <small>Birden fazla sohbet odası, duyuru ve bot ekle.</small>
+            <span class="create-room-choice-arrow"><i class="fa-solid fa-arrow-right"></i></span>
+          </button>
+          <button type="button" class="create-room-choice-card group-choice" id="create-group-choice">
+            <span class="create-room-choice-icon"><i class="fa-solid fa-user-group"></i></span>
+            <strong>Grup kur</strong>
+            <small>Arkadaşlarınla tek bir grup sohbeti oluştur.</small>
+            <span class="create-room-choice-arrow"><i class="fa-solid fa-arrow-right"></i></span>
+          </button>
+        </div>
+        <div id="create-room-form" style="display:none">
+          <div class="create-room-steps" id="create-room-steps">
+            <span class="create-step-pill active" data-step="details">1. Bilgiler</span>
+            <span class="create-step-pill" data-step="photo">2. Fotoğraf</span>
+            <span class="create-step-pill" data-step="invite">3. Davet Et</span>
+          </div>
+
+          <div id="create-step-details">
+            <div class="create-room-form-intro"><span id="create-room-kind-icon"><i class="fa-solid fa-server"></i></span><div><strong id="create-room-kind-title">Yeni sunucu</strong><small id="create-room-kind-description">Sohbet odalarını ve botları daha sonra da düzenleyebilirsin.</small></div></div>
+            <div class="form-group">
+              <label for="new-room-name" id="new-room-name-label">Sunucu adı</label>
+              <input type="text" id="new-room-name" class="feature-input" placeholder="Örn: Oyun ekibim" maxlength="36">
+            </div>
+            <div class="form-group" id="new-room-desc-group">
+              <label for="new-room-desc">Açıklama <span class="optional-label">· isteğe bağlı</span></label>
+              <input type="text" id="new-room-desc" class="feature-input" placeholder="Bu alanı daha sonra da düzenleyebilirsin" maxlength="90">
+            </div>
+            <div id="server-create-options">
+              <div class="form-group">
+                <label>Başlangıç botları <span class="optional-label">· sonradan değiştirilebilir</span></label>
+                <div class="create-bots-grid" id="create-room-bots-grid">
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="welcome" checked><i class="fa-solid fa-door-open" style="color:#10b981;"></i><span>Karşılama</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="fun" checked><i class="fa-solid fa-dice" style="color:#8b5cf6;"></i><span>Eğlence (/zar)</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="automod"><i class="fa-solid fa-shield-halved" style="color:#f43f5e;"></i><span>Moderasyon</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="utility"><i class="fa-solid fa-bullhorn" style="color:#0ea5e9;"></i><span>Duyuru &amp; anket</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="leveling"><i class="fa-solid fa-trophy" style="color:#f59e0b;"></i><span>Seviye &amp; XP</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="music"><i class="fa-solid fa-music" style="color:#ec4899;"></i><span>Müzik &amp; Söz</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="trivia"><i class="fa-solid fa-brain" style="color:#06b6d4;"></i><span>Bilgi &amp; Quiz</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="team"><i class="fa-solid fa-users-between-lines" style="color:#14b8a6;"></i><span>Takım &amp; Çekiliş</span></label>
+                  <label class="create-bot-toggle"><input type="checkbox" data-create-bot="tools"><i class="fa-solid fa-calculator" style="color:#a855f7;"></i><span>Hesap &amp; Sayaç</span></label>
+                </div>
+              </div>
+              <div class="invite-only-note"><i class="fa-solid fa-link"></i><span>Üyeler özel davet bağlantısıyla katılır. Oda türlerini ve harici botları sunucu ayarlarından ekleyebilirsin.</span></div>
+            </div>
+            <button type="button" class="btn-primary w-100" id="create-step-to-photo-btn"><span>Devam Et</span> <i class="fa-solid fa-arrow-right"></i></button>
+          </div>
+
+          <div id="create-step-photo" style="display:none">
+            <div class="create-step-heading">
+              <strong id="create-photo-title">Profil Fotoğrafı Ekle</strong>
+              <small>Yüklemek istemiyorsan sağ alttaki <strong>Geç</strong> butonunu kullanabilirsin.</small>
+            </div>
+            <div class="create-photo-stage">
+              <div class="avatar create-room-avatar-preview" id="create-room-avatar-preview">
+                <i class="fa-solid fa-server"></i>
+              </div>
+              <div class="create-photo-actions">
+                <label for="create-room-avatar-input" class="feature-btn-secondary">
+                  <i class="fa-solid fa-camera"></i> Profil Fotoğrafı Seç
+                </label>
+                <input type="file" id="create-room-avatar-input" accept="image/*" style="display:none;">
+                <button type="button" class="feature-btn-danger-outline" id="create-room-avatar-remove-btn" style="display:none;">
+                  <i class="fa-solid fa-trash"></i> Kaldır
+                </button>
+              </div>
+            </div>
+            <div class="create-step-footer">
+              <button type="button" class="btn-primary" id="create-photo-continue-btn"><span>Devam Et</span> <i class="fa-solid fa-arrow-right"></i></button>
+              <button type="button" class="create-skip-btn" id="create-photo-skip-btn">Geç <i class="fa-solid fa-forward-step"></i></button>
+            </div>
+          </div>
+
+          <div id="create-step-invite" style="display:none">
+            <div class="create-step-heading">
+              <strong>Davet Etmek İstediğin Kişiler</strong>
+              <small>Kişi seç veya ID ekle; davet etmek istemiyorsan sağ alttan <strong>Geç</strong> diyebilirsin.</small>
+            </div>
+            <div class="create-invite-add-row">
+              <input type="text" id="create-invite-handle-input" class="feature-input" placeholder="Kullanıcı ID (Örn: Ahmet#1234)" maxlength="60">
+              <button type="button" class="feature-btn-secondary" id="create-invite-add-btn"><i class="fa-solid fa-plus"></i> Ekle</button>
+            </div>
+            <div class="create-invite-chips" id="create-invite-selected-chips"></div>
+            <div class="create-invite-list" id="create-invite-candidates"></div>
+            <div class="create-step-footer">
+              <button type="button" class="btn-primary" id="create-room-submit-btn"><i class="fa-solid fa-check"></i> <span>Sunucuyu oluştur</span></button>
+              <button type="button" class="create-skip-btn" id="create-invite-skip-btn">Geç <i class="fa-solid fa-forward-step"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Server Bots & Features Settings Modal -->
+  <div id="server-settings-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card server-settings-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-robot"></i> <span id="srv-modal-title">Sunucu Botları &amp; Yönetimi</span></h3>
+        <button class="icon-btn close-btn-sm" id="close-server-settings-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="srv-tabs">
+        <button type="button" class="srv-tab-btn active" id="srv-tab-bots" data-srv-tab="bots">
+          <i class="fa-solid fa-robot"></i> Bot Marketi
+        </button>
+        <button type="button" class="srv-tab-btn" id="srv-tab-channels" data-srv-tab="channels">
+          <i class="fa-solid fa-layer-group"></i> Alt Kanallar
+        </button>
+        <button type="button" class="srv-tab-btn" id="srv-tab-features" data-srv-tab="features">
+          <i class="fa-solid fa-sliders"></i> Özellikler &amp; Kurallar
+        </button>
+        <button type="button" class="srv-tab-btn" id="srv-tab-members" data-srv-tab="members">
+          <i class="fa-solid fa-users"></i> Üyeler
+        </button>
+      </div>
+      <div class="profile-modal-body srv-modal-body">
+        <div class="srv-tab-pane active" id="srv-pane-bots">
+          <div class="external-bot-panel" id="external-bot-panel">
+            <div class="external-bot-heading"><div><strong><i class="fa-solid fa-plug"></i> Kendi Özel Botunu Entegre Et</strong><small>İstediğin kadar kendi yaptığın botu (/komut, sabit yanıt veya HTTPS webhook) ekle.</small></div><span class="external-bot-badge">SINIRSIZ</span></div>
+            <details class="external-bot-help"><summary>Webhook ve değişkenler nasıl çalışır?</summary><p>Komut kullanıldığında HTTPS adresine <code>room_id</code>, <code>room_name</code>, <code>sender</code>, <code>username</code>, <code>command</code>, <code>arg</code> ve <code>text</code> alanları JSON POST edilir (yanıt: <code>{"reply":"Bot mesajı"}</code>). Sabit yanıtta <code>{user}</code>, <code>{arg}</code>, <code>{room}</code> kullanabilirsin.</p></details>
+            <div class="external-bot-form">
+              <input type="text" id="external-bot-name" class="feature-input" maxlength="32" placeholder="Bot adı">
+              <input type="text" id="external-bot-command" class="feature-input" maxlength="25" placeholder="Komut, ör. /yardim">
+              <input type="url" id="external-bot-webhook" class="feature-input" maxlength="400" placeholder="HTTPS webhook URL">
+              <textarea id="external-bot-reply" class="feature-input srv-textarea" rows="2" maxlength="500" placeholder="Webhook kullanmıyorsan sabit yanıt yaz"></textarea>
+              <button type="button" class="btn-primary" id="external-bot-add-btn"><i class="fa-solid fa-plus"></i> Botu ekle</button>
+            </div>
+            <div id="external-bot-list" class="external-bot-list"></div>
+          </div>
+          <div class="srv-bots-list" id="srv-bots-list"></div>
+        </div>
+        <div class="srv-tab-pane" id="srv-pane-channels" style="display: none;">
+          <div class="srv-channels-top">
+            <div>
+              <strong>Sunucu Alt Kanalları</strong>
+              <small>Sadece kurucu bu sunucuya özel odalar ekleyip düzenleyebilir.</small>
+            </div>
+            <button type="button" class="btn-primary" id="srv-add-subchannel-btn" style="display: none;">
+              <i class="fa-solid fa-plus"></i> Alt Kanal Ekle
+            </button>
+          </div>
+          <div class="srv-channels-list" id="srv-channels-list"></div>
+        </div>
+        <div class="srv-tab-pane" id="srv-pane-features" style="display: none;">
+          <div class="form-group">
+            <label for="srv-name-input">Sunucu Adı</label>
+            <input type="text" id="srv-name-input" class="feature-input" maxlength="36">
+          </div>
+          <div class="form-group">
+            <label for="srv-desc-input">Açıklama</label>
+            <input type="text" id="srv-desc-input" class="feature-input" maxlength="90">
+          </div>
+          <div class="form-group">
+            <label for="srv-welcome-input">Karşılama Mesajı (Değişkenler: {user}, {server})</label>
+            <input type="text" id="srv-welcome-input" class="feature-input" placeholder="{user} {server} sunucusuna katıldı. Hoş geldin!" maxlength="300">
+          </div>
+          <div class="form-group">
+            <label for="srv-rules-input">Sunucu Kuralları (/kurallar komutu gösterir)</label>
+            <textarea id="srv-rules-input" class="feature-input srv-textarea" rows="3" placeholder="1. Saygılı ol&#10;2. Spam yapma" maxlength="1000"></textarea>
+          </div>
+          <div class="srv-two-col">
+            <div class="form-group">
+              <label for="srv-slowmode-select">Yavaş Mod (Slowmode)</label>
+              <select id="srv-slowmode-select" class="feature-input">
+                <option value="0">Kapalı (0 sn)</option>
+                <option value="3">3 Saniye</option>
+                <option value="5">5 Saniye</option>
+                <option value="10">10 Saniye</option>
+                <option value="30">30 Saniye</option>
+                <option value="60">60 Saniye</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="srv-banned-words-input">Yasaklı Kelimeler (Virgülle ayır)</label>
+              <input type="text" id="srv-banned-words-input" class="feature-input" placeholder="küfür, reklam, spam..." maxlength="500">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="srv-invite-link-input">Özel Davet Bağlantısı</label>
+            <div class="srv-invite-row">
+              <input type="text" id="srv-invite-link-input" class="feature-input" readonly>
+              <button type="button" class="feature-btn-secondary" id="srv-copy-invite-btn" title="Kopyala"><i class="fa-regular fa-copy"></i></button>
+              <button type="button" class="feature-btn-secondary" id="srv-regen-invite-btn" title="Yeni Link Üret"><i class="fa-solid fa-rotate"></i></button>
+            </div>
+          </div>
+          <button type="button" class="btn-primary w-100" id="srv-save-settings-btn">
+            <i class="fa-solid fa-check"></i> Ayarları Kaydet
+          </button>
+        </div>
+        <div class="srv-tab-pane" id="srv-pane-members" style="display: none;">
+          <div class="srv-members-list" id="srv-members-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create / Edit Sub-Channel Modal -->
+  <div id="subchannel-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card subchannel-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-layer-group"></i> <span id="subch-modal-title">Alt Kanal Ekle</span></h3>
+        <button class="icon-btn close-btn-sm" id="close-subchannel-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div class="form-group" id="subch-type-group">
+          <label>Kanal Türü Seç</label>
+          <div class="sub-type-grid" id="subch-type-grid">
+            <button type="button" class="sub-type-card active" data-sub-type="text">
+              <span class="sub-type-ico text"><i class="fa-solid fa-hashtag"></i></span>
+              <div><strong>Normal sohbet</strong><small>Günlük konuşmalar</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="quiet">
+              <span class="sub-type-ico quiet"><i class="fa-solid fa-volume-xmark"></i></span>
+              <div><strong>Sessiz sohbet</strong><small>Daha sakin, bildirimleri kapatılabilir</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="fun">
+              <span class="sub-type-ico fun"><i class="fa-solid fa-face-laugh"></i></span>
+              <div><strong>Eğlence</strong><small>Mizah ve oyun sohbeti</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="announcement">
+              <span class="sub-type-ico announcement"><i class="fa-solid fa-bullhorn"></i></span>
+              <div><strong>Duyuru</strong><small>Önemli haberler</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="voice">
+              <span class="sub-type-ico voice"><i class="fa-solid fa-volume-high"></i></span>
+              <div><strong>Sesli Oda</strong><small>Sesli konuşma &amp; yayın</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="poll">
+              <span class="sub-type-ico poll"><i class="fa-solid fa-square-poll-vertical"></i></span>
+              <div><strong>Anket Odası</strong><small>Gruba özel oylamalar</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="netflix">
+              <span class="sub-type-ico netflix"><svg class="netflix-n-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#B1060F" d="M5 2h4.2l.2 20H5z"/><path fill="#B1060F" d="M14.8 2H19v20h-4.2z"/><path fill="#E50914" d="M5 2h4.2L19 22h-4.2z"/></svg></span>
+              <div><strong>Netflix / Sinema</strong><small>Ekran paylaş &amp; izle</small></div>
+            </button>
+            <button type="button" class="sub-type-card" data-sub-type="facebook">
+              <span class="sub-type-ico facebook"><i class="fa-brands fa-facebook"></i></span>
+              <div><strong>Facebook / Sosyal</strong><small>Grup linkleri &amp; akış</small></div>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="subch-name-input">Alt Kanal Adı</label>
+          <input type="text" id="subch-name-input" class="feature-input" placeholder="Örn: film-gecesi, sesli-lobby, anketler..." maxlength="36">
+        </div>
+        <div class="form-group">
+          <label for="subch-desc-input">Kısa Açıklama (İsteğe bağlı)</label>
+          <input type="text" id="subch-desc-input" class="feature-input" placeholder="Bu odada ne yapılacak?" maxlength="90">
+        </div>
+        <div id="subch-config-fields" style="display: none;">
+          <div class="form-group" id="subch-platform-group" style="display: none;">
+            <label for="subch-platform-select">Sosyal Platform</label>
+            <select id="subch-platform-select" class="feature-input">
+              <option value="facebook">Facebook</option>
+              <option value="instagram">Instagram</option>
+              <option value="twitter">X (Twitter)</option>
+              <option value="discord">Discord</option>
+              <option value="web">Web / Diğer</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="subch-url-input" id="subch-url-label">Bağlantı (URL)</label>
+            <input type="text" id="subch-url-input" class="feature-input" placeholder="https://..." maxlength="400">
+          </div>
+          <div class="form-group">
+            <label for="subch-note-input">Oda Notu (İsteğe bağlı)</label>
+            <input type="text" id="subch-note-input" class="feature-input" placeholder="Örn: Cuma 21:00 film gecesi..." maxlength="300">
+          </div>
+          <label class="checkbox-row" id="subch-allow-links-row">
+            <input type="checkbox" id="subch-allow-member-links" checked>
+            <span>Grup üyeleri de bağlantı ekleyebilsin</span>
+          </label>
+        </div>
+        <div class="subch-modal-footer">
+          <button type="button" class="feature-btn-danger-outline" id="subch-delete-btn" style="display: none;">
+            <i class="fa-solid fa-trash"></i> Kanalı Sil
+          </button>
+          <button type="button" class="btn-primary" id="subch-submit-btn" style="flex: 1;">
+            <i class="fa-solid fa-plus"></i> Alt Kanalı Oluştur
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room Password Prompt Modal -->
+  <div id="room-password-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card" style="max-width: 380px;">
+      <div class="call-picker-header">
+        <h3 id="room-pw-title"><i class="fa-solid fa-lock"></i> Kilitli Oda</h3>
+        <button class="icon-btn close-btn-sm" id="close-room-pw-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">
+          Bu özel odaya girmek için oda şifresini girin:
+        </p>
+        <input type="password" id="room-pw-input" class="feature-input" placeholder="Oda şifresi...">
+        <button type="button" class="btn-primary w-100" id="room-pw-submit-btn" style="margin-top: 10px;">
+          <i class="fa-solid fa-key"></i> Odaya Gir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clickable User Profile Card Modal -->
+  <div id="user-profile-card-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card profile-card-modal">
+      <div class="pcard-banner" id="pcard-banner">
+        <button type="button" class="icon-btn close-btn-sm pcard-close-btn" id="close-profile-card-btn">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="pcard-body">
+        <div class="pcard-avatar-row">
+          <div class="pcard-avatar-wrap">
+            <div class="avatar pcard-avatar" id="pcard-avatar">U</div>
+            <span class="pcard-status-dot" id="pcard-status-dot"></span>
+          </div>
+          <span class="pcard-online-pill" id="pcard-online-label">Çevrimiçi</span>
+        </div>
+        <div class="pcard-identity">
+          <h3 id="pcard-name">Kullanıcı</h3>
+          <span class="pcard-tag-pill" id="pcard-tag" title="ID'yi Kopyala">#0000</span>
+        </div>
+        <div class="pcard-status-box">
+          <span class="pcard-section-label">DURUM & AKTİVİTE</span>
+          <p id="pcard-status-text">Müsait</p>
+        </div>
+        <div class="pcard-twitch-box" id="pcard-twitch-box" style="display: none;"></div>
+        <div class="pcard-actions" id="pcard-actions">
+          <button type="button" class="pcard-action-btn primary" id="pcard-dm-btn">
+            <i class="fa-solid fa-message"></i> Mesaj At
+          </button>
+          <button type="button" class="pcard-action-btn" id="pcard-voice-btn">
+            <i class="fa-solid fa-phone"></i> Sesli Ara
+          </button>
+          <button type="button" class="pcard-action-btn" id="pcard-video-btn">
+            <i class="fa-solid fa-video"></i> Görüntülü
+          </button>
+          <button type="button" class="pcard-action-btn" id="pcard-add-friend-btn">
+            <i class="fa-solid fa-user-plus"></i> Arkadaş Ekle
+          </button>
+          <button type="button" class="pcard-action-btn primary w-100" id="pcard-edit-self-btn" style="display: none;">
+            <i class="fa-solid fa-user-pen"></i> Profilimi Düzenle
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Friends & Friend Requests Modal -->
+  <div id="friends-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card friends-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-user-group"></i> Arkadaşlar & İstekler</h3>
+        <button class="icon-btn close-btn-sm" id="close-friends-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div class="friend-add-box">
+          <label for="friend-handle-input">Kullanıcı ID ile Arkadaş Ekle</label>
+          <div class="friend-add-row">
+            <input type="text" id="friend-handle-input" class="feature-input" placeholder="Örn: Ahmet#1234" maxlength="40">
+            <button type="button" class="btn-primary friend-send-btn" id="send-friend-req-btn">
+              <i class="fa-solid fa-user-plus"></i> Ekle
+            </button>
+          </div>
+        </div>
+
+        <div class="friends-section" id="room-invites-section" style="display: none;">
+          <div class="friends-section-label">Gelen Grup &amp; Sunucu Davetleri</div>
+          <div id="room-invites-list" class="friends-list-wrap"></div>
+        </div>
+
+        <div class="friends-section">
+          <div class="friends-section-label">Gelen İstekler</div>
+          <div id="friends-incoming-list" class="friends-list-wrap"></div>
+        </div>
+
+        <div class="friends-section">
+          <div class="friends-section-label">Gönderilen İstekler</div>
+          <div id="friends-outgoing-list" class="friends-list-wrap"></div>
+        </div>
+
+        <div class="friends-section">
+          <div class="friends-section-label">Arkadaşlarım</div>
+          <div id="friends-list-container" class="friends-list-wrap"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Direct Room / Group Invite Modal -->
+  <div id="invite-member-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card" style="max-width: 440px;">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-user-plus"></i> <span id="invite-modal-title">Üye Davet Et</span></h3>
+        <button class="icon-btn close-btn-sm" id="close-invite-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body">
+        <div class="friend-add-box">
+          <label for="invite-handle-input">Kullanıcı ID ile Davet Gönder</label>
+          <div class="friend-add-row">
+            <input type="text" id="invite-handle-input" class="feature-input" placeholder="Örn: Ahmet#1234" maxlength="40">
+            <button type="button" class="btn-primary friend-send-btn" id="send-room-invite-btn">
+              <i class="fa-solid fa-paper-plane"></i> Davet Et
+            </button>
+          </div>
+        </div>
+        <div class="friends-section">
+          <div class="friends-section-label">Arkadaşlar &amp; Çevrimiçi Kişiler</div>
+          <div id="invite-candidates-list" class="friends-list-wrap"></div>
+        </div>
+        <div class="invite-link-footer" id="invite-link-footer" style="display: none;">
+          <button type="button" class="feature-btn-secondary w-100" id="invite-modal-copy-link-btn">
+            <i class="fa-solid fa-link"></i> Davet Linkini Kopyala
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Mini YouTube & Twitch Player Window -->
+  <div id="mini-media-window" class="mini-media-window" style="display: none;">
+    <div class="mini-media-header">
+      <div class="mini-media-tabs">
+        <button type="button" class="mini-media-tab active" data-platform="youtube" id="mm-tab-youtube">
+          <i class="fa-brands fa-youtube"></i> YouTube
+        </button>
+        <button type="button" class="mini-media-tab" data-platform="twitch" id="mm-tab-twitch">
+          <i class="fa-brands fa-twitch"></i> Twitch
+        </button>
+      </div>
+      <div class="mini-media-win-btns">
+        <button type="button" class="icon-btn close-btn-sm" id="mini-media-min-btn" title="Küçült / Büyüt">
+          <i class="fa-solid fa-minus"></i>
+        </button>
+        <button type="button" class="icon-btn close-btn-sm" id="mini-media-close-btn" title="Kapat">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+    <div class="mini-media-body">
+      <div class="mini-media-controls">
+        <input type="text" id="mini-media-input" class="feature-input" placeholder="YouTube'da ara (ör: müzik, oyun)...">
+        <button type="button" class="btn-primary mini-media-go-btn" id="mini-media-open-btn">Ara / Aç</button>
+      </div>
+      <div class="twitch-connect-bar" id="twitch-connect-bar" style="display: none;">
+        <span class="twitch-connect-info"><i class="fa-brands fa-twitch"></i> Twitch kanal adı yaz veya yayıncı seç</span>
+        <button type="button" class="twitch-login-btn" id="twitch-login-btn"><i class="fa-solid fa-right-to-bracket"></i> Twitch'i Aç</button>
+      </div>
+      <div class="mini-media-presets" id="mini-media-presets"></div>
+      <div class="mini-media-results" id="mini-media-results" style="display: none;"></div>
+      <div class="mini-media-stage" id="mini-media-stage">
+        <div class="mini-media-placeholder" id="mini-media-placeholder">
+          <i class="fa-brands fa-youtube"></i>
+          <span>Video arayın veya YouTube/Twitch linki yapıştırıp izleyin.</span>
+        </div>
+        <iframe id="mini-media-iframe" style="display: none;" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio Elements & Toast Container -->
+  <audio id="remote-audio" autoplay playsinline></audio>
+  <audio id="audio-notif" preload="auto"></audio>
+  <audio id="audio-ringtone" loop preload="auto"></audio>
+  <div id="voice-remote-audios" style="display: none;"></div>
+  <div id="broadcast-alert-container" class="broadcast-alert-container"></div>
+  <div id="toast-container" class="toast-container"></div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+          .then(registration => registration.update().catch(() => {}))
+          .catch(() => {});
+      });
+    }
+  </script>
+  <script src="/static/app.js?v=20261206e"></script>
+</body>
+</html>

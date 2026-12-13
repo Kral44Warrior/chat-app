@@ -1487,6 +1487,9 @@ let currentCall = {
   peerUser: null,
   isVideo: false,
   isCaller: false,
+  listenOnly: false,
+  minimized: false,
+  roomId: null,
   timerInterval: null,
   seconds: 0
 };
@@ -2926,6 +2929,9 @@ function handleSocketMessage(data) {
   } else if (data.type === 'new_message') {
     const quietSub = findSubchannelById(data.room_id);
     const isQuietRoom = !!(quietSub && quietSub.channel && quietSub.channel.channel_type === 'quiet');
+    if (currentCall && currentCall.peerUser && data.room_id === getCurrentCallChatRoomId()) {
+      pushInCallFeedMessage(data);
+    }
     if (data.room_id === activeChat.id) {
       appendMessage(data);
       scrollToBottom();
@@ -5734,8 +5740,12 @@ function createVoicePeerConnection(peerHandle, isInitiator, roomId) {
   voicePeers[key] = pc;
   voiceIceQueues[key] = [];
 
-  if (voiceLocalStream) {
+  if (voiceLocalStream && voiceLocalStream.getAudioTracks().length > 0) {
     voiceLocalStream.getTracks().forEach(t => pc.addTrack(t, voiceLocalStream));
+  } else {
+    try {
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+    } catch (e) {}
   }
 
   pc.ontrack = (ev) => {
@@ -5792,31 +5802,37 @@ async function joinVoiceChannel(roomId) {
   if (currentVoiceRoomId === targetRid) return;
   if (currentVoiceRoomId) leaveVoiceChannel();
 
+  let voiceListenOnly = false;
   try {
     voiceLocalStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       video: false
     });
   } catch (err) {
-    showToast('Sesli odaya katılmak için mikrofon izni vermelisiniz.');
-    return;
+    console.warn('Mikrofon erişilemedi, sesli odaya dinleme modunda katılınıyor:', err);
+    voiceLocalStream = null;
+    voiceListenOnly = true;
   }
 
   currentVoiceRoomId = targetRid;
-  voiceMuted = false;
+  voiceMuted = voiceListenOnly;
   voiceDeafened = false;
-  startVoiceSpeakingDetector(voiceLocalStream);
+  if (voiceLocalStream) {
+    startVoiceSpeakingDetector(voiceLocalStream);
+  }
 
   if (socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({
       action: 'voice_join',
       room_id: targetRid,
-      muted: false,
+      muted: voiceMuted,
       deafened: false
     }));
   }
   renderVoiceChannelBox();
-  showToast('🎙️ Sesli kanala bağlanıldı!');
+  showToast(voiceListenOnly
+    ? '🎧 Mikrofon bulunamadı — Sesli odaya Dinleme Modu ile katıldınız. Yazılı sohbeti kullanabilirsiniz.'
+    : '🎙️ Sesli kanala bağlanıldı!');
 }
 
 function leaveVoiceChannel() {
@@ -5916,10 +5932,46 @@ async function handleVoiceSignal(data) {
   } catch (e) {}
 }
 
-function toggleVoiceMute() {
+async function toggleVoiceMute() {
   if (!currentVoiceRoomId) return;
-  voiceMuted = !voiceMuted;
-  if (voiceLocalStream) {
+  if (!voiceLocalStream || voiceLocalStream.getAudioTracks().length === 0) {
+    if (voiceMuted && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        voiceLocalStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false
+        });
+        voiceMuted = false;
+        startVoiceSpeakingDetector(voiceLocalStream);
+        const audioTrack = voiceLocalStream.getAudioTracks()[0];
+        if (audioTrack) {
+          for (const key of Object.keys(voicePeers)) {
+            const pc = voicePeers[key];
+            if (!pc) continue;
+            const tr = (pc.getTransceivers ? pc.getTransceivers() : []).find(
+              t => t.receiver && t.receiver.track && t.receiver.track.kind === 'audio'
+            );
+            if (tr && tr.sender) {
+              try {
+                await tr.sender.replaceTrack(audioTrack);
+                if (tr.direction === 'recvonly') tr.direction = 'sendrecv';
+              } catch (e) {}
+            } else {
+              try { pc.addTrack(audioTrack, voiceLocalStream); } catch (e) {}
+            }
+          }
+        }
+        showToast('🎙️ Mikrofon bağlandı ve açıldı.');
+      } catch (err) {
+        voiceMuted = true;
+        showToast('🎧 Dinleme Modu: Mikrofon bulunamadı, sohbetten yazabilirsiniz.');
+      }
+    } else {
+      voiceMuted = true;
+      showToast('🎧 Dinleme Modu: Mikrofon yok, sohbetten yazabilirsiniz.');
+    }
+  } else {
+    voiceMuted = !voiceMuted;
     voiceLocalStream.getAudioTracks().forEach(t => { t.enabled = !voiceMuted; });
   }
   if (socket && socket.readyState === WebSocket.OPEN) {
@@ -6640,6 +6692,41 @@ function showUserPickerForCall(isVideo) {
   callPickerModal.style.display = 'flex';
 }
 
+async function acquireCallMediaStream(isVideo) {
+  const audioConstraints = {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+    sampleRate: 48000,
+    channelCount: 1
+  };
+  const videoConstraints = {
+    facingMode: { ideal: currentFacingMode },
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+    frameRate: { ideal: 30 }
+  };
+
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: audioConstraints,
+        video: isVideo ? videoConstraints : false
+      });
+      stream.getAudioTracks().forEach(t => { t.enabled = true; });
+      return { stream, listenOnly: stream.getAudioTracks().length === 0 };
+    } catch (err) {
+      if (isVideo) {
+        try {
+          const videoOnly = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
+          return { stream: videoOnly, listenOnly: true };
+        } catch (vErr) {}
+      }
+    }
+  }
+  return { stream: null, listenOnly: true };
+}
+
 async function startCallTo(targetUser, isVideo = false) {
   unlockAudio();
   const remoteVideo = document.getElementById('remote-video');
@@ -6655,32 +6742,21 @@ async function startCallTo(targetUser, isVideo = false) {
   currentCall.peerUser = targetUser;
   currentCall.isVideo = isVideo;
   currentCall.isCaller = true;
+  currentCall.listenOnly = false;
+  currentCall.minimized = false;
+  currentCall.roomId = (currentUser && currentUser.handle)
+    ? getDmRoomId(currentUser.handle, targetUser)
+    : (activeChat ? activeChat.id : null);
   iceCandidateQueue = [];
 
   const displayName = targetUser.split('#')[0];
   showToast(`${displayName} aranıyor... Lütfen bekleyin.`);
 
-  try {
-    localStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-        sampleRate: 48000,
-        channelCount: 1
-      },
-      video: isVideo ? {
-        facingMode: { ideal: currentFacingMode },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 30 }
-      } : false
-    });
-    localStream.getAudioTracks().forEach(t => { t.enabled = true; });
-  } catch (err) {
-    console.error('Kamera/Mikrofon izni alınamadı:', err);
-    showToast('Mikrofon/Kamera erişim izni verilmedi.');
-    return;
+  const mediaRes = await acquireCallMediaStream(isVideo);
+  localStream = mediaRes.stream;
+  currentCall.listenOnly = mediaRes.listenOnly;
+  if (currentCall.listenOnly) {
+    showToast('🎧 Mikrofon bulunamadı veya izinsiz — Dinleme Modu ile bağlanıldı. Mesaj yazabilirsiniz.');
   }
 
   setupActiveCallScreen(displayName, isVideo);
@@ -6700,6 +6776,11 @@ function handleIncomingCall(data) {
   currentCall.peerUser = data.caller;
   currentCall.isVideo = data.is_video;
   currentCall.isCaller = false;
+  currentCall.listenOnly = false;
+  currentCall.minimized = false;
+  currentCall.roomId = (currentUser && currentUser.handle)
+    ? getDmRoomId(currentUser.handle, data.caller)
+    : (data.room_id || null);
   iceCandidateQueue = [];
 
   const callerName = data.caller.split('#')[0];
@@ -6750,27 +6831,11 @@ async function answerCall(accepted) {
   }
 
   const callerName = currentCall.peerUser.split('#')[0];
-  try {
-    localStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-        sampleRate: 48000,
-        channelCount: 1
-      },
-      video: currentCall.isVideo ? {
-        facingMode: { ideal: currentFacingMode },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 30 }
-      } : false
-    });
-    localStream.getAudioTracks().forEach(t => { t.enabled = true; });
-  } catch (err) {
-    showToast('Kamera veya mikrofon açılamadı.');
-    answerCall(false);
-    return;
+  const mediaRes = await acquireCallMediaStream(currentCall.isVideo);
+  localStream = mediaRes.stream;
+  currentCall.listenOnly = mediaRes.listenOnly;
+  if (currentCall.listenOnly) {
+    showToast('🎧 Mikrofon yok/bozuk — Dinleme Modu ile bağlanıldı. Karşı tarafı duyabilir ve yazabilirsiniz.');
   }
 
   setupActiveCallScreen(callerName, currentCall.isVideo);
@@ -7215,10 +7280,18 @@ async function initPeerConnection(isAnswerer) {
   startWsMediaRelay();
   startStatsMonitor();
 
+  const hasLocalAudio = !!(localStream && localStream.getAudioTracks().length > 0);
+  const hasLocalVideo = !!(localStream && localStream.getVideoTracks().length > 0);
   if (localStream) {
     localStream.getTracks().forEach(track => {
       peerConnection.addTrack(track, localStream);
     });
+  }
+  if (!hasLocalAudio) {
+    try { peerConnection.addTransceiver('audio', { direction: 'recvonly' }); } catch (e) {}
+  }
+  if (currentCall.isVideo && !hasLocalVideo) {
+    try { peerConnection.addTransceiver('video', { direction: 'recvonly' }); } catch (e) {}
   }
 
   peerConnection.ontrack = (event) => {
@@ -7376,21 +7449,43 @@ async function handleWebRTCSignal(data) {
 
 function setupActiveCallScreen(displayName, isVideo) {
   const peerNameEl = document.getElementById('active-call-peer-name');
+  const floatingPeerEl = document.getElementById('floating-call-peer-name');
+  const floatingBar = document.getElementById('floating-call-bar');
+  const inCallFeed = document.getElementById('in-call-chat-feed');
   const audioDisplay = document.getElementById('audio-call-display');
   const audioAvatar = document.getElementById('audio-call-avatar');
   const audioName = document.getElementById('audio-call-name');
   const localVideo = document.getElementById('local-video');
   const remoteVideo = document.getElementById('remote-video');
 
-  if (peerNameEl) peerNameEl.textContent = displayName;
+  if (peerNameEl) {
+    peerNameEl.textContent = currentCall.listenOnly ? `${displayName} (🎧 Dinleme)` : displayName;
+  }
+  if (floatingPeerEl) floatingPeerEl.textContent = displayName;
+  if (floatingBar) floatingBar.style.display = 'none';
+  currentCall.minimized = false;
+
+  if (inCallFeed) {
+    inCallFeed.innerHTML = '';
+    const callRid = getCurrentCallChatRoomId();
+    if (activeChat && activeChat.id === callRid && typeof messagesStore === 'object') {
+      const recent = Object.values(messagesStore).slice(-6);
+      recent.forEach(m => pushInCallFeedMessage(m));
+    }
+  }
 
   if (isVideo) {
     if (audioDisplay) audioDisplay.style.display = 'none';
     if (localVideo) {
-      localVideo.style.display = 'block';
-      localVideo.srcObject = localStream;
-      localVideo.muted = true;
-      localVideo.play().catch(() => {});
+      if (localStream && localStream.getVideoTracks().length > 0) {
+        localVideo.style.display = 'block';
+        localVideo.srcObject = localStream;
+        localVideo.muted = true;
+        localVideo.play().catch(() => {});
+      } else {
+        localVideo.style.display = 'none';
+        localVideo.srcObject = null;
+      }
     }
     if (remoteVideo) {
       remoteVideo.style.display = 'block';
@@ -7411,20 +7506,25 @@ function setupActiveCallScreen(displayName, isVideo) {
   }
 
   if (activeCallModal) activeCallModal.style.display = 'flex';
+  syncCallMicButtonsUI();
   startCallTimer();
 }
 
 function startCallTimer() {
   currentCall.seconds = 0;
   const timerEl = document.getElementById('active-call-timer');
+  const floatingTimerEl = document.getElementById('floating-call-timer');
   if (timerEl) timerEl.textContent = '00:00';
+  if (floatingTimerEl) floatingTimerEl.textContent = '00:00';
   if (currentCall.timerInterval) clearInterval(currentCall.timerInterval);
 
   currentCall.timerInterval = setInterval(() => {
     currentCall.seconds++;
     const m = String(Math.floor(currentCall.seconds / 60)).padStart(2, '0');
     const s = String(currentCall.seconds % 60).padStart(2, '0');
-    if (timerEl) timerEl.textContent = `${m}:${s}`;
+    const formatted = `${m}:${s}`;
+    if (timerEl) timerEl.textContent = formatted;
+    if (floatingTimerEl) floatingTimerEl.textContent = formatted;
   }, 1000);
 }
 
@@ -7498,7 +7598,138 @@ function endCall(sendSignal = true) {
   currentCall.peerUser = null;
   currentCall.isVideo = false;
   currentCall.isCaller = false;
+  currentCall.listenOnly = false;
+  currentCall.minimized = false;
+  currentCall.roomId = null;
   currentCall.seconds = 0;
+
+  const floatingBar = document.getElementById('floating-call-bar');
+  if (floatingBar) floatingBar.style.display = 'none';
+  const inCallFeed = document.getElementById('in-call-chat-feed');
+  if (inCallFeed) inCallFeed.innerHTML = '';
+  const inCallInput = document.getElementById('in-call-msg-input');
+  if (inCallInput) inCallInput.value = '';
+}
+
+function getCurrentCallChatRoomId() {
+  if (currentCall.roomId) return currentCall.roomId;
+  if (currentCall.peerUser && currentUser && currentUser.handle) {
+    return getDmRoomId(currentUser.handle, currentCall.peerUser);
+  }
+  return (activeChat && activeChat.id) ? activeChat.id : 'general';
+}
+
+function pushInCallFeedMessage(m) {
+  const feedEl = document.getElementById('in-call-chat-feed');
+  if (!feedEl || !m || m.deleted) return;
+  const msgKey = m.id ? String(m.id) : '';
+  if (msgKey && feedEl.querySelector(`[data-incall-msg-id="${CSS.escape(msgKey)}"]`)) return;
+
+  const isMe = !!(currentUser && (m.sender === currentUser.handle || m.sender === currentUser.username));
+  const senderName = (m.sender || '').split('#')[0] || 'Kullanıcı';
+  let bodyText = (m.content || '').trim();
+  if (!bodyText) {
+    if (m.msg_type === 'sticker') bodyText = '[Çıkartma]';
+    else if (m.msg_type === 'gif') bodyText = '[GIF]';
+    else if (m.msg_type === 'image') bodyText = '[Fotoğraf]';
+    else if (m.msg_type === 'audio' || m.msg_type === 'voice') bodyText = '[Ses Kaydı]';
+    else if (m.msg_type === 'file') bodyText = '[Dosya]';
+  }
+  if (!bodyText) return;
+
+  const item = document.createElement('div');
+  item.className = `in-call-msg-item${isMe ? ' me' : ''}`;
+  if (msgKey) item.setAttribute('data-incall-msg-id', msgKey);
+  item.innerHTML = `<span class="in-call-msg-sender">${escapeHtml(senderName)}:</span><span>${escapeHtml(bodyText)}</span>`;
+  feedEl.appendChild(item);
+
+  while (feedEl.children.length > 25) {
+    feedEl.removeChild(feedEl.firstElementChild);
+  }
+  feedEl.scrollTop = feedEl.scrollHeight;
+}
+
+function sendInCallMessage() {
+  const input = document.getElementById('in-call-msg-input');
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) return;
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    showToast('Bağlantı yok, mesaj gönderilemedi.');
+    return;
+  }
+  const targetRoomId = getCurrentCallChatRoomId();
+  socket.send(JSON.stringify({
+    action: 'send_message',
+    room_id: targetRoomId,
+    content: text,
+    msg_type: 'text',
+    reply_to_id: null,
+    reply_to_text: null,
+    reply_to_sender: null
+  }));
+  input.value = '';
+  input.focus();
+}
+
+function syncCallMicButtonsUI() {
+  const toggleMic = document.getElementById('toggle-mic-btn');
+  const floatingMic = document.getElementById('floating-call-mic-btn');
+  const listenPill = document.getElementById('floating-call-listen-pill');
+  const audioTrack = (localStream && localStream.getAudioTracks()[0]) || null;
+  const isMuted = !audioTrack || !audioTrack.enabled;
+
+  [toggleMic, floatingMic].forEach(btn => {
+    if (!btn) return;
+    btn.classList.toggle('muted', isMuted);
+    btn.innerHTML = isMuted ? '<i class="fa-solid fa-microphone-slash"></i>' : '<i class="fa-solid fa-microphone"></i>';
+    btn.title = (!audioTrack && currentCall.listenOnly)
+      ? 'Dinleme Modu (Mikrofon yok — sohbetten yazabilirsiniz)'
+      : (isMuted ? 'Mikrofonu Aç' : 'Mikrofonu Kapat');
+  });
+  if (listenPill) {
+    listenPill.style.display = (!audioTrack && currentCall.listenOnly) ? 'inline-block' : 'none';
+  }
+}
+
+function toggleActiveCallMic() {
+  if (!localStream || !localStream.getAudioTracks()[0]) {
+    showToast('🎧 Dinleme Modu aktif — mikrofon bulunamadı, sohbet kutusundan yazabilirsiniz.');
+    syncCallMicButtonsUI();
+    return;
+  }
+  const t = localStream.getAudioTracks()[0];
+  t.enabled = !t.enabled;
+  syncCallMicButtonsUI();
+  showToast(t.enabled ? 'Mikrofon açıldı' : 'Mikrofon kapatıldı');
+}
+
+function minimizeActiveCall() {
+  if (!currentCall.peerUser) return;
+  currentCall.minimized = true;
+  if (activeCallModal) activeCallModal.style.display = 'none';
+  const floatingBar = document.getElementById('floating-call-bar');
+  const floatingPeerEl = document.getElementById('floating-call-peer-name');
+  if (floatingPeerEl) floatingPeerEl.textContent = currentCall.peerUser.split('#')[0];
+  if (floatingBar) floatingBar.style.display = 'flex';
+  syncCallMicButtonsUI();
+
+  const callRoomId = getCurrentCallChatRoomId();
+  if (callRoomId && (!activeChat || activeChat.id !== callRoomId) && currentCall.peerUser) {
+    switchChat(callRoomId, currentCall.peerUser.split('#')[0], true, currentCall.peerUser);
+  }
+  setTimeout(() => {
+    if (messageInput) messageInput.focus();
+  }, 80);
+}
+
+function expandActiveCall() {
+  if (!currentCall.peerUser) return;
+  currentCall.minimized = false;
+  const floatingBar = document.getElementById('floating-call-bar');
+  if (floatingBar) floatingBar.style.display = 'none';
+  if (activeCallModal) activeCallModal.style.display = 'flex';
+  syncCallMicButtonsUI();
 }
 
 // ==================== VIDEO CALL SNAPSHOT & FULLSCREEN ====================
@@ -9823,14 +10054,28 @@ function setupEventListeners() {
   }
 
   if (toggleMic) {
-    toggleMic.addEventListener('click', () => {
-      if (!localStream) return;
-      const t = localStream.getAudioTracks()[0];
-      if (t) {
-        t.enabled = !t.enabled;
-        toggleMic.classList.toggle('muted', !t.enabled);
-        toggleMic.innerHTML = t.enabled ? '<i class="fa-solid fa-microphone"></i>' : '<i class="fa-solid fa-microphone-slash"></i>';
-        showToast(t.enabled ? 'Mikrofon açıldı' : 'Mikrofon kapatıldı');
+    toggleMic.addEventListener('click', toggleActiveCallMic);
+  }
+
+  const minimizeCallBtn = document.getElementById('minimize-call-btn');
+  const floatingExpandArea = document.getElementById('floating-call-expand-area');
+  const floatingExpandBtn = document.getElementById('floating-call-expand-btn');
+  const floatingMicBtn = document.getElementById('floating-call-mic-btn');
+  const floatingHangupBtn = document.getElementById('floating-call-hangup-btn');
+  const inCallSendBtn = document.getElementById('in-call-send-btn');
+  const inCallMsgInput = document.getElementById('in-call-msg-input');
+
+  if (minimizeCallBtn) minimizeCallBtn.addEventListener('click', minimizeActiveCall);
+  if (floatingExpandArea) floatingExpandArea.addEventListener('click', expandActiveCall);
+  if (floatingExpandBtn) floatingExpandBtn.addEventListener('click', expandActiveCall);
+  if (floatingMicBtn) floatingMicBtn.addEventListener('click', toggleActiveCallMic);
+  if (floatingHangupBtn) floatingHangupBtn.addEventListener('click', () => endCall(true));
+  if (inCallSendBtn) inCallSendBtn.addEventListener('click', sendInCallMessage);
+  if (inCallMsgInput) {
+    inCallMsgInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendInCallMessage();
       }
     });
   }
