@@ -1415,14 +1415,14 @@ function renderRoomIconHtml(icon, avatarUrl = '') {
 }
 
 const SUBCHANNEL_TYPE_META = {
-  text: { label: 'Normal sohbet', icon: 'fa-hashtag', color: '#6366f1' },
+  text: { label: 'Metin', icon: 'fa-hashtag', color: '#5865f2' },
   quiet: { label: 'Sessiz sohbet', icon: 'fa-volume-xmark', color: '#64748b' },
   fun: { label: 'Eğlence', icon: 'fa-face-laugh', color: '#f59e0b' },
   announcement: { label: 'Duyuru', icon: 'fa-bullhorn', color: '#0ea5e9' },
-  voice: { label: 'Sesli Oda', icon: 'fa-volume-high', color: '#10b981' },
-  poll: { label: 'Anket Odası', icon: 'fa-square-poll-vertical', color: '#f59e0b' },
-  netflix: { label: 'Netflix / Sinema Odası', icon: 'brand-netflix', color: '#141414' },
-  facebook: { label: 'Facebook / Sosyal Odası', icon: 'fa-brands fa-facebook', color: '#1877f2' },
+  voice: { label: 'Ses', icon: 'fa-volume-high', color: '#23a55a' },
+  poll: { label: 'Anket', icon: 'fa-square-poll-vertical', color: '#f59e0b' },
+  netflix: { label: 'Sinema / Netflix', icon: 'brand-netflix', color: '#141414' },
+  facebook: { label: 'Sosyal / Bağlantı', icon: 'fa-brands fa-facebook', color: '#1877f2' },
 };
 
 function getSubchannelTypeMeta(type) {
@@ -11378,10 +11378,15 @@ async function handleScreenSignal(data) {
 function initSubchannelFeatures() {
   const modal = document.getElementById('subchannel-modal');
   const closeBtn = document.getElementById('close-subchannel-modal-btn');
+  const cancelBtn = document.getElementById('subch-cancel-btn');
   const titleEl = document.getElementById('subch-modal-title');
+  const subtitleEl = document.getElementById('subch-modal-subtitle');
   const typeGroup = document.getElementById('subch-type-group');
   const typeCards = document.querySelectorAll('.sub-type-card');
+  const namePrefixEl = document.getElementById('subch-name-prefix');
   const nameInp = document.getElementById('subch-name-input');
+  const quietRow = document.getElementById('subch-quiet-row');
+  const quietToggle = document.getElementById('subch-quiet-toggle');
   const descInp = document.getElementById('subch-desc-input');
   const cfgFields = document.getElementById('subch-config-fields');
   const platformGroup = document.getElementById('subch-platform-group');
@@ -11395,20 +11400,65 @@ function initSubchannelFeatures() {
   const deleteBtn = document.getElementById('subch-delete-btn');
 
   let selectedType = 'text';
+  const placeholderMap = {
+    text: 'yeni-kanal',
+    quiet: 'sessiz-kanal',
+    voice: 'Sesli Sohbet',
+    announcement: 'duyurular',
+    poll: 'anketler',
+    netflix: 'film-gecesi',
+    facebook: 'sosyal-akis'
+  };
+
+  const syncSubmitDisabled = () => {
+    if (!submitBtn) return;
+    const val = nameInp ? nameInp.value.trim() : '';
+    submitBtn.disabled = val.length < 2;
+  };
+
+  const syncNamePrefix = () => {
+    const effectiveType = (selectedType === 'text' && quietToggle && quietToggle.checked) ? 'quiet' : selectedType;
+    if (namePrefixEl) {
+      if (effectiveType === 'netflix') {
+        namePrefixEl.innerHTML = NETFLIX_N_SVG;
+      } else if (effectiveType === 'voice') {
+        namePrefixEl.innerHTML = '<i class="fa-solid fa-volume-high"></i>';
+      } else if (effectiveType === 'quiet') {
+        namePrefixEl.innerHTML = '<i class="fa-solid fa-volume-xmark"></i>';
+      } else if (effectiveType === 'facebook') {
+        namePrefixEl.innerHTML = '<i class="fa-brands fa-facebook"></i>';
+      } else if (effectiveType === 'announcement') {
+        namePrefixEl.innerHTML = '<i class="fa-solid fa-bullhorn"></i>';
+      } else if (effectiveType === 'poll') {
+        namePrefixEl.innerHTML = '<i class="fa-solid fa-square-poll-vertical"></i>';
+      } else {
+        namePrefixEl.innerHTML = '<i class="fa-solid fa-hashtag"></i>';
+      }
+    }
+    if (nameInp) {
+      nameInp.placeholder = placeholderMap[effectiveType] || 'yeni-kanal';
+    }
+  };
 
   const syncSubchannelTypeUI = (type) => {
     selectedType = type || 'text';
-    typeCards.forEach(c => c.classList.toggle('active', c.dataset.subType === selectedType));
+    const cardType = selectedType === 'quiet' ? 'text' : selectedType;
+    typeCards.forEach(c => c.classList.toggle('active', c.dataset.subType === cardType));
+    const isEdit = !!(editingSubchannelState && editingSubchannelState.channel);
+    if (quietRow) {
+      quietRow.style.display = (!isEdit && (selectedType === 'text' || selectedType === 'quiet')) ? 'flex' : 'none';
+    }
+    syncNamePrefix();
     const showCfg = selectedType === 'netflix' || selectedType === 'facebook';
     if (cfgFields) cfgFields.style.display = showCfg ? 'block' : 'none';
     if (platformGroup) platformGroup.style.display = selectedType === 'facebook' ? 'block' : 'none';
     if (allowLinksRow) allowLinksRow.style.display = showCfg ? 'flex' : 'none';
     if (urlLabel && urlInp) {
       if (selectedType === 'netflix') {
-        urlLabel.textContent = 'Netflix / İzleme Linki (İsteğe bağlı)';
+        urlLabel.textContent = 'NETFLIX / İZLEME LİNKİ (İSTEĞE BAĞLI)';
         urlInp.placeholder = 'https://www.netflix.com/... veya YouTube/Twitch linki';
       } else if (selectedType === 'facebook') {
-        urlLabel.textContent = 'Facebook / Sosyal Sayfa veya Grup Linki';
+        urlLabel.textContent = 'FACEBOOK / SOSYAL SAYFA VEYA GRUP LİNKİ';
         urlInp.placeholder = 'https://www.facebook.com/groups/...';
       }
     }
@@ -11421,14 +11471,44 @@ function initSubchannelFeatures() {
     });
   });
 
+  if (quietToggle) {
+    quietToggle.addEventListener('change', syncNamePrefix);
+  }
+
+  if (nameInp) {
+    nameInp.addEventListener('input', () => {
+      if (selectedType === 'text' || selectedType === 'announcement' || selectedType === 'poll') {
+        if (/\s/.test(nameInp.value)) {
+          const pos = nameInp.selectionStart;
+          const cleaned = nameInp.value.replace(/\s+/g, '-');
+          if (cleaned !== nameInp.value) {
+            nameInp.value = cleaned;
+            if (pos !== null) nameInp.setSelectionRange(pos, pos);
+          }
+        }
+      }
+      syncSubmitDisabled();
+    });
+    nameInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && submitBtn && !submitBtn.disabled) {
+        e.preventDefault();
+        submitBtn.click();
+      }
+    });
+  }
+
   window.openSubchannelModal = (parentRoomId, channel = null) => {
     if (!modal || !parentRoomId) return;
     editingSubchannelState = { parentRoomId, channel };
     const isEdit = !!channel;
-    if (titleEl) titleEl.textContent = isEdit ? 'Alt Kanalı Düzenle' : 'Yeni Alt Kanal Ekle';
-    if (submitBtn) submitBtn.innerHTML = isEdit ? '<i class="fa-solid fa-check"></i> Değişiklikleri Kaydet' : '<i class="fa-solid fa-plus"></i> Alt Kanalı Oluştur';
+    const parentRoom = rooms.find(r => r.id === parentRoomId);
+    const parentName = parentRoom && parentRoom.name ? parentRoom.name : 'Sunucu';
+    if (titleEl) titleEl.textContent = isEdit ? 'Kanalı Düzenle' : 'Kanal Oluştur';
+    if (subtitleEl) subtitleEl.textContent = `${parentName} içinde`;
+    if (submitBtn) submitBtn.innerHTML = isEdit ? '<i class="fa-solid fa-check"></i> Değişiklikleri Kaydet' : 'Kanal Oluştur';
     if (deleteBtn) deleteBtn.style.display = isEdit ? 'inline-flex' : 'none';
     if (typeGroup) typeGroup.style.display = isEdit ? 'none' : 'block';
+    if (quietToggle) quietToggle.checked = isEdit && channel.channel_type === 'quiet';
 
     const ctype = isEdit ? channel.channel_type : 'text';
     const cfg = (isEdit && channel.config) ? channel.config : {};
@@ -11439,6 +11519,7 @@ function initSubchannelFeatures() {
     if (urlInp) urlInp.value = cfg.url || '';
     if (noteInp) noteInp.value = cfg.note || '';
     if (allowLinksCb) allowLinksCb.checked = cfg.allow_member_links !== false;
+    syncSubmitDisabled();
 
     modal.style.display = 'flex';
     setTimeout(() => { if (nameInp) nameInp.focus(); }, 60);
@@ -11467,6 +11548,9 @@ function initSubchannelFeatures() {
     closeBtn.addEventListener('click', () => { modal.style.display = 'none'; });
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
   }
+  if (cancelBtn && modal) {
+    cancelBtn.addEventListener('click', () => { modal.style.display = 'none'; });
+  }
 
   if (deleteBtn) {
     deleteBtn.addEventListener('click', () => {
@@ -11482,15 +11566,16 @@ function initSubchannelFeatures() {
       const { parentRoomId, channel } = editingSubchannelState;
       const name = nameInp ? nameInp.value.trim() : '';
       if (name.length < 2) {
-        showToast('Alt kanal adı en az 2 karakter olmalıdır.');
+        showToast('Kanal adı en az 2 karakter olmalıdır.');
         return;
       }
       const desc = descInp ? descInp.value.trim() : '';
-      const meta = getSubchannelTypeMeta(selectedType);
+      const createType = (!channel && selectedType === 'text' && quietToggle && quietToggle.checked) ? 'quiet' : selectedType;
+      const meta = getSubchannelTypeMeta(createType);
       const config = {
         url: urlInp ? urlInp.value.trim() : '',
         note: noteInp ? noteInp.value.trim() : '',
-        platform: selectedType === 'facebook' ? (platformSel ? platformSel.value : 'facebook') : (selectedType === 'netflix' ? 'netflix' : ''),
+        platform: createType === 'facebook' ? (platformSel ? platformSel.value : 'facebook') : (createType === 'netflix' ? 'netflix' : ''),
         allow_member_links: allowLinksCb ? !!allowLinksCb.checked : true,
       };
       submitBtn.disabled = true;
@@ -11500,7 +11585,7 @@ function initSubchannelFeatures() {
           : `/api/rooms/${encodeURIComponent(parentRoomId)}/subchannels`;
         const body = channel
           ? { handle: currentUser.handle, name, description: desc, config }
-          : { handle: currentUser.handle, name, description: desc, channel_type: selectedType, icon: meta.icon, config };
+          : { handle: currentUser.handle, name, description: desc, channel_type: createType, icon: meta.icon, config };
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -11510,7 +11595,7 @@ function initSubchannelFeatures() {
         if (data.ok && data.subchannel) {
           if (modal) modal.style.display = 'none';
           collapsedServerIds.delete(parentRoomId);
-          showToast(channel ? `"${data.subchannel.name}" güncellendi.` : `"${data.subchannel.name}" alt kanalı eklendi!`);
+          showToast(channel ? `"${data.subchannel.name}" güncellendi.` : `"${data.subchannel.name}" kanalı oluşturuldu!`);
           if (!channel) {
             // Update local rooms immediately before switching so subHit resolves
             const rIdx = rooms.findIndex(r => r.id === parentRoomId);
@@ -11526,7 +11611,7 @@ function initSubchannelFeatures() {
       } catch (e) {
         showToast('Alt kanal kaydedilirken hata oluştu.');
       } finally {
-        submitBtn.disabled = false;
+        syncSubmitDisabled();
       }
     });
   }
