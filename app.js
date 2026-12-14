@@ -2752,6 +2752,11 @@ function applyThemePreset(preset) {
   document.querySelectorAll('.theme-option-card').forEach(card => {
     card.classList.toggle('active', card.dataset.themePreset === normalized);
   });
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    const computedBg = getComputedStyle(document.body).getPropertyValue('--bg-app').trim();
+    if (computedBg) themeMeta.setAttribute('content', computedBg);
+  }
 }
 
 function applyTheme(theme) {
@@ -8512,24 +8517,35 @@ async function stopScreenShare() {
 // ==================== EVENT LISTENERS SETUP ====================
 function setupEventListeners() {
   const openThemeFn = () => {
+    const activePreset = localStorage.getItem('chat_theme_preset') || (document.body.classList.contains('light-theme') ? 'light' : 'obsidian');
+    const normalizedPreset = activePreset === 'midnight' ? 'obsidian' : activePreset;
+    document.querySelectorAll('.theme-option-card').forEach(card => {
+      card.classList.toggle('active', card.dataset.themePreset === normalizedPreset);
+    });
+    const activeWp = localStorage.getItem('chat_wallpaper') || 'default';
+    document.querySelectorAll('#wallpaper-chips [data-wallpaper]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.wallpaper === (activeWp === 'stars' ? 'dots' : activeWp));
+    });
     if (themeModal) themeModal.style.display = 'flex';
   };
   if (openThemeBtn) openThemeBtn.addEventListener('click', openThemeFn);
   if (railThemeBtn) railThemeBtn.addEventListener('click', openThemeFn);
   if (closeThemeModalBtn && themeModal) {
     closeThemeModalBtn.addEventListener('click', () => { themeModal.style.display = 'none'; });
+    themeModal.addEventListener('click', (e) => {
+      if (e.target === themeModal) themeModal.style.display = 'none';
+    });
   }
   document.querySelectorAll('[data-theme-preset]').forEach(btn => {
     btn.addEventListener('click', () => {
       applyThemePreset(btn.dataset.themePreset);
-      if (themeModal) themeModal.style.display = 'none';
-      showToast('Tema değiştirildi! 🎨');
+      showToast('Tema değiştirildi.');
     });
   });
   document.querySelectorAll('[data-wallpaper]').forEach(btn => {
     btn.addEventListener('click', () => {
       applyWallpaper(btn.dataset.wallpaper);
-      showToast('Arka plan güncellendi ✨');
+      showToast('Arka plan güncellendi.');
     });
   });
   document.querySelectorAll('[data-call-react]').forEach(btn => {
