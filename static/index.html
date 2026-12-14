@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/static/icons/chat-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261214a">
+  <link rel="stylesheet" href="/static/style.css?v=20261214b">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -775,6 +775,10 @@
         <!-- Messages injected here -->
       </div>
 
+      <button type="button" class="scroll-bottom-btn" id="scroll-bottom-btn" style="display: none;" title="En Alta İn">
+        <i class="fa-solid fa-chevron-down"></i>
+      </button>
+
       <!-- Typing Indicator -->
       <div class="typing-bar" id="typing-bar" style="display: none;">
         <span class="typing-dots">
@@ -1179,54 +1183,72 @@
         <h3><i class="fa-solid fa-gamepad"></i> Sohbet İçi Mini Oyunlar</h3>
         <button class="icon-btn close-btn-sm" id="close-games-modal-btn"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="games-launcher-list">
+      <div class="games-launcher-list profile-modal-body">
         <div class="game-opponent-box" id="game-opponent-section">
           <div class="game-opponent-head">
             <strong><i class="fa-solid fa-user-check"></i> Kiminle oynamak istiyorsun?</strong>
-            <small>Seçtiğin kişi daveti kabul edince oyun ikiniz arasında başlar.</small>
+            <small>Herkese açık başlatabilir veya davet etmek istediğin üyeyi seçebilirsin.</small>
           </div>
           <div class="game-opponent-list" id="game-opponent-list"></div>
         </div>
 
-        <div class="game-launch-card">
-          <div class="game-launch-info">
-            <span class="game-icon-badge"><i class="fa-solid fa-table-cells"></i></span>
-            <div>
-              <strong>XOX (Tic-Tac-Toe)</strong>
-              <p>Arkadaşınla sohbet içinde sırayla 3'lü yakala!</p>
-            </div>
-          </div>
-          <button type="button" class="call-btn-chip voice" id="start-xox-btn">Başlat</button>
+        <div class="game-type-tabs" id="game-type-tabs" role="tablist">
+          <button type="button" class="game-type-tab-btn active" data-game-tab="xox">
+            <i class="fa-solid fa-table-cells"></i> XOX
+          </button>
+          <button type="button" class="game-type-tab-btn" data-game-tab="rps">
+            <i class="fa-solid fa-hand-back-fist"></i> Taş-Kağıt-Makas
+          </button>
+          <button type="button" class="game-type-tab-btn" data-game-tab="word">
+            <i class="fa-solid fa-font"></i> Kelime Oyunu
+          </button>
         </div>
 
-        <div class="game-launch-card">
-          <div class="game-launch-info">
-            <span class="game-icon-badge"><i class="fa-solid fa-hand-back-fist"></i></span>
-            <div>
-              <strong>Taş - Kağıt - Makas</strong>
-              <p>Gizli seçim yap, ikiniz de seçince el açılsın!</p>
-            </div>
-          </div>
-          <button type="button" class="call-btn-chip video" id="start-rps-btn">Başlat</button>
-        </div>
-
-        <div class="game-launch-card word-game-launch">
-          <div class="game-launch-top">
+        <div class="game-type-panel" id="game-panel-xox">
+          <div class="game-launch-card">
             <div class="game-launch-info">
-              <span class="game-icon-badge"><i class="fa-solid fa-font"></i></span>
+              <span class="game-icon-badge"><i class="fa-solid fa-table-cells"></i></span>
               <div>
-                <strong>Kelime Oyunu</strong>
-                <p>Rastgele Türkçe kelime veya kendi gizli kelimeni sor!</p>
+                <strong>XOX (Tic-Tac-Toe)</strong>
+                <p>Arkadaşınla sohbet içinde sırayla 3'lü yakala!</p>
               </div>
             </div>
-            <button type="button" class="call-btn-chip word" id="start-word-random-btn">Rastgele Başlat</button>
+            <button type="button" class="call-btn-chip voice" id="start-xox-btn">Başlat</button>
           </div>
-          <div class="custom-word-form">
-            <input type="text" id="custom-word-input" class="feature-input" placeholder="Kendi gizli kelimen (isteğe bağlı)" maxlength="24">
-            <input type="text" id="custom-hint-input" class="feature-input" placeholder="İpucu (ör: Şehir, Yemek...)" maxlength="60">
-            <button type="button" class="feature-btn-secondary w-100" id="start-word-custom-btn">
-              <i class="fa-solid fa-lock"></i> Gizli Kelimemle Başlat
-            </button>
+        </div>
+
+        <div class="game-type-panel" id="game-panel-rps" style="display: none;">
+          <div class="game-launch-card">
+            <div class="game-launch-info">
+              <span class="game-icon-badge"><i class="fa-solid fa-hand-back-fist"></i></span>
+              <div>
+                <strong>Taş - Kağıt - Makas</strong>
+                <p>Gizli seçim yap, ikiniz de seçince el açılsın!</p>
+              </div>
+            </div>
+            <button type="button" class="call-btn-chip video" id="start-rps-btn">Başlat</button>
+          </div>
+        </div>
+
+        <div class="game-type-panel" id="game-panel-word" style="display: none;">
+          <div class="game-launch-card word-game-launch">
+            <div class="game-launch-top">
+              <div class="game-launch-info">
+                <span class="game-icon-badge"><i class="fa-solid fa-font"></i></span>
+                <div>
+                  <strong>Kelime Oyunu</strong>
+                  <p>Rastgele Türkçe kelime veya kendi gizli kelimeni sor!</p>
+                </div>
+              </div>
+              <button type="button" class="call-btn-chip word" id="start-word-random-btn">Rastgele Başlat</button>
+            </div>
+            <div class="custom-word-form">
+              <input type="text" id="custom-word-input" class="feature-input" placeholder="Kendi gizli kelimen (isteğe bağlı)" maxlength="24">
+              <input type="text" id="custom-hint-input" class="feature-input" placeholder="İpucu (ör: Şehir, Yemek...)" maxlength="60">
+              <button type="button" class="feature-btn-secondary w-100" id="start-word-custom-btn">
+                <i class="fa-solid fa-lock"></i> Gizli Kelimemle Başlat
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1889,6 +1911,6 @@
       });
     }
   </script>
-  <script src="/static/app.js?v=20261214a"></script>
+  <script src="/static/app.js?v=20261214b"></script>
 </body>
 </html>

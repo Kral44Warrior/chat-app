@@ -7295,7 +7295,7 @@ body.light-theme .message-row.me .message-bubble.bubble.media-frameless .msg-tim
   width: 42px;
   height: 32px;
   border-radius: 8px;
-  background: var(--tp-bg);
+  background: var(--tp-bg, var(--bg-chat));
   border: 1px solid rgba(255, 255, 255, 0.14);
   display: flex;
   align-items: center;
@@ -7309,7 +7309,7 @@ body.light-theme .message-row.me .message-bubble.bubble.media-frameless .msg-tim
   width: 11px;
   height: 100%;
   border-radius: 4px;
-  background: var(--tp-side);
+  background: var(--tp-side, var(--bg-sidebar));
 }
 
 .theme-mini-preview b {
@@ -7317,7 +7317,7 @@ body.light-theme .message-row.me .message-bubble.bubble.media-frameless .msg-tim
   width: 18px;
   height: 10px;
   border-radius: 5px;
-  background: var(--tp-accent);
+  background: var(--tp-accent, var(--accent));
   margin-left: auto;
   align-self: flex-end;
 }
@@ -10813,6 +10813,89 @@ body.dark-theme .room-rail .nav-menu-btn.active i, body.dark-theme .empty-home-b
     height: 100dvh !important;
     max-height: 100dvh !important;
   }
+}
+
+/* ==================== BOOST AUDIT: MODAL SCROLL, GAME TABS, SCROLL-BOTTOM BTN ==================== */
+.feature-modal-card {
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.feature-modal-card .call-picker-header {
+  flex-shrink: 0;
+}
+
+.feature-modal-card .profile-modal-body {
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+.game-type-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.game-type-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.game-type-tab-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.game-type-tab-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.game-type-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scroll-bottom-btn {
+  position: absolute;
+  right: 20px;
+  bottom: 86px;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 15;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.scroll-bottom-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  transform: translateY(-2px);
 }
 
 

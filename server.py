@@ -133,8 +133,11 @@ def format_message_row(row_dict: dict) -> dict:
 
 # ----------------- Database Setup -----------------
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
     cursor = conn.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL;")
+    cursor.execute("PRAGMA synchronous=NORMAL;")
+    cursor.execute("PRAGMA busy_timeout=15000;")
     
     # Odalar tablosu
     cursor.execute("""
@@ -376,6 +379,11 @@ def init_db():
 
     # Eski varsayılan odalar varsa temizle (kullanıcılar kendi sunucularını kurar)
     cursor.execute("DELETE FROM rooms WHERE id IN ('genel', 'teknoloji', 'oyun', 'muzik')")
+
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_messages_room_ts ON messages(room_id, timestamp)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_messages_status ON messages(status)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_room_members_room ON room_members(room_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_room_subchannels_parent ON room_subchannels(parent_room_id)")
 
     conn.commit()
     conn.close()
@@ -3467,16 +3475,16 @@ def apply_game_action(extra: dict, handle: str, payload: dict) -> tuple[bool, Op
         po = extra.get("player_o")
 
         if turn == "X":
-            if handle != px:
+            if handle.lower() != (px or "").lower():
                 return False, "Sıra X oyuncusunda!"
             mark = "X"
         else:
             if po is None:
-                if handle == px:
+                if handle.lower() == (px or "").lower():
                     return False, "İkinci oyuncunun katılması bekleniyor!"
                 po = handle
                 extra["player_o"] = po
-            if handle != po:
+            if handle.lower() != (po or "").lower():
                 return False, "Sıra O oyuncusunda!"
             mark = "O"
 
@@ -3526,10 +3534,11 @@ def apply_game_action(extra: dict, handle: str, payload: dict) -> tuple[bool, Op
             return False, "Geçersiz seçim."
 
         picks = extra.setdefault("picks", {})
-        if len(picks) >= 2 and handle not in picks:
+        existing_pick_key = next((k for k in picks if str(k).lower() == handle.lower()), None)
+        if len(picks) >= 2 and existing_pick_key is None:
             return False, "Bu el için iki oyuncu zaten seçim yaptı!"
 
-        picks[handle] = choice
+        picks[existing_pick_key or handle] = choice
         extra["picked_users"] = list(picks.keys())
 
         if len(picks) >= 2:
@@ -3564,7 +3573,7 @@ def apply_game_action(extra: dict, handle: str, payload: dict) -> tuple[bool, Op
         if extra.get("status") != "playing":
             return False, "Oyun bitti! Yeni Kelime başlatabilirsin."
 
-        if extra.get("mode") == "custom" and handle == extra.get("creator"):
+        if extra.get("mode") == "custom" and handle.lower() == (extra.get("creator") or "").lower():
             return False, "Kendi yazdığın gizli kelimeyi tahmin edemezsin!"
 
         secret = extra.get("secret_word", "")
@@ -3612,10 +3621,15 @@ def apply_game_action(extra: dict, handle: str, payload: dict) -> tuple[bool, Op
 
     return False, "Bilinmeyen oyun."
 
+BLOCKED_UPLOAD_EXTS = {
+    ".html", ".htm", ".xhtml", ".svg", ".js", ".mjs", ".cjs",
+    ".php", ".exe", ".bat", ".cmd", ".ps1", ".sh", ".vbs", ".msi", ".scr",
+}
+
 @app.get("/api/messages")
 @app.get("/api/messages/{room_id}")
 def get_messages(room_id: str = "genel", limit: int = 200):
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
     cursor.execute("""
@@ -3637,8 +3651,10 @@ async def upload_file(
     sender: str = Form("Anonim"),
     caption: str = Form("")
 ):
-    safe_name = os.path.basename(file.filename or "dosya")
+    safe_name = os.path.basename(file.filename or "dosya")[:180] or "dosya"
     ext = os.path.splitext(safe_name)[1].lower()
+    if ext in BLOCKED_UPLOAD_EXTS:
+        return JSONResponse(status_code=400, content={"error": "Güvenlik nedeniyle bu dosya türü yüklenemez."})
     unique_name = f"{uuid.uuid4().hex[:12]}{ext}"
     dest_path = os.path.join(UPLOADS_DIR, unique_name)
 
@@ -3672,13 +3688,13 @@ async def upload_file(
     msg_id = uuid.uuid4().hex[:10]
     now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
     cursor = conn.cursor()
     cursor.execute("""
         INSERT INTO messages 
         (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (msg_id, room_id, sender, caption, msg_type, file_url, file.filename, size_str, None, None, None, now_iso, "{}", "delivered", 0, 0, "{}"))
+    """, (msg_id, room_id, sender, caption, msg_type, file_url, safe_name, size_str, None, None, None, now_iso, "{}", "delivered", 0, 0, "{}"))
     conn.commit()
     conn.close()
 
@@ -3690,7 +3706,7 @@ async def upload_file(
         "content": caption,
         "msg_type": msg_type,
         "file_url": file_url,
-        "file_name": file.filename,
+        "file_name": safe_name,
         "file_size": size_str,
         "reply_to_id": None,
         "reply_to_text": None,
@@ -3706,7 +3722,7 @@ async def upload_file(
 
     return {
         "url": file_url,
-        "name": file.filename,
+        "name": safe_name,
         "size": size_str,
         "type": file.content_type
     }
@@ -3730,6 +3746,10 @@ async def websocket_endpoint(websocket: WebSocket):
             data = await websocket.receive_text()
             payload = json.loads(data)
             action = payload.get("action")
+
+            if action == "ping":
+                await websocket.send_text('{"type":"pong"}')
+                continue
 
             if action == "join_room":
                 room_id = payload.get("room_id")
@@ -3803,7 +3823,7 @@ async def websocket_endpoint(websocket: WebSocket):
             elif action == "send_message":
                 msg_id = uuid.uuid4().hex[:10]
                 room_id = payload.get("room_id")
-                content = payload.get("content", "")
+                content = str(payload.get("content", "") or "")[:4000]
                 msg_type = payload.get("msg_type", "text")
                 file_url = payload.get("file_url")
                 if file_url is not None:
@@ -3812,6 +3832,8 @@ async def websocket_endpoint(websocket: WebSocket):
                         file_url = None
                     else:
                         file_url = f_str[:500]
+                if msg_type == "text" and not content.strip() and not file_url:
+                    continue
                 file_name = payload.get("file_name")
                 file_size = payload.get("file_size")
                 reply_to_id = payload.get("reply_to_id")
@@ -4654,23 +4676,10 @@ async def websocket_endpoint(websocket: WebSocket):
                     }, exclude_ws=websocket)
 
     except WebSocketDisconnect:
-        left_voice, stopped_screens, left_screen_viewers = manager.disconnect(websocket)
-        for rid in left_voice:
-            for peer in list(manager.voice_rooms.get(rid, {}).values()):
-                await manager.send_to_user(peer["handle"], {
-                    "type": "voice_peer_left",
-                    "room_id": rid,
-                    "handle": handle
-                })
-        for s_rid in stopped_screens:
-            await manager.broadcast_all({"type": "screen_share_state", "room_id": s_rid, "share": None})
-        for v_rid, host_h in left_screen_viewers:
-            await manager.send_to_user(host_h, {"type": "screen_viewer_left", "room_id": v_rid, "viewer_handle": handle})
-            await manager.broadcast_all({"type": "screen_share_state", "room_id": v_rid, "share": manager.get_screen_share_public(v_rid)})
-        await manager.broadcast_user_list()
-        if left_voice:
-            await manager.broadcast_voice_rooms()
-    except Exception:
+        pass
+    except Exception as e:
+        print(f"WebSocket hatası ({handle}):", e)
+    finally:
         left_voice, stopped_screens, left_screen_viewers = manager.disconnect(websocket)
         for rid in left_voice:
             for peer in list(manager.voice_rooms.get(rid, {}).values()):

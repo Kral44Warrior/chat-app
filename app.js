@@ -1917,7 +1917,7 @@ let serverSettingsModal, closeServerSettingsBtn, srvModalTitle, srvBotsList, srv
 let srvNameInput, srvDescInput, srvWelcomeInput, srvRulesInput, srvSlowmodeSelect, srvBannedWordsInput;
 let srvInviteLinkInput, srvCopyInviteBtn, srvRegenInviteBtn, srvSaveSettingsBtn;
 let voiceChannelBox, voiceChannelTitle, voiceChannelCount, voiceChannelMembers, voiceJoinBtn, voiceActiveControls, voiceMuteBtn, voiceDeafenBtn, voiceLeaveBtn, voiceRemoteAudios;
-let gifBtn, gifPicker, closeGifPickerBtn, gifSearchInput, gifCatChips, gifGrid;
+let gifSearchInput, gifCatChips, gifGrid;
 let createRoomModal, closeCreateRoomBtn, newRoomIconPicker, newRoomName, newRoomDesc, createRoomSubmitBtn;
 let roomPasswordModal, closeRoomPwBtn, roomPwTitle, roomPwInput, roomPwSubmitBtn;
 let userProfileCardModal, closeProfileCardBtn, pcardBanner, pcardAvatar, pcardStatusDot, pcardOnlineLabel, pcardName, pcardTag, pcardStatusText, pcardSpotifyBox, pcardYoutubeBox, pcardTwitchBox, pcardDmBtn, pcardVoiceBtn, pcardVideoBtn, pcardAddFriendBtn, pcardEditSelfBtn;
@@ -2033,9 +2033,6 @@ function cacheDomElements() {
   voiceDeafenBtn = document.getElementById('voice-deafen-btn');
   voiceLeaveBtn = document.getElementById('voice-leave-btn');
   voiceRemoteAudios = document.getElementById('voice-remote-audios');
-  gifBtn = document.getElementById('gif-btn');
-  gifPicker = document.getElementById('gif-picker');
-  closeGifPickerBtn = document.getElementById('close-gif-picker-btn');
   gifSearchInput = document.getElementById('gif-search-input');
   gifCatChips = document.getElementById('gif-cat-chips');
   gifGrid = document.getElementById('gif-grid');
@@ -2838,7 +2835,30 @@ function enterApp() {
 }
 
 // ==================== WEBSOCKET ====================
+let wsReconnectTimer = null;
+let wsHeartbeatTimer = null;
+let wsReconnectAttempt = 0;
+let wsHasConnectedOnce = false;
+
 function connectWebSocket() {
+  if (wsReconnectTimer) {
+    clearTimeout(wsReconnectTimer);
+    wsReconnectTimer = null;
+  }
+  if (wsHeartbeatTimer) {
+    clearInterval(wsHeartbeatTimer);
+    wsHeartbeatTimer = null;
+  }
+  if (socket) {
+    try {
+      socket.onclose = null;
+      socket.onerror = null;
+      if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
+        socket.close();
+      }
+    } catch (e) {}
+  }
+
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = `${protocol}//${location.host}/ws?username=${encodeURIComponent(currentUser.username)}&tag=${encodeURIComponent(currentUser.tag)}&status=${encodeURIComponent(currentUser.status_text || '🟢 Müsait')}&color=${encodeURIComponent(currentUser.color || '#10b981')}`;
 
@@ -2846,10 +2866,26 @@ function connectWebSocket() {
 
   socket.onopen = () => {
     console.log('WebSocket bağlandı:', currentUser.handle);
+    const isReconnect = wsHasConnectedOnce;
+    wsHasConnectedOnce = true;
+    wsReconnectAttempt = 0;
+
+    if (wsHeartbeatTimer) clearInterval(wsHeartbeatTimer);
+    wsHeartbeatTimer = setInterval(() => {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        try {
+          socket.send(JSON.stringify({ action: 'ping' }));
+        } catch (e) {}
+      }
+    }, 25000);
+
     loadFriends();
     loadRoomInvites();
     if (activeChat.id) {
       socket.send(JSON.stringify({ action: 'join_room', room_id: activeChat.id }));
+      if (isReconnect) {
+        loadMessages(activeChat.id);
+      }
     }
     if ((currentUser.spotify_track && currentUser.spotify_track.title) || (currentUser.youtube_track && currentUser.youtube_track.title) || (currentUser.twitch_track && (currentUser.twitch_track.channel || currentUser.twitch_track.title))) {
       socket.send(JSON.stringify({
@@ -2868,15 +2904,32 @@ function connectWebSocket() {
   socket.onmessage = (event) => {
     try {
       const data = JSON.parse(event.data);
+      if (data && data.type === 'pong') return;
       handleSocketMessage(data);
     } catch (e) {
       console.error('Mesaj parse hatası:', e);
     }
   };
 
+  socket.onerror = () => {
+    if (socket && socket.readyState !== WebSocket.CLOSING && socket.readyState !== WebSocket.CLOSED) {
+      try { socket.close(); } catch (e) {}
+    }
+  };
+
   socket.onclose = () => {
-    console.warn('WebSocket koptu, yeniden bağlanılıyor...');
-    setTimeout(connectWebSocket, 3000);
+    if (wsHeartbeatTimer) {
+      clearInterval(wsHeartbeatTimer);
+      wsHeartbeatTimer = null;
+    }
+    if (wsReconnectTimer) return;
+    const delay = Math.min(10000, Math.round(1500 * Math.pow(1.6, Math.min(wsReconnectAttempt, 5))));
+    wsReconnectAttempt++;
+    console.warn(`WebSocket koptu, ${delay}ms sonra yeniden bağlanılıyor...`);
+    wsReconnectTimer = setTimeout(() => {
+      wsReconnectTimer = null;
+      connectWebSocket();
+    }, delay);
   };
 }
 
@@ -8740,7 +8793,6 @@ function setupEventListeners() {
     toolsBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (emojiPicker) emojiPicker.style.display = 'none';
-      if (gifPicker) gifPicker.style.display = 'none';
       toolsMenu.style.display = toolsMenu.style.display === 'none' ? 'flex' : 'none';
     });
     document.addEventListener('click', (e) => {
@@ -8850,23 +8902,58 @@ function setupEventListeners() {
     });
   }
 
-  // Mini Games Modal (2-Player Challenge Picker)
+  // Mini Games Modal (Tab Picker + Open / 2-Player Challenge Picker)
   const openGameModalBtn = document.getElementById('open-game-modal-btn');
   const gameOpponentSection = document.getElementById('game-opponent-section');
   const gameOpponentListEl = document.getElementById('game-opponent-list');
+  const gameTypeTabsEl = document.getElementById('game-type-tabs');
   let selectedGameOpponent = '';
 
-  const renderGameOpponents = (candidates) => {
+  const switchGameTypeTab = (tabKey = 'xox') => {
+    const valid = ['xox', 'rps', 'word'].includes(tabKey) ? tabKey : 'xox';
+    if (gameTypeTabsEl) {
+      gameTypeTabsEl.querySelectorAll('[data-game-tab]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.gameTab === valid);
+      });
+    }
+    ['xox', 'rps', 'word'].forEach(k => {
+      const pane = document.getElementById(`game-panel-${k}`);
+      if (pane) pane.style.display = k === valid ? 'flex' : 'none';
+    });
+  };
+
+  if (gameTypeTabsEl) {
+    gameTypeTabsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-game-tab]');
+      if (!btn) return;
+      switchGameTypeTab(btn.dataset.gameTab);
+    });
+  }
+
+  const renderGameOpponents = (candidates, preserveSelection = false) => {
     if (!gameOpponentListEl) return;
     gameOpponentListEl.innerHTML = '';
-    if (!candidates.length) {
+
+    if (!preserveSelection) {
+      const firstOnline = candidates.find(c => c.online);
+      selectedGameOpponent = firstOnline ? firstOnline.handle : '';
+    } else if (
+      selectedGameOpponent &&
+      !candidates.some(c => c.handle.toLowerCase() === selectedGameOpponent.toLowerCase())
+    ) {
       selectedGameOpponent = '';
-      gameOpponentListEl.innerHTML = '<div class="game-opponent-empty">Bu sunucuda/grupta başka üye bulunamadı. Önce birini davet et!</div>';
-      return;
     }
-    if (!candidates.some(c => c.handle.toLowerCase() === selectedGameOpponent.toLowerCase())) {
+
+    const openChip = document.createElement('button');
+    openChip.type = 'button';
+    openChip.className = `game-opponent-chip ${selectedGameOpponent === '' ? 'selected' : ''}`;
+    openChip.innerHTML = '<span>🌐 Herkese Açık (İsteyen Katılsın)</span>';
+    openChip.addEventListener('click', () => {
       selectedGameOpponent = '';
-    }
+      renderGameOpponents(candidates, true);
+    });
+    gameOpponentListEl.appendChild(openChip);
+
     candidates.forEach(c => {
       const chip = document.createElement('button');
       chip.type = 'button';
@@ -8879,7 +8966,7 @@ function setupEventListeners() {
       chip.title = c.handle;
       chip.addEventListener('click', () => {
         selectedGameOpponent = c.handle;
-        renderGameOpponents(candidates);
+        renderGameOpponents(candidates, true);
       });
       gameOpponentListEl.appendChild(chip);
     });
@@ -8891,6 +8978,7 @@ function setupEventListeners() {
       showToast('Önce bir sunucu, grup veya sohbet seçin.');
       return;
     }
+    switchGameTypeTab('xox');
     if (activeChat.isDirect) {
       selectedGameOpponent = activeChat.recipient || '';
       if (gameOpponentSection) gameOpponentSection.style.display = 'none';
@@ -8923,7 +9011,7 @@ function setupEventListeners() {
     } catch (e) {}
 
     onlineUsers.forEach(u => pushCand(u.handle, u.username, true));
-    renderGameOpponents(candidates);
+    renderGameOpponents(candidates, false);
   };
 
   if (openGameModalBtn && gamesModal) {
@@ -8938,10 +9026,6 @@ function setupEventListeners() {
   const launchGame = (gameType, extraPayload = {}) => {
     if (!activeChat.id) {
       showToast('Önce bir sunucu veya sohbet seçin.');
-      return;
-    }
-    if (!activeChat.isDirect && !selectedGameOpponent) {
-      showToast('Önce kiminle oynamak istediğini seç!');
       return;
     }
     if (!socket || socket.readyState !== WebSocket.OPEN) {
