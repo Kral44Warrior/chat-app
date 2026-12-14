@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/static/icons/chat-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261214g">
+  <link rel="stylesheet" href="/static/style.css?v=20261214h">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -122,27 +122,6 @@
           <small style="display:block; margin-top:6px; color:var(--text-muted); font-size:11px;" data-i18n="login_id_hint">
             Every user gets a unique ID like #1042 so friends can easily find you.
           </small>
-        </div>
-        <div class="form-group">
-          <label data-i18n="login_color_label">Choose Avatar Color</label>
-          <div class="avatar-colors" id="avatar-colors">
-            <span class="color-dot active" data-color="#00a884" style="background:#00a884"></span>
-            <span class="color-dot" data-color="#10b981" style="background:#10b981"></span>
-            <span class="color-dot" data-color="#14b8a6" style="background:#14b8a6"></span>
-            <span class="color-dot" data-color="#06b6d4" style="background:#06b6d4"></span>
-            <span class="color-dot" data-color="#0ea5e9" style="background:#0ea5e9"></span>
-            <span class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></span>
-            <span class="color-dot" data-color="#6366f1" style="background:#6366f1"></span>
-            <span class="color-dot" data-color="#8b5cf6" style="background:#8b5cf6"></span>
-            <span class="color-dot" data-color="#a855f7" style="background:#a855f7"></span>
-            <span class="color-dot" data-color="#ec4899" style="background:#ec4899"></span>
-            <span class="color-dot" data-color="#f43f5e" style="background:#f43f5e"></span>
-            <span class="color-dot" data-color="#ef4444" style="background:#ef4444"></span>
-            <span class="color-dot" data-color="#f97316" style="background:#f97316"></span>
-            <span class="color-dot" data-color="#f59e0b" style="background:#f59e0b"></span>
-            <span class="color-dot" data-color="#84cc16" style="background:#84cc16"></span>
-            <span class="color-dot" data-color="#64748b" style="background:#64748b"></span>
-          </div>
         </div>
         <button type="submit" class="btn-primary w-100">
           <span data-i18n="login_start_btn">Start Chatting</span>
@@ -1058,74 +1037,60 @@
     </nav>
   </div>
 
-  <!-- Profile & Status Modal -->
+  <!-- Profile & Status Modal (WhatsApp Style) -->
   <div id="profile-modal" class="modal-overlay" style="display: none;">
-    <div class="call-card feature-modal-card">
-      <div class="call-picker-header">
-        <h3><i class="fa-solid fa-id-card"></i> <span data-i18n="profile_modal_title">Profil & Durum</span></h3>
-        <button class="icon-btn close-btn-sm" id="close-profile-modal-btn"><i class="fa-solid fa-xmark"></i></button>
+    <div class="call-card feature-modal-card wp-profile-modal-card">
+      <div class="call-picker-header wp-profile-header">
+        <h3><span data-i18n="profile_modal_title">Profil</span></h3>
+        <button class="icon-btn close-btn-sm" id="close-profile-modal-btn" type="button" title="Kapat"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="profile-modal-body">
-        <div class="profile-avatar-editor">
-          <div class="avatar profile-preview-avatar" id="profile-preview-avatar">U</div>
-          <div class="profile-avatar-btns">
-            <label for="profile-avatar-input" class="feature-btn-secondary">
-              <i class="fa-solid fa-camera"></i> Fotoğraf Yükle
-            </label>
-            <input type="file" id="profile-avatar-input" accept="image/*" style="display:none;">
-            <button type="button" class="feature-btn-danger-outline" id="remove-avatar-btn">
-              <i class="fa-solid fa-trash"></i> Kaldır
-            </button>
+      <div class="profile-modal-body wp-profile-body">
+        <div class="wp-profile-hero">
+          <label for="profile-avatar-input" class="wp-avatar-picker" title="Profil fotoğrafını değiştir">
+            <div class="avatar profile-preview-avatar wp-preview-avatar" id="profile-preview-avatar">U</div>
+            <span class="wp-avatar-overlay">
+              <i class="fa-solid fa-camera"></i>
+              <span>Değiştir</span>
+            </span>
+          </label>
+          <input type="file" id="profile-avatar-input" accept="image/*" style="display:none;">
+          <div class="wp-profile-identity">
+            <div class="wp-profile-name" id="wp-profile-name">Kullanıcı</div>
+            <div class="wp-profile-handle" id="wp-profile-handle">#0000</div>
+          </div>
+          <button type="button" class="wp-remove-photo-link" id="remove-avatar-btn" style="display: none;">
+            Fotoğrafı kaldır
+          </button>
+        </div>
+
+        <div class="wp-profile-section">
+          <div class="wp-section-top">
+            <label class="wp-section-label" for="profile-status-input">Hakkımda</label>
+            <span class="wp-status-counter" id="wp-status-counter">0/50</span>
+          </div>
+          <div class="wp-status-input-wrap">
+            <input type="text" id="profile-status-input" class="wp-status-input" placeholder="Hakkınızda bir durum yazın..." maxlength="50">
+          </div>
+          <div class="status-presets wp-status-presets" id="status-presets">
+            <button type="button" class="status-preset-chip" data-status="Müsait">Müsait</button>
+            <button type="button" class="status-preset-chip" data-status="Meşgul">Meşgul</button>
+            <button type="button" class="status-preset-chip" data-status="Oyunda">Oyunda</button>
+            <button type="button" class="status-preset-chip" data-status="Molada">Molada</button>
           </div>
         </div>
 
-        <div class="form-group">
-          <label>Hazır Durumlar</label>
-          <div class="status-presets" id="status-presets">
-            <button type="button" class="status-preset-chip" data-status="Müsait"><i class="fa-solid fa-circle-check status-ico available"></i> Müsait</button>
-            <button type="button" class="status-preset-chip" data-status="Meşgul"><i class="fa-solid fa-circle-minus status-ico busy"></i> Meşgul</button>
-            <button type="button" class="status-preset-chip" data-status="Oyunda"><i class="fa-solid fa-gamepad status-ico gaming"></i> Oyunda</button>
-            <button type="button" class="status-preset-chip" data-status="Molada"><i class="fa-solid fa-mug-hot status-ico break"></i> Molada</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="profile-status-input">Özel Durum Yazısı</label>
-          <input type="text" id="profile-status-input" class="feature-input" placeholder="Örn: Kahve içiyorum, yazabilirsiniz..." maxlength="50">
-        </div>
-
-        <div class="form-group">
-          <label>Avatar Rengi</label>
-          <div class="avatar-colors" id="profile-avatar-colors">
-            <span class="color-dot" data-color="#00a884" style="background:#00a884"></span>
-            <span class="color-dot" data-color="#10b981" style="background:#10b981"></span>
-            <span class="color-dot" data-color="#14b8a6" style="background:#14b8a6"></span>
-            <span class="color-dot" data-color="#06b6d4" style="background:#06b6d4"></span>
-            <span class="color-dot" data-color="#0ea5e9" style="background:#0ea5e9"></span>
-            <span class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></span>
-            <span class="color-dot" data-color="#6366f1" style="background:#6366f1"></span>
-            <span class="color-dot" data-color="#8b5cf6" style="background:#8b5cf6"></span>
-            <span class="color-dot" data-color="#a855f7" style="background:#a855f7"></span>
-            <span class="color-dot" data-color="#ec4899" style="background:#ec4899"></span>
-            <span class="color-dot" data-color="#f43f5e" style="background:#f43f5e"></span>
-            <span class="color-dot" data-color="#ef4444" style="background:#ef4444"></span>
-            <span class="color-dot" data-color="#f97316" style="background:#f97316"></span>
-            <span class="color-dot" data-color="#f59e0b" style="background:#f59e0b"></span>
-            <span class="color-dot" data-color="#84cc16" style="background:#84cc16"></span>
-            <span class="color-dot" data-color="#64748b" style="background:#64748b"></span>
-          </div>
-        </div>
-
-        <div class="form-group desktop-activity-box" id="desktop-activity-section" style="display: none;">
+        <div class="form-group desktop-activity-box wp-desktop-activity" id="desktop-activity-section" style="display: none;">
           <label class="desktop-activity-row" for="desktop-activity-toggle">
             <input type="checkbox" id="desktop-activity-toggle" checked>
             <span>Masaüstünde açık uygulamayı durumumda göster</span>
           </label>
           <div class="desktop-activity-preview" id="desktop-activity-preview">Masaüstü uygulaması algılanıyor...</div>
         </div>
-
-        <button type="button" class="btn-primary w-100" id="save-profile-btn">
-          <i class="fa-solid fa-check"></i> <span data-i18n="save_profile_btn">Profili Kaydet</span>
+      </div>
+      <div class="wp-profile-footer">
+        <button type="button" class="dc-cancel-btn" id="cancel-profile-btn">İptal</button>
+        <button type="button" class="btn-primary wp-save-btn" id="save-profile-btn">
+          <span data-i18n="save_profile_btn">Kaydet</span>
         </button>
       </div>
     </div>
@@ -1988,6 +1953,6 @@
       });
     }
   </script>
-  <script src="/static/app.js?v=20261214g"></script>
+  <script src="/static/app.js?v=20261214h"></script>
 </body>
 </html>

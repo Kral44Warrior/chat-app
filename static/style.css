@@ -11434,5 +11434,219 @@ body.dark-theme .room-rail .nav-menu-btn.active i, body.dark-theme .empty-home-b
   background: rgba(239, 68, 68, 0.14);
 }
 
+/* ==================== MODERN WHATSAPP-STYLE PROFILE MODAL ==================== */
+#profile-modal .wp-profile-modal-card {
+  max-width: 400px;
+  padding: 0;
+  border-radius: 16px;
+}
+
+.wp-profile-header {
+  padding: 16px 20px 8px;
+  margin-bottom: 0;
+  border-bottom: none;
+}
+
+.wp-profile-header h3 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+
+#profile-modal .wp-profile-body {
+  padding: 0;
+}
+
+.wp-profile-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 10px 20px 18px;
+  gap: 10px;
+}
+
+.wp-avatar-picker {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  cursor: pointer;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+#profile-modal .wp-preview-avatar {
+  width: 112px;
+  height: 112px;
+  font-size: 36px;
+  font-weight: 700;
+  border: none;
+}
+
+.wp-avatar-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 20, 26, 0.62);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.wp-avatar-overlay i {
+  font-size: 18px;
+}
+
+.wp-avatar-picker:hover .wp-avatar-overlay,
+.wp-avatar-picker:focus-within .wp-avatar-overlay {
+  opacity: 1;
+}
+
+.wp-profile-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.wp-profile-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.wp-profile-handle {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.wp-remove-photo-link {
+  background: transparent;
+  border: none;
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.wp-remove-photo-link:hover {
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.wp-profile-section {
+  border-top: 1px solid var(--border-color);
+  padding: 16px 20px;
+}
+
+.wp-section-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.wp-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.wp-status-counter {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.wp-status-input-wrap {
+  border-bottom: 2px solid var(--border-color);
+  padding-bottom: 4px;
+  margin-bottom: 12px;
+  transition: border-color 0.16s ease;
+}
+
+.wp-status-input-wrap:focus-within {
+  border-color: var(--accent);
+}
+
+.wp-status-input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 14px;
+  font-family: inherit;
+  padding: 4px 0;
+}
+
+.wp-status-input::placeholder {
+  color: var(--text-muted);
+}
+
+#status-presets.wp-status-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#status-presets.wp-status-presets .status-preset-chip {
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#status-presets.wp-status-presets .status-preset-chip:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent-border);
+}
+
+#status-presets.wp-status-presets .status-preset-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.wp-desktop-activity {
+  margin: 0 20px 14px;
+}
+
+.wp-profile-footer {
+  background: var(--bg-sidebar);
+  border-top: 1px solid var(--border-color);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.wp-save-btn {
+  padding: 8px 20px !important;
+  border-radius: 999px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+
+
 
 

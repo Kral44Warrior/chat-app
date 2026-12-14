@@ -1335,14 +1335,25 @@ function getStoredTwitchTrack() {
   }
 }
 
+const AVATAR_COLOR_PALETTE = [
+  '#00a884', '#10b981', '#14b8a6', '#06b6d4',
+  '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6',
+  '#a855f7', '#ec4899', '#f43f5e', '#ef4444',
+  '#f97316', '#f59e0b', '#84cc16', '#64748b'
+];
+
+function pickRandomAvatarColor() {
+  return AVATAR_COLOR_PALETTE[Math.floor(Math.random() * AVATAR_COLOR_PALETTE.length)];
+}
+
 let currentUser = {
   username: localStorage.getItem('chat_username') || '',
   tag: getStoredTag(),
   get handle() {
     return `${this.username}#${this.tag}`;
   },
-  color: localStorage.getItem('chat_color') || '#10b981',
-  status_text: localStorage.getItem('chat_status_text') || '🟢 Müsait',
+  color: localStorage.getItem('chat_color') || pickRandomAvatarColor(),
+  status_text: localStorage.getItem('chat_status_text') || 'Müsait',
   avatar_url: localStorage.getItem('chat_avatar_url') || '',
   spotify_track: getStoredSpotifyTrack(),
   youtube_track: getStoredYoutubeTrack(),
@@ -1363,7 +1374,7 @@ let socket = null;
 let rooms = [...DEFAULT_ROOMS];
 let collapsedServerIds = new Set();
 let screenSharesMap = {};
-let manualBaseStatus = localStorage.getItem('chat_base_status_text') || currentUser.status_text || '🟢 Müsait';
+let manualBaseStatus = localStorage.getItem('chat_base_status_text') || currentUser.status_text || 'Müsait';
 let desktopActivityEnabled = false;
 let lastDesktopActivity = null;
 let activeScreenHostRoomId = null;
@@ -2557,7 +2568,7 @@ function getProfileFor(handleOrName) {
   if (exactOnline) {
     return {
       avatar_url: exactOnline.avatar_url || '',
-      status_text: exactOnline.status_text || '🟢 Müsait',
+      status_text: exactOnline.status_text || 'Müsait',
       color: exactOnline.color || stringToColor(exactOnline.username),
       spotify_track: exactOnline.spotify_track || {},
       youtube_track: exactOnline.youtube_track || {},
@@ -2773,16 +2784,6 @@ function initApp() {
     });
   }
 
-  if (avatarColors) {
-    avatarColors.addEventListener('click', (e) => {
-      if (e.target.classList.contains('color-dot')) {
-        document.querySelectorAll('#avatar-colors .color-dot').forEach(d => d.classList.remove('active'));
-        e.target.classList.add('active');
-        currentUser.color = e.target.dataset.color;
-      }
-    });
-  }
-
   if (loginForm) {
     loginForm.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -2793,6 +2794,10 @@ function initApp() {
         tagVal = String(Math.floor(1000 + Math.random() * 9000));
       }
 
+      const prevName = localStorage.getItem('chat_username') || '';
+      if (!localStorage.getItem('chat_color') || prevName !== val) {
+        currentUser.color = pickRandomAvatarColor();
+      }
       currentUser.username = val;
       currentUser.tag = tagVal;
       localStorage.setItem('chat_username', currentUser.username);
@@ -2807,6 +2812,7 @@ function initApp() {
     logoutBtn.addEventListener('click', () => {
       if (confirm(t('confirm_logout', 'Çıkış yapmak istediğinize emin misiniz?'))) {
         localStorage.removeItem('chat_username');
+        localStorage.removeItem('chat_color');
         if (socket) socket.close();
         location.reload();
       }
@@ -2991,7 +2997,7 @@ function handleSocketMessage(data) {
         profilesMap[u.handle.toLowerCase()] = {
           handle: u.handle,
           avatar_url: u.avatar_url || '',
-          status_text: u.status_text || '🟢 Müsait',
+          status_text: u.status_text || 'Müsait',
           color: u.color || stringToColor(u.username),
           spotify_track: u.spotify_track || {},
           youtube_track: u.youtube_track || {},
@@ -3013,7 +3019,7 @@ function handleSocketMessage(data) {
       profilesMap[data.handle.toLowerCase()] = { ...data.profile, handle: data.handle };
       if (data.handle.toLowerCase() === currentUser.handle.toLowerCase()) {
         currentUser.avatar_url = data.profile.avatar_url || '';
-        currentUser.status_text = data.profile.status_text || '🟢 Müsait';
+        currentUser.status_text = data.profile.status_text || 'Müsait';
         currentUser.color = data.profile.color || currentUser.color;
         currentUser.spotify_track = data.profile.spotify_track || {};
         currentUser.youtube_track = data.profile.youtube_track || {};
@@ -8647,20 +8653,37 @@ function setupEventListeners() {
     `;
   };
 
+  const wpProfileName = document.getElementById('wp-profile-name');
+  const wpProfileHandle = document.getElementById('wp-profile-handle');
+  const wpStatusCounter = document.getElementById('wp-status-counter');
+  const cancelProfileBtn = document.getElementById('cancel-profile-btn');
+
+  const syncProfileStatusUI = (rawVal) => {
+    const clean = (rawVal || '').trim();
+    if (wpStatusCounter) wpStatusCounter.textContent = `${(rawVal || '').length}/50`;
+    document.querySelectorAll('#status-presets .status-preset-chip').forEach(chip => {
+      chip.classList.toggle('active', (chip.dataset.status || '').toLowerCase() === clean.toLowerCase());
+    });
+  };
+
+  const syncRemoveAvatarVisibility = () => {
+    if (removeAvatarBtn) {
+      removeAvatarBtn.style.display = currentUser.avatar_url ? 'inline-flex' : 'none';
+    }
+  };
+
   const openProfileModal = () => {
-    pendingProfileColor = currentUser.color;
+    pendingProfileColor = currentUser.color || pickRandomAvatarColor();
     setAvatarElement(profilePreviewAvatar, currentUser.username, pendingProfileColor, currentUser.avatar_url);
+    if (wpProfileName) wpProfileName.textContent = currentUser.username || 'Kullanıcı';
+    if (wpProfileHandle) wpProfileHandle.textContent = `#${currentUser.tag || '0000'}`;
+    syncRemoveAvatarVisibility();
     const sourceStatus = (desktopActivityEnabled && lastDesktopActivity && lastDesktopActivity.active)
       ? manualBaseStatus
       : currentUser.status_text;
     const cleanStatus = normalizeStatusText(sourceStatus);
     if (profileStatusInput) profileStatusInput.value = cleanStatus;
-    document.querySelectorAll('.status-preset-chip').forEach(chip => {
-      chip.classList.toggle('active', (chip.dataset.status || '').toLowerCase() === cleanStatus.toLowerCase());
-    });
-    document.querySelectorAll('#profile-avatar-colors .color-dot').forEach(dot => {
-      dot.classList.toggle('active', dot.dataset.color === pendingProfileColor);
-    });
+    syncProfileStatusUI(cleanStatus);
     updateSpotifyModalPreview();
     updateYoutubeModalPreview();
 
@@ -8736,6 +8759,9 @@ function setupEventListeners() {
       if (e.target === profileModal) profileModal.style.display = 'none';
     });
   }
+  if (cancelProfileBtn && profileModal) {
+    cancelProfileBtn.addEventListener('click', () => { profileModal.style.display = 'none'; });
+  }
 
   if (clearSpotifyBtn) {
     clearSpotifyBtn.addEventListener('click', () => {
@@ -8776,19 +8802,14 @@ function setupEventListeners() {
     statusPresetsEl.addEventListener('click', (e) => {
       const chip = e.target.closest('.status-preset-chip');
       if (!chip) return;
-      document.querySelectorAll('.status-preset-chip').forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      if (profileStatusInput) profileStatusInput.value = chip.dataset.status;
+      const val = chip.dataset.status || '';
+      if (profileStatusInput) profileStatusInput.value = val;
+      syncProfileStatusUI(val);
     });
   }
-  if (profileAvatarColors) {
-    profileAvatarColors.addEventListener('click', (e) => {
-      if (e.target.classList.contains('color-dot')) {
-        document.querySelectorAll('#profile-avatar-colors .color-dot').forEach(d => d.classList.remove('active'));
-        e.target.classList.add('active');
-        pendingProfileColor = e.target.dataset.color;
-        setAvatarElement(profilePreviewAvatar, currentUser.username, pendingProfileColor, currentUser.avatar_url);
-      }
+  if (profileStatusInput) {
+    profileStatusInput.addEventListener('input', () => {
+      syncProfileStatusUI(profileStatusInput.value);
     });
   }
   if (profileAvatarInput) {
@@ -8806,8 +8827,9 @@ function setupEventListeners() {
           currentUser.avatar_url = data.avatar_url;
           localStorage.setItem('chat_avatar_url', data.avatar_url);
           setAvatarElement(profilePreviewAvatar, currentUser.username, pendingProfileColor, currentUser.avatar_url);
+          syncRemoveAvatarVisibility();
           refreshMyProfileUI();
-          showToast('Profil fotoğrafı güncellendi! 🖼️');
+          showToast('Profil fotoğrafı güncellendi.');
         } else {
           showToast(data.error || 'Fotoğraf yüklenemedi.');
         }
@@ -8822,6 +8844,7 @@ function setupEventListeners() {
       currentUser.avatar_url = '';
       localStorage.setItem('chat_avatar_url', '');
       setAvatarElement(profilePreviewAvatar, currentUser.username, pendingProfileColor, '');
+      syncRemoveAvatarVisibility();
       refreshMyProfileUI();
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({
@@ -8836,7 +8859,7 @@ function setupEventListeners() {
   }
   if (saveProfileBtn) {
     saveProfileBtn.addEventListener('click', () => {
-      const newStatus = (profileStatusInput && profileStatusInput.value.trim()) || '🟢 Müsait';
+      const newStatus = (profileStatusInput && profileStatusInput.value.trim()) || 'Müsait';
 
       manualBaseStatus = newStatus;
       localStorage.setItem('chat_base_status_text', newStatus);
@@ -8857,7 +8880,7 @@ function setupEventListeners() {
         }));
       }
       if (profileModal) profileModal.style.display = 'none';
-      showToast('Profil durumu kaydedildi! ✅');
+      showToast('Profil güncellendi.');
     });
   }
 
@@ -12373,7 +12396,7 @@ function applyDesktopActivityStatus(activity) {
   if (!window.chatDesktop || !window.chatDesktop.isDesktop) return;
   const targetStatus = (desktopActivityEnabled && activity && activity.active && activity.label)
     ? String(activity.label).slice(0, 50)
-    : (manualBaseStatus || '🟢 Müsait');
+    : (manualBaseStatus || 'Müsait');
 
   if (currentUser.status_text === targetStatus && socket && socket.readyState !== WebSocket.OPEN) return;
 
