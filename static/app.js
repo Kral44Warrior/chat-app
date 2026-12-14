@@ -3111,7 +3111,6 @@ function handleSocketMessage(data) {
           renderSubchannelWorkspace();
         }
       }
-      if (typeof renderRoomBotsDock === 'function') renderRoomBotsDock();
     }
   } else if (data.type === 'subchannels_updated') {
     if (data.parent_room_id && Array.isArray(data.subchannels)) {
@@ -3153,7 +3152,6 @@ function handleSocketMessage(data) {
           serverBotsBadge.textContent = String(cnt);
           serverBotsBadge.style.display = cnt > 0 ? 'inline-flex' : 'none';
         }
-        if (typeof renderRoomBotsDock === 'function') renderRoomBotsDock();
       }
     }
   } else if (data.type === 'room_kicked') {
@@ -4051,9 +4049,6 @@ async function switchChat(roomId, name, isDirect = false, recipient = '') {
   renderVoiceChannelBox();
   if (typeof renderSubchannelWorkspace === 'function') {
     renderSubchannelWorkspace();
-  }
-  if (typeof renderRoomBotsDock === 'function') {
-    renderRoomBotsDock();
   }
 
   document.querySelectorAll('.chat-item, .subchannel-item').forEach(el => {
@@ -11673,83 +11668,6 @@ function showRoomInviteToast(inv) {
   broadcastAlertContainer.appendChild(card);
   playNotificationSound();
   setTimeout(removeCard, 12000);
-}
-
-function renderRoomBotsDock() {
-  const dock = document.getElementById('room-bots-dock');
-  if (!dock) return;
-  if (activeChat.isDirect || !activeChat.id) {
-    dock.style.display = 'none';
-    dock.innerHTML = '';
-    return;
-  }
-  const targetSrvId = activeChat.parentRoomId || activeChat.id;
-  const srv = rooms.find(r => r.id === targetSrvId);
-  if (!srv) {
-    dock.style.display = 'none';
-    dock.innerHTML = '';
-    return;
-  }
-  const bots = srv.bots || {};
-  const customBots = Array.isArray(srv.custom_bots) ? srv.custom_bots : [];
-  const chips = [
-    { label: '🎮 Oyun Başlat', hint: 'Rakip seç ve mini oyun başlat', action: () => { if (typeof window.openQuickGamesModal === 'function') window.openQuickGamesModal(); } },
-    { label: '📊 Anket', hint: 'Kolay hızlı anket aç', action: () => { if (typeof window.openQuickPollModal === 'function') window.openQuickPollModal(); } },
-  ];
-
-  const sendDirectCommand = (cmdText) => {
-    if (socket && socket.readyState === WebSocket.OPEN && activeChat.id) {
-      socket.send(JSON.stringify({
-        action: 'send_message',
-        room_id: activeChat.id,
-        content: cmdText,
-        msg_type: 'text'
-      }));
-    } else if (messageInput) {
-      messageInput.value = cmdText;
-      messageInput.focus();
-    }
-  };
-
-  if (bots.fun) chips.push({ label: '🎲 Zar At', hint: '/zar komutu', action: () => sendDirectCommand('/zar') });
-  if (bots.utility) chips.push({ label: '📜 Kurallar', hint: '/kurallar komutu', action: () => sendDirectCommand('/kurallar') });
-  if (bots.leveling) chips.push({ label: '🏆 Seviye', hint: '/seviye komutu', action: () => sendDirectCommand('/seviye') });
-  if (bots.music) chips.push({ label: '🎵 Şarkı Öner', hint: '/sarki komutu', action: () => sendDirectCommand('/sarki') });
-  if (bots.trivia) chips.push({ label: '🧠 Quiz', hint: '/quiz komutu', action: () => sendDirectCommand('/quiz') });
-  if (bots.team) chips.push({ label: '⚔️ Takım', hint: '/takim a, b, c, d', fill: '/takim ' });
-  if (bots.tools) chips.push({ label: '🧮 Hesapla', hint: '/hesap 12*8+5', fill: '/hesap ' });
-
-  customBots.forEach(cb => {
-    chips.push({ label: `${cb.trigger_cmd}`, hint: cb.name, fill: `${cb.trigger_cmd} `, custom: true });
-  });
-
-  if (isRoomOwner(srv)) {
-    chips.push({
-      label: '+ Bot Ekle',
-      hint: 'Bot ekle veya kendi botunu bağla',
-      addBot: true,
-      action: () => { if (typeof window.openServerSettingsModal === 'function') window.openServerSettingsModal(srv.id); }
-    });
-  }
-
-  dock.style.display = 'flex';
-  dock.innerHTML = `<span class="bots-dock-label"><i class="fa-solid fa-robot"></i> Botlar</span>`;
-  chips.forEach(ch => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `bots-dock-chip ${ch.custom ? 'custom' : ''} ${ch.addBot ? 'add-bot' : ''}`.trim();
-    btn.title = ch.hint;
-    btn.textContent = ch.label;
-    btn.addEventListener('click', () => {
-      if (typeof ch.action === 'function') {
-        ch.action();
-      } else if (messageInput && ch.fill) {
-        messageInput.value = ch.fill;
-        messageInput.focus();
-      }
-    });
-    dock.appendChild(btn);
-  });
 }
 
 function initInviteAndBotsDock() {
