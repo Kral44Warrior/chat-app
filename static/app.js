@@ -124,7 +124,7 @@ const I18N_DICT = {
     voice_channel_prefix: 'Sesli Kanal',
     people_unit: 'kişi',
     rooms_groups: 'Odalar & Gruplar',
-    online_people: 'Çevrimiçi Kişiler',
+    online_people: 'Arkadaşlarım',
     notif_banner_text: 'Mesaj ve aramalarda anında ses ve bildirim almak için izin verin.',
     notif_enable_btn: 'Bildirimleri Aç',
     search_in_chat: 'Bu sohbette mesaj ara...',
@@ -2350,6 +2350,55 @@ async function respondRoomInvite(inviteId, accept) {
   }
 }
 
+function getFriendHandleSet() {
+  const list = (friendsState && Array.isArray(friendsState.friends)) ? friendsState.friends : [];
+  return new Set(list.map(f => String(f.handle || '').toLowerCase()).filter(Boolean));
+}
+
+function isFriendHandle(handle) {
+  return Boolean(handle && getFriendHandleSet().has(String(handle).toLowerCase()));
+}
+
+function getOnlineFriends() {
+  const fset = getFriendHandleSet();
+  return (onlineUsers || []).filter(u => u && u.handle && fset.has(u.handle.toLowerCase()));
+}
+
+function getSidebarFriendItems() {
+  const friends = (friendsState && Array.isArray(friendsState.friends)) ? friendsState.friends : [];
+  const onlineMap = new Map();
+  (onlineUsers || []).forEach(u => {
+    if (u && u.handle) onlineMap.set(u.handle.toLowerCase(), u);
+  });
+  const myLow = (currentUser.handle || '').toLowerCase();
+  const seen = new Set();
+  const items = [];
+  friends.forEach(fr => {
+    const cleanHandle = (fr && fr.handle ? String(fr.handle).trim() : '');
+    const low = cleanHandle.toLowerCase();
+    if (!low || low === myLow || seen.has(low)) return;
+    seen.add(low);
+    const live = onlineMap.get(low);
+    const parts = cleanHandle.split('#');
+    const uname = (live && live.username) || fr.username || parts[0] || cleanHandle;
+    const tag = (live && live.tag) || fr.tag || parts[1] || '0000';
+    items.push({
+      handle: cleanHandle,
+      username: uname,
+      tag,
+      color: (live && live.color) || fr.color || '',
+      avatar_url: (live && live.avatar_url) || fr.avatar_url || '',
+      status_text: (live && live.status_text) || fr.status_text || '',
+      spotify_track: (live && live.spotify_track) || {},
+      youtube_track: (live && live.youtube_track) || {},
+      twitch_track: (live && live.twitch_track) || {},
+      online: Boolean(live)
+    });
+  });
+  items.sort((a, b) => Number(b.online) - Number(a.online));
+  return items;
+}
+
 async function loadFriends() {
   if (!currentUser.handle || !currentUser.username) return;
   try {
@@ -2358,6 +2407,7 @@ async function loadFriends() {
     friendsState = await res.json();
     updateFriendsAndInvitesBadge();
     renderFriendsModal();
+    renderUsersList();
   } catch (e) {}
 }
 
@@ -2954,7 +3004,7 @@ function handleSocketMessage(data) {
       .map(u => typeof u === 'string' ? { username: u.split('#')[0], tag: u.split('#')[1] || '0000', handle: u } : u)
       .filter(u => u.handle.toLowerCase() !== currentUser.handle.toLowerCase());
 
-    if (onlineCount) onlineCount.textContent = onlineUsers.length;
+    if (onlineCount) onlineCount.textContent = getOnlineFriends().length;
     renderUsersList();
     updateActiveChatStatus();
     refreshMessageAvatars();
@@ -3544,14 +3594,15 @@ function renderRoomsList() {
 }
 
 function renderStoriesBar() {
-  if (navOnlinePill) navOnlinePill.textContent = onlineUsers.length;
+  const onlineFriends = getOnlineFriends();
+  if (navOnlinePill) navOnlinePill.textContent = onlineFriends.length;
   const storiesBar = document.getElementById('stories-bar');
   if (storiesBar) {
-    storiesBar.style.display = onlineUsers.length > 0 ? 'flex' : 'none';
+    storiesBar.style.display = onlineFriends.length > 0 ? 'flex' : 'none';
   }
   if (!storiesList) return;
   storiesList.innerHTML = '';
-  onlineUsers.forEach(u => {
+  onlineFriends.forEach(u => {
     const prof = getProfileFor(u.handle) || {};
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -3671,7 +3722,8 @@ function updateRightInfoPanel() {
           ? `🔊 ${voiceCnt} ${t('people_unit', 'kişi')} • ${subHit.parent.name}`
           : `${subHit.parent.name} • ${typeMeta.label}`;
       } else {
-        rpanelSubtitle.textContent = voiceCnt > 0 ? `🔊 ${voiceCnt} ${t('people_unit', 'kişi')}` : `${onlineUsers.length + 1} ${t('online', 'Çevrimiçi')}`;
+        const memCnt = (roomObj && roomObj.member_count) ? roomObj.member_count : 1;
+        rpanelSubtitle.textContent = voiceCnt > 0 ? `🔊 ${voiceCnt} ${t('people_unit', 'kişi')}` : `${memCnt} üye`;
       }
     }
     if (rpanelAboutText) rpanelAboutText.textContent = (roomObj && roomObj.description) || (subHit && subHit.parent.description) || activeChat.name;
@@ -3735,18 +3787,32 @@ function updateRightInfoPanel() {
 
 function renderUsersList() {
   if (!usersList) return;
+  if (onlineCount) onlineCount.textContent = getOnlineFriends().length;
   usersList.innerHTML = '';
-  if (onlineUsers.length === 0) {
+  const friendItems = getSidebarFriendItems();
+  if (friendItems.length === 0) {
     usersList.innerHTML = `
-      <div style="padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 13px;">
-        ${escapeHtml(t('no_online_friends', 'Şu anda çevrimiçi başka arkadaşınız yok.'))}
+      <div style="padding: 20px 14px; text-align: center; color: var(--text-muted); font-size: 13px;">
+        <div>Henüz arkadaşın yok.</div>
+        <button type="button" class="feature-btn-secondary" id="sidebar-add-friend-btn" style="margin-top: 10px; padding: 6px 12px; font-size: 12px;">
+          <i class="fa-solid fa-user-plus"></i> Arkadaş Ekle
+        </button>
       </div>
     `;
+    const addFrBtn = document.getElementById('sidebar-add-friend-btn');
+    if (addFrBtn) {
+      addFrBtn.addEventListener('click', () => {
+        if (friendsModal) {
+          friendsModal.style.display = 'flex';
+          setTimeout(() => { if (friendHandleInput) friendHandleInput.focus(); }, 60);
+        }
+      });
+    }
     renderStoriesBar();
     return;
   }
 
-  onlineUsers.forEach(u => {
+  friendItems.forEach(u => {
     const dmRoomId = getDmRoomId(currentUser.handle, u.handle);
     const item = document.createElement('div');
     item.className = `chat-item ${dmRoomId === activeChat.id ? 'active' : ''}`;
@@ -3754,15 +3820,15 @@ function renderUsersList() {
 
     const unread = unreadCounts[dmRoomId] || 0;
     const prof = getProfileFor(u.handle) || {};
-    const statusLine = prof.status_text || u.status_text || 'Özel sohbet için tıkla';
+    const statusLine = prof.status_text || u.status_text || (u.online ? 'Özel sohbet için tıkla' : 'Çevrimdışı');
     const spotifyObj = (prof.spotify_track && prof.spotify_track.title) ? prof.spotify_track : (u.spotify_track || {});
-    const spotifyLabel = formatSpotifyLabel(spotifyObj);
+    const spotifyLabel = u.online ? formatSpotifyLabel(spotifyObj) : '';
     const spotifyUrl = spotifyObj.url || '';
     const youtubeObj = (prof.youtube_track && prof.youtube_track.title) ? prof.youtube_track : (u.youtube_track || {});
-    const youtubeLabel = formatYoutubeLabel(youtubeObj);
+    const youtubeLabel = u.online ? formatYoutubeLabel(youtubeObj) : '';
     const youtubeUrl = youtubeObj.url || '';
     const twitchObj = (prof.twitch_track && (prof.twitch_track.channel || prof.twitch_track.title)) ? prof.twitch_track : (u.twitch_track || {});
-    const twitchLabel = formatTwitchLabel(twitchObj);
+    const twitchLabel = u.online ? formatTwitchLabel(twitchObj) : '';
     const twitchUrl = twitchObj.url || '';
 
     item.innerHTML = `
@@ -3770,7 +3836,7 @@ function renderUsersList() {
       <div class="chat-item-info">
         <div class="top-row">
           <span class="name">${escapeHtml(u.username)} <span class="user-tag">#${u.tag}</span></span>
-          <span class="time"><span class="status-indicator online"></span></span>
+          <span class="time"><span class="status-indicator ${u.online ? 'online' : ''}"></span></span>
         </div>
         <div class="bottom-row">
           <span class="preview">${renderStatusWithIcon(statusLine)}</span>
@@ -3781,8 +3847,8 @@ function renderUsersList() {
         ${twitchLabel ? `<div class="twitch-now-playing" data-twitch-url="${escapeHtml(twitchUrl)}" title="Twitch'te İzliyor: ${escapeHtml(twitchLabel)}"><i class="fa-brands fa-twitch"></i> <span>Twitch'te izliyor: ${escapeHtml(twitchLabel)}</span></div>` : ''}
       </div>
       <div class="user-row-actions">
-        <button class="user-action-btn voice" title="Sesli Ara"><i class="fa-solid fa-phone"></i></button>
-        <button class="user-action-btn video" title="Görüntülü Ara"><i class="fa-solid fa-video"></i></button>
+        <button class="user-action-btn voice" title="Sesli Ara" ${!u.online ? 'style="opacity:0.45;"' : ''}><i class="fa-solid fa-phone"></i></button>
+        <button class="user-action-btn video" title="Görüntülü Ara" ${!u.online ? 'style="opacity:0.45;"' : ''}><i class="fa-solid fa-video"></i></button>
       </div>
     `;
 
@@ -3817,6 +3883,10 @@ function renderUsersList() {
     if (vBtn) {
       vBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (!u.online) {
+          showToast('Aramak için arkadaşın çevrimiçi olmalı.');
+          return;
+        }
         startCallTo(u.handle, false);
       });
     }
@@ -3825,6 +3895,10 @@ function renderUsersList() {
     if (vidBtn) {
       vidBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (!u.online) {
+          showToast('Aramak için arkadaşın çevrimiçi olmalı.');
+          return;
+        }
         startCallTo(u.handle, true);
       });
     }
@@ -6743,7 +6817,8 @@ function closeInChatSearchBarFunc() {
 
 // ==================== WEBRTC CALLING & SCREEN SHARE ====================
 function showUserPickerForCall(isVideo) {
-  if (onlineUsers.length === 0) {
+  const onlineFriends = getOnlineFriends();
+  if (onlineFriends.length === 0) {
     showToast('Arama yapabileceğiniz çevrimiçi arkadaşınız bulunmuyor.');
     return;
   }
@@ -6755,7 +6830,7 @@ function showUserPickerForCall(isVideo) {
   }
 
   callPickerList.innerHTML = '';
-  onlineUsers.forEach(u => {
+  onlineFriends.forEach(u => {
     const prof = getProfileFor(u.handle) || {};
     const item = document.createElement('div');
     item.className = 'call-picker-item';
@@ -9010,7 +9085,6 @@ function setupEventListeners() {
       }
     } catch (e) {}
 
-    onlineUsers.forEach(u => pushCand(u.handle, u.username, true));
     renderGameOpponents(candidates, false);
   };
 
@@ -9549,15 +9623,8 @@ function setupEventListeners() {
           candidates.push({ handle: f.handle, username: f.handle.split('#')[0], color: f.color, avatar_url: f.avatar_url });
         }
       });
-      onlineUsers.forEach(u => {
-        if (u.handle && !seen.has(u.handle.toLowerCase()) && u.handle.toLowerCase() !== currentUser.handle.toLowerCase()) {
-          seen.add(u.handle.toLowerCase());
-          candidates.push({ handle: u.handle, username: u.username, color: u.color, avatar_url: u.avatar_url });
-        }
-      });
-
       if (candidates.length === 0) {
-        inviteCandidatesEl.innerHTML = '<div class="friends-empty">Listede arkadaş veya çevrimiçi kişi yok. Yukarıdan ID yazarak ekleyebilir ya da sağ alttan Geç diyebilirsin.</div>';
+        inviteCandidatesEl.innerHTML = '<div class="friends-empty">Listede ekli arkadaşın yok. Yukarıdan ID yazarak davet edebilir ya da sağ alttan Geç diyebilirsin.</div>';
       } else {
         candidates.forEach(c => {
           const lowKey = c.handle.toLowerCase();
@@ -11748,14 +11815,8 @@ function initInviteAndBotsDock() {
           candidates.push({ handle: f.handle, username: f.handle.split('#')[0], color: f.color, avatar_url: f.avatar_url });
         }
       });
-      onlineUsers.forEach(u => {
-        if (u.handle && !seen.has(u.handle.toLowerCase())) {
-          seen.add(u.handle.toLowerCase());
-          candidates.push({ handle: u.handle, username: u.username, color: u.color, avatar_url: u.avatar_url });
-        }
-      });
       if (candidates.length === 0) {
-        listEl.innerHTML = '<div class="friends-empty">Çevrimiçi kişi veya arkadaş bulunamadı. Yukarıdan ID ile davet gönderebilirsiniz.</div>';
+        listEl.innerHTML = '<div class="friends-empty">Ekli arkadaş bulunamadı. Yukarıdan ID ile davet gönderebilirsiniz.</div>';
       } else {
         candidates.forEach(c => {
           const row = document.createElement('div');
