@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/static/icons/chat-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261214d">
+  <link rel="stylesheet" href="/static/style.css?v=20261214e">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -330,7 +330,7 @@
         <button class="icon-btn mobile-back-btn" id="mobile-back-btn" title="Geri Dön">
           <i class="fa-solid fa-arrow-left"></i>
         </button>
-        <div class="active-chat-info">
+        <div class="active-chat-info" title="Grup / Kişi Bilgisi">
           <div class="avatar active-avatar" id="active-chat-avatar"><i class="fa-solid fa-comments"></i></div>
           <div class="details">
             <h3 id="active-chat-title">Sohbet Seçin</h3>
@@ -1850,6 +1850,77 @@
     </div>
   </div>
 
+  <!-- Group / Server Info & Admin Management Modal (WhatsApp/Telegram style) -->
+  <div id="group-info-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card group-info-modal-card">
+      <div class="call-picker-header">
+        <h3><i class="fa-solid fa-circle-info"></i> <span id="ginfo-modal-heading">Grup Bilgisi</span></h3>
+        <button type="button" class="icon-btn close-btn-sm" id="close-group-info-btn" aria-label="Kapat"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body ginfo-body">
+        <div class="ginfo-hero">
+          <div class="ginfo-avatar-wrap">
+            <div class="avatar ginfo-avatar-lg" id="ginfo-avatar"><i class="fa-solid fa-users"></i></div>
+            <button type="button" class="ginfo-avatar-cam-btn" id="ginfo-avatar-edit-btn" style="display: none;" title="Grup Profil Fotoğrafını Değiştir">
+              <i class="fa-solid fa-camera"></i>
+            </button>
+            <input type="file" id="ginfo-avatar-input" accept="image/*" style="display: none;">
+          </div>
+          <button type="button" class="ginfo-avatar-remove-btn" id="ginfo-avatar-remove-btn" style="display: none;">
+            <i class="fa-solid fa-trash-can"></i> Fotoğrafı Kaldır
+          </button>
+
+          <div class="ginfo-identity">
+            <div class="ginfo-name-row">
+              <h4 id="ginfo-name-display">Grup Adı</h4>
+              <button type="button" class="icon-btn ginfo-edit-pencil" id="ginfo-edit-toggle-btn" style="display: none;" title="Ad ve Açıklamayı Düzenle">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+            </div>
+            <span class="ginfo-kind-badge" id="ginfo-kind-badge">Grup • 0 üye</span>
+            <p class="ginfo-desc-text" id="ginfo-desc-display"></p>
+          </div>
+
+          <div class="ginfo-edit-form" id="ginfo-edit-form" style="display: none;">
+            <input type="text" id="ginfo-name-input" class="feature-input" placeholder="Grup veya sunucu adı..." maxlength="36">
+            <input type="text" id="ginfo-desc-input" class="feature-input" placeholder="Kısa açıklama (isteğe bağlı)..." maxlength="90">
+            <div class="ginfo-edit-actions">
+              <button type="button" class="feature-btn-secondary" id="ginfo-cancel-edit-btn">İptal</button>
+              <button type="button" class="btn-primary" id="ginfo-save-edit-btn"><i class="fa-solid fa-check"></i> Kaydet</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ginfo-actions-row" id="ginfo-actions-row">
+          <button type="button" class="ginfo-action-tile" id="ginfo-invite-btn">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>Üye Ekle</span>
+          </button>
+          <button type="button" class="ginfo-action-tile" id="ginfo-settings-btn" style="display: none;">
+            <i class="fa-solid fa-sliders"></i>
+            <span>Ayarlar &amp; Botlar</span>
+          </button>
+          <button type="button" class="ginfo-action-tile danger" id="ginfo-leave-btn" style="display: none;">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Gruptan Çık</span>
+          </button>
+          <button type="button" class="ginfo-action-tile danger" id="ginfo-delete-btn" style="display: none;">
+            <i class="fa-solid fa-trash"></i>
+            <span>Grubu Sil</span>
+          </button>
+        </div>
+
+        <div class="ginfo-members-section">
+          <div class="ginfo-members-head">
+            <span><i class="fa-solid fa-users"></i> Üyeler (<span id="ginfo-members-count">0</span>)</span>
+            <span class="ginfo-admins-meta" id="ginfo-admins-count">0 yönetici</span>
+          </div>
+          <div class="ginfo-members-list" id="ginfo-members-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating Mini YouTube & Twitch Player Window -->
   <div id="mini-media-window" class="mini-media-window" style="display: none;">
     <div class="mini-media-header">
@@ -1908,6 +1979,6 @@
       });
     }
   </script>
-  <script src="/static/app.js?v=20261214d"></script>
+  <script src="/static/app.js?v=20261214e"></script>
 </body>
 </html>

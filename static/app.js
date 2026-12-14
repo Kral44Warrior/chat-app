@@ -3146,11 +3146,29 @@ function handleSocketMessage(data) {
       if (idx >= 0) rooms[idx] = { ...rooms[idx], ...data.room };
       renderRoomsList();
       if (activeChat.id === data.room.id || activeChat.parentRoomId === data.room.id) {
-        if (activeChat.id === data.room.id && activeChatTitle) activeChatTitle.textContent = data.room.name || activeChat.name;
+        if (activeChat.id === data.room.id) {
+          activeChat.name = data.room.name || activeChat.name;
+          if (activeChatTitle) activeChatTitle.textContent = activeChat.name;
+          if (activeChatAvatar) {
+            const hasRoomPhoto = Boolean(data.room.avatar_url);
+            activeChatAvatar.innerHTML = renderRoomIconHtml(data.room.icon, hasRoomPhoto ? data.room.avatar_url : '');
+            activeChatAvatar.style.background = hasRoomPhoto ? 'transparent' : 'var(--accent)';
+          }
+          if (activeChatStatus) {
+            const lockTxt = data.room.invite_only ? 'Davetle Özel Oda • ' : '';
+            activeChatStatus.textContent = lockTxt + (data.room.description || 'Herkes için sohbet odası');
+          }
+        }
         if (serverBotsBadge) {
           const cnt = Number(data.room.active_bots_count || 0);
           serverBotsBadge.textContent = String(cnt);
           serverBotsBadge.style.display = cnt > 0 ? 'inline-flex' : 'none';
+        }
+      }
+      const ginfoModal = document.getElementById('group-info-modal');
+      if (ginfoModal && ginfoModal.style.display === 'flex' && typeof window.openGroupInfoModal === 'function') {
+        if (ginfoModal.dataset.roomId === data.room.id) {
+          window.openGroupInfoModal(data.room.id, true);
         }
       }
     }
@@ -10354,12 +10372,14 @@ function setupEventListeners() {
     });
   }
 
-  // Clickable Profile Card Listeners
+  // Clickable Header (DM Profile Card or Group/Server Info Modal)
   const activeChatInfoEl = document.querySelector('.active-chat-info');
   if (activeChatInfoEl) {
     activeChatInfoEl.addEventListener('click', () => {
       if (activeChat.isDirect && activeChat.recipient) {
         openUserProfileCard(activeChat.recipient);
+      } else if (!activeChat.isDirect && activeChat.id && typeof window.openGroupInfoModal === 'function') {
+        window.openGroupInfoModal(activeChat.parentRoomId || activeChat.id);
       }
     });
   }
@@ -11770,6 +11790,404 @@ function initInviteAndBotsDock() {
     sendBtn.addEventListener('click', () => sendInviteTo(inp.value));
     inp.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); sendInviteTo(inp.value); }
+    });
+  }
+
+  initGroupInfoModal();
+}
+
+function initGroupInfoModal() {
+  const modal = document.getElementById('group-info-modal');
+  const closeBtn = document.getElementById('close-group-info-btn');
+  const headingEl = document.getElementById('ginfo-modal-heading');
+  const avatarEl = document.getElementById('ginfo-avatar');
+  const avatarEditBtn = document.getElementById('ginfo-avatar-edit-btn');
+  const avatarInput = document.getElementById('ginfo-avatar-input');
+  const avatarRemoveBtn = document.getElementById('ginfo-avatar-remove-btn');
+  const nameDisplay = document.getElementById('ginfo-name-display');
+  const kindBadge = document.getElementById('ginfo-kind-badge');
+  const descDisplay = document.getElementById('ginfo-desc-display');
+  const editToggleBtn = document.getElementById('ginfo-edit-toggle-btn');
+  const editForm = document.getElementById('ginfo-edit-form');
+  const nameInput = document.getElementById('ginfo-name-input');
+  const descInput = document.getElementById('ginfo-desc-input');
+  const saveEditBtn = document.getElementById('ginfo-save-edit-btn');
+  const cancelEditBtn = document.getElementById('ginfo-cancel-edit-btn');
+  const inviteBtn = document.getElementById('ginfo-invite-btn');
+  const settingsBtn = document.getElementById('ginfo-settings-btn');
+  const leaveBtn = document.getElementById('ginfo-leave-btn');
+  const deleteBtn = document.getElementById('ginfo-delete-btn');
+  const membersCountEl = document.getElementById('ginfo-members-count');
+  const adminsCountEl = document.getElementById('ginfo-admins-count');
+  const membersListEl = document.getElementById('ginfo-members-list');
+
+  let currentInfoRoom = null;
+  let currentSettingsData = null;
+
+  const syncLocalRoomView = (roomObj) => {
+    if (!roomObj || !roomObj.id) return;
+    const idx = rooms.findIndex(r => r.id === roomObj.id);
+    if (idx >= 0) rooms[idx] = { ...rooms[idx], ...roomObj };
+    renderRoomsList();
+    if (activeChat.id === roomObj.id) {
+      activeChat.name = roomObj.name || activeChat.name;
+      if (activeChatTitle) activeChatTitle.textContent = activeChat.name;
+      if (activeChatAvatar) {
+        const hasPhoto = Boolean(roomObj.avatar_url);
+        activeChatAvatar.innerHTML = renderRoomIconHtml(roomObj.icon, hasPhoto ? roomObj.avatar_url : '');
+        activeChatAvatar.style.background = hasPhoto ? 'transparent' : 'var(--accent)';
+      }
+      if (activeChatStatus) {
+        const lockTxt = roomObj.invite_only ? 'Davetle Özel Oda • ' : '';
+        activeChatStatus.textContent = lockTxt + (roomObj.description || 'Herkes için sohbet odası');
+      }
+    }
+  };
+
+  const renderGroupInfoState = (st) => {
+    if (!st || !st.room) return;
+    currentSettingsData = st;
+    currentInfoRoom = st.room;
+    const r = st.room;
+    const isOwner = Boolean(st.is_owner);
+    const isAdmin = Boolean(st.is_admin || isOwner);
+    const isGroup = r.room_kind === 'group';
+    const members = Array.isArray(st.members) ? st.members : [];
+    const adminsCount = members.filter(m => m.is_owner || m.is_admin).length;
+
+    if (modal) modal.dataset.roomId = r.id;
+    if (headingEl) headingEl.textContent = isGroup ? 'Grup Bilgisi' : 'Sunucu Bilgisi';
+    if (avatarEl) {
+      const hasPhoto = Boolean(r.avatar_url);
+      avatarEl.innerHTML = renderRoomIconHtml(r.icon, hasPhoto ? r.avatar_url : '');
+      avatarEl.style.background = hasPhoto ? 'transparent' : 'var(--accent)';
+    }
+    if (avatarEditBtn) avatarEditBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+    if (avatarRemoveBtn) avatarRemoveBtn.style.display = (isAdmin && r.avatar_url) ? 'inline-flex' : 'none';
+    if (nameDisplay) nameDisplay.textContent = r.name || 'Grup';
+    if (kindBadge) kindBadge.textContent = `${isGroup ? 'Grup' : 'Sunucu'} • ${members.length} üye`;
+    if (descDisplay) {
+      descDisplay.textContent = r.description || (isAdmin ? 'Açıklama eklemek için düzenle simgesine bas.' : '');
+      descDisplay.style.display = (r.description || isAdmin) ? 'block' : 'none';
+    }
+    if (editToggleBtn) editToggleBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+    if (editForm && !isAdmin) editForm.style.display = 'none';
+
+    if (settingsBtn) settingsBtn.style.display = isOwner ? 'flex' : 'none';
+    if (deleteBtn) deleteBtn.style.display = isOwner ? 'flex' : 'none';
+    if (leaveBtn) leaveBtn.style.display = !isOwner ? 'flex' : 'none';
+
+    if (membersCountEl) membersCountEl.textContent = String(members.length);
+    if (adminsCountEl) adminsCountEl.textContent = `${adminsCount} yönetici`;
+
+    if (membersListEl) {
+      membersListEl.innerHTML = '';
+      members.forEach(mem => {
+        const row = document.createElement('div');
+        row.className = 'ginfo-member-row';
+
+        let rolePill = '';
+        if (mem.is_owner) {
+          rolePill = '<span class="ginfo-role-pill owner">👑 Kurucu</span>';
+        } else if (mem.is_admin) {
+          rolePill = '<span class="ginfo-role-pill admin">🛡️ Yönetici</span>';
+        }
+
+        const isSelf = currentUser && currentUser.handle && mem.handle.toLowerCase() === currentUser.handle.toLowerCase();
+        const statusTxt = mem.online ? '🟢 Çevrimiçi' : '⚫ Çevrimdışı';
+
+        row.innerHTML = `
+          <div class="avatar sm ginfo-mem-av"></div>
+          <div class="ginfo-member-info">
+            <div class="ginfo-member-top">
+              <span class="ginfo-member-name">${escapeHtml(mem.username || mem.handle.split('#')[0])}${isSelf ? ' (Sen)' : ''}</span>
+              ${rolePill}
+            </div>
+            <div class="ginfo-member-sub">
+              <span>${statusTxt}</span>
+              <span>• ${escapeHtml(mem.handle)}</span>
+            </div>
+          </div>
+          <div class="ginfo-member-actions"></div>
+        `;
+        setAvatarElement(row.querySelector('.ginfo-mem-av'), mem.username || mem.handle, mem.color, mem.avatar_url);
+
+        const infoClickArea = row.querySelector('.ginfo-member-info');
+        if (infoClickArea) {
+          infoClickArea.addEventListener('click', () => {
+            if (typeof openUserProfileCard === 'function') {
+              openUserProfileCard(mem.handle);
+            }
+          });
+        }
+
+        const actionsEl = row.querySelector('.ginfo-member-actions');
+        if (actionsEl && !mem.is_owner && !isSelf) {
+          if (isOwner) {
+            const adminBtn = document.createElement('button');
+            adminBtn.type = 'button';
+            adminBtn.className = 'ginfo-mem-btn';
+            adminBtn.innerHTML = mem.is_admin
+              ? '<i class="fa-solid fa-user-minus"></i> Yön. Al'
+              : '<i class="fa-solid fa-shield-halved"></i> Yönetici Yap';
+            adminBtn.addEventListener('click', async (e) => {
+              e.stopPropagation();
+              try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(r.id)}/admin`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    handle: currentUser.handle,
+                    target_handle: mem.handle,
+                    is_admin: !mem.is_admin
+                  })
+                });
+                const updated = await res.json();
+                if (updated && updated.ok) {
+                  showToast(mem.is_admin ? 'Yöneticilik alındı.' : `${mem.username} grup yöneticisi yapıldı!`);
+                  syncLocalRoomView(updated.room);
+                  renderGroupInfoState(updated);
+                } else {
+                  showToast((updated && updated.error) || 'İşlem başarısız.');
+                }
+              } catch (err) {
+                showToast('Yönetici güncellenemedi.');
+              }
+            });
+            actionsEl.appendChild(adminBtn);
+          }
+
+          if (isOwner || (isAdmin && !mem.is_admin)) {
+            const kickBtn = document.createElement('button');
+            kickBtn.type = 'button';
+            kickBtn.className = 'ginfo-mem-btn danger';
+            kickBtn.title = 'Gruptan Çıkar';
+            kickBtn.innerHTML = '<i class="fa-solid fa-user-xmark"></i> Çıkar';
+            kickBtn.addEventListener('click', async (e) => {
+              e.stopPropagation();
+              if (!confirm(`${mem.username || mem.handle} kişisini gruptan çıkarmak istediğine emin misin?`)) return;
+              try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(r.id)}/kick`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    handle: currentUser.handle,
+                    target_handle: mem.handle
+                  })
+                });
+                const updated = await res.json();
+                if (updated && updated.ok) {
+                  showToast('Üye gruptan çıkarıldı.');
+                  syncLocalRoomView(updated.room);
+                  renderGroupInfoState(updated);
+                } else {
+                  showToast((updated && updated.error) || 'Üye çıkarılamadı.');
+                }
+              } catch (err) {
+                showToast('Üye çıkarılırken hata oluştu.');
+              }
+            });
+            actionsEl.appendChild(kickBtn);
+          }
+        }
+        membersListEl.appendChild(row);
+      });
+    }
+  };
+
+  window.openGroupInfoModal = async (roomId, silent = false) => {
+    const targetId = roomId || activeChat.parentRoomId || activeChat.id;
+    if (!targetId || activeChat.isDirect || !modal) return;
+    if (editForm && !silent) editForm.style.display = 'none';
+    if (!silent) modal.style.display = 'flex';
+    try {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(targetId)}/settings?handle=${encodeURIComponent(currentUser.handle || '')}`);
+      const st = await res.json();
+      if (st && st.ok) {
+        renderGroupInfoState(st);
+      } else if (!silent) {
+        showToast((st && st.error) || 'Grup bilgileri alınamadı.');
+      }
+    } catch (e) {
+      if (!silent) showToast('Grup bilgileri yüklenemedi.');
+    }
+  };
+
+  if (closeBtn && modal) {
+    closeBtn.addEventListener('click', () => { modal.style.display = 'none'; });
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+  }
+
+  if (avatarEditBtn && avatarInput) {
+    avatarEditBtn.addEventListener('click', () => avatarInput.click());
+    avatarInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      avatarInput.value = '';
+      if (!file || !currentInfoRoom) return;
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const upRes = await fetch('/api/rooms/avatar', { method: 'POST', body: fd });
+        const upData = await upRes.json();
+        if (!upData || !upData.ok || !upData.avatar_url) {
+          showToast((upData && upData.error) || 'Fotoğraf yüklenemedi.');
+          return;
+        }
+        const saveRes = await fetch(`/api/rooms/${encodeURIComponent(currentInfoRoom.id)}/settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handle: currentUser.handle, avatar_url: upData.avatar_url })
+        });
+        const saved = await saveRes.json();
+        if (saved && saved.ok) {
+          showToast('Grup profil fotoğrafı güncellendi!');
+          syncLocalRoomView(saved.room);
+          renderGroupInfoState(saved);
+        } else {
+          showToast((saved && saved.error) || 'Fotoğraf kaydedilemedi.');
+        }
+      } catch (err) {
+        showToast('Fotoğraf güncellenirken hata oluştu.');
+      }
+    });
+  }
+
+  if (avatarRemoveBtn) {
+    avatarRemoveBtn.addEventListener('click', async () => {
+      if (!currentInfoRoom) return;
+      try {
+        const res = await fetch(`/api/rooms/${encodeURIComponent(currentInfoRoom.id)}/settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handle: currentUser.handle, avatar_url: '' })
+        });
+        const saved = await res.json();
+        if (saved && saved.ok) {
+          showToast('Grup profil fotoğrafı kaldırıldı.');
+          syncLocalRoomView(saved.room);
+          renderGroupInfoState(saved);
+        }
+      } catch (e) {}
+    });
+  }
+
+  if (editToggleBtn && editForm) {
+    editToggleBtn.addEventListener('click', () => {
+      const isOpen = editForm.style.display === 'flex';
+      if (isOpen) {
+        editForm.style.display = 'none';
+        return;
+      }
+      if (nameInput && currentInfoRoom) nameInput.value = currentInfoRoom.name || '';
+      if (descInput && currentInfoRoom) descInput.value = currentInfoRoom.description || '';
+      editForm.style.display = 'flex';
+      if (nameInput) nameInput.focus();
+    });
+  }
+  if (cancelEditBtn && editForm) {
+    cancelEditBtn.addEventListener('click', () => { editForm.style.display = 'none'; });
+  }
+  if (saveEditBtn) {
+    saveEditBtn.addEventListener('click', async () => {
+      if (!currentInfoRoom) return;
+      const newName = (nameInput ? nameInput.value : '').trim();
+      const newDesc = (descInput ? descInput.value : '').trim();
+      if (newName.length < 2) {
+        showToast('Grup adı en az 2 karakter olmalıdır.');
+        return;
+      }
+      try {
+        const res = await fetch(`/api/rooms/${encodeURIComponent(currentInfoRoom.id)}/settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handle: currentUser.handle, name: newName, description: newDesc })
+        });
+        const saved = await res.json();
+        if (saved && saved.ok) {
+          showToast('Grup bilgileri güncellendi!');
+          if (editForm) editForm.style.display = 'none';
+          syncLocalRoomView(saved.room);
+          renderGroupInfoState(saved);
+        } else {
+          showToast((saved && saved.error) || 'Bilgiler güncellenemedi.');
+        }
+      } catch (e) {
+        showToast('Bilgiler güncellenemedi.');
+      }
+    });
+  }
+
+  if (inviteBtn) {
+    inviteBtn.addEventListener('click', () => {
+      if (!currentInfoRoom) return;
+      if (modal) modal.style.display = 'none';
+      if (typeof window.openInviteMemberModal === 'function') {
+        window.openInviteMemberModal(currentInfoRoom);
+      }
+    });
+  }
+
+  if (settingsBtn) {
+    settingsBtn.addEventListener('click', () => {
+      if (!currentInfoRoom) return;
+      if (modal) modal.style.display = 'none';
+      if (typeof window.openServerSettingsModal === 'function') {
+        window.openServerSettingsModal(currentInfoRoom.id);
+      }
+    });
+  }
+
+  if (leaveBtn) {
+    leaveBtn.addEventListener('click', async () => {
+      if (!currentInfoRoom) return;
+      if (!confirm(`"${currentInfoRoom.name}" grubundan ayrılmak istediğine emin misin?`)) return;
+      try {
+        const res = await fetch(`/api/rooms/${encodeURIComponent(currentInfoRoom.id)}/leave`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handle: currentUser.handle })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          showToast('Gruptan ayrıldınız.');
+          if (modal) modal.style.display = 'none';
+          if (Array.isArray(data.rooms)) {
+            rooms = data.rooms;
+          } else {
+            rooms = rooms.filter(r => r.id !== currentInfoRoom.id);
+          }
+          renderRoomsList();
+          await selectFirstAvailableRoomOrEmpty();
+        } else {
+          showToast((data && data.error) || 'Gruptan ayrılınamadı.');
+        }
+      } catch (e) {
+        showToast('İşlem başarısız.');
+      }
+    });
+  }
+
+  if (deleteBtn) {
+    deleteBtn.addEventListener('click', async () => {
+      if (!currentInfoRoom) return;
+      if (!confirm(`"${currentInfoRoom.name}" grubunu/sunucusunu kalıcı olarak silmek istediğine emin misin?`)) return;
+      try {
+        const res = await fetch(`/api/rooms/${encodeURIComponent(currentInfoRoom.id)}?handle=${encodeURIComponent(currentUser.handle)}`, {
+          method: 'DELETE'
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          showToast('Silindi.');
+          if (modal) modal.style.display = 'none';
+          rooms = rooms.filter(r => r.id !== currentInfoRoom.id);
+          renderRoomsList();
+          await selectFirstAvailableRoomOrEmpty();
+        } else {
+          showToast((data && data.error) || 'Silinemedi.');
+        }
+      } catch (e) {
+        showToast('Silinirken hata oluştu.');
+      }
     });
   }
 }
