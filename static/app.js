@@ -1481,6 +1481,7 @@ let lastSnapshotDataUrl = '';
 // Screen Sharing & Call State
 let isScreenSharing = false;
 let screenStream = null;
+let screenAudioSender = null;
 let peerConnection = null;
 let localStream = null;
 let currentCall = {
@@ -5760,8 +5761,17 @@ function createVoicePeerConnection(peerHandle, isInitiator, roomId) {
       voiceRemoteAudios.appendChild(audioEl);
     }
     audioEl.srcObject = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+    audioEl.volume = 1.0;
     audioEl.muted = !!voiceDeafened;
-    audioEl.play().catch(() => {});
+    audioEl.play().catch(() => {
+      const retryPlay = () => {
+        audioEl.play().catch(() => {});
+        document.removeEventListener('pointerdown', retryPlay);
+        document.removeEventListener('keydown', retryPlay);
+      };
+      document.addEventListener('pointerdown', retryPlay, { once: true });
+      document.addEventListener('keydown', retryPlay, { once: true });
+    });
   };
 
   pc.onicecandidate = (ev) => {
@@ -5775,18 +5785,29 @@ function createVoicePeerConnection(peerHandle, isInitiator, roomId) {
     }
   };
 
+  pc.oniceconnectionstatechange = () => {
+    const st = pc.iceConnectionState;
+    if (st === 'connected' || st === 'completed') {
+      boostWebRTCBitrate(pc, { mode: 'audio' });
+    } else if (st === 'failed' && typeof pc.restartIce === 'function') {
+      pc.restartIce();
+    }
+  };
+
+  boostWebRTCBitrate(pc, { mode: 'audio' });
+
   if (isInitiator) {
-    pc.createOffer().then(offer => {
-      return pc.setLocalDescription(offer).then(() => {
-        if (socket && socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify({
-            action: 'voice_signal',
-            room_id: roomId,
-            target_user: peerHandle,
-            signal: { type: 'offer', sdp: offer.sdp }
-          }));
-        }
-      });
+    pc.createOffer().then(async (offer) => {
+      await safeSetLocalDescription(pc, offer, { isVideo: false, isScreen: false });
+      const finalOffer = pc.localDescription || offer;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({
+          action: 'voice_signal',
+          room_id: roomId,
+          target_user: peerHandle,
+          signal: { type: 'offer', sdp: finalOffer.sdp }
+        }));
+      }
     }).catch(() => {});
   }
 
@@ -5802,16 +5823,22 @@ async function joinVoiceChannel(roomId) {
   if (currentVoiceRoomId === targetRid) return;
   if (currentVoiceRoomId) leaveVoiceChannel();
 
+  await ensureIceServersLoaded();
+
   let voiceListenOnly = false;
   try {
     voiceLocalStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      audio: getOptimalAudioConstraints(),
       video: false
     });
-  } catch (err) {
-    console.warn('Mikrofon erişilemedi, sesli odaya dinleme modunda katılınıyor:', err);
-    voiceLocalStream = null;
-    voiceListenOnly = true;
+  } catch (err1) {
+    try {
+      voiceLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    } catch (err) {
+      console.warn('Mikrofon erişilemedi, sesli odaya dinleme modunda katılınıyor:', err);
+      voiceLocalStream = null;
+      voiceListenOnly = true;
+    }
   }
 
   currentVoiceRoomId = targetRid;
@@ -5898,15 +5925,17 @@ async function handleVoiceSignal(data) {
       const pc = createVoicePeerConnection(sender, false, data.room_id);
       await pc.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: sig.sdp }));
       const ans = await pc.createAnswer();
-      await pc.setLocalDescription(ans);
+      await safeSetLocalDescription(pc, ans, { isVideo: false, isScreen: false });
+      const finalAns = pc.localDescription || ans;
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({
           action: 'voice_signal',
           room_id: data.room_id,
           target_user: sender,
-          signal: { type: 'answer', sdp: ans.sdp }
+          signal: { type: 'answer', sdp: finalAns.sdp }
         }));
       }
+      boostWebRTCBitrate(pc, { mode: 'audio' });
       const q = voiceIceQueues[key] || [];
       while (q.length) {
         await safelyAddIceCandidate(pc, q.shift());
@@ -5915,6 +5944,7 @@ async function handleVoiceSignal(data) {
       const pc = voicePeers[key];
       if (pc) {
         await pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: sig.sdp }));
+        boostWebRTCBitrate(pc, { mode: 'audio' });
         const q = voiceIceQueues[key] || [];
         while (q.length) {
           await safelyAddIceCandidate(pc, q.shift());
@@ -5937,10 +5967,14 @@ async function toggleVoiceMute() {
   if (!voiceLocalStream || voiceLocalStream.getAudioTracks().length === 0) {
     if (voiceMuted && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       try {
-        voiceLocalStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-          video: false
-        });
+        try {
+          voiceLocalStream = await navigator.mediaDevices.getUserMedia({
+            audio: getOptimalAudioConstraints(),
+            video: false
+          });
+        } catch (errAudio) {
+          voiceLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        }
         voiceMuted = false;
         startVoiceSpeakingDetector(voiceLocalStream);
         const audioTrack = voiceLocalStream.getAudioTracks()[0];
@@ -6693,35 +6727,36 @@ function showUserPickerForCall(isVideo) {
 }
 
 async function acquireCallMediaStream(isVideo) {
-  const audioConstraints = {
-    echoCancellation: true,
-    noiseSuppression: true,
-    autoGainControl: true,
-    sampleRate: 48000,
-    channelCount: 1
-  };
+  const audioConstraints = getOptimalAudioConstraints();
   const videoConstraints = {
     facingMode: { ideal: currentFacingMode },
-    width: { ideal: 1280 },
-    height: { ideal: 720 },
+    width: { ideal: 1280, max: 1920 },
+    height: { ideal: 720, max: 1080 },
     frameRate: { ideal: 30 }
   };
 
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: audioConstraints,
-        video: isVideo ? videoConstraints : false
-      });
-      stream.getAudioTracks().forEach(t => { t.enabled = true; });
-      return { stream, listenOnly: stream.getAudioTracks().length === 0 };
-    } catch (err) {
-      if (isVideo) {
-        try {
-          const videoOnly = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
-          return { stream: videoOnly, listenOnly: true };
-        } catch (vErr) {}
-      }
+    const attempts = isVideo
+      ? [
+          { audio: audioConstraints, video: videoConstraints },
+          { audio: true, video: true },
+          { audio: false, video: videoConstraints },
+          { audio: audioConstraints, video: false }
+        ]
+      : [
+          { audio: audioConstraints, video: false },
+          { audio: true, video: false }
+        ];
+
+    for (const constraints of attempts) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        stream.getAudioTracks().forEach(t => { t.enabled = true; });
+        stream.getVideoTracks().forEach(t => {
+          try { if ('contentHint' in t) t.contentHint = 'motion'; } catch (e) {}
+        });
+        return { stream, listenOnly: stream.getAudioTracks().length === 0 };
+      } catch (err) {}
     }
   }
   return { stream: null, listenOnly: true };
@@ -6902,24 +6937,40 @@ async function safelyAddIceCandidate(pc, cand) {
   }
 }
 
+let iceServersLoaded = false;
+let iceServersPromise = null;
+
 async function loadIceServers() {
-  try {
-    const res = await fetch('/api/ice');
-    if (res.ok) {
-      const data = await res.json();
-      if (data && Array.isArray(data.iceServers) && data.iceServers.length) {
-        const hasTurn = data.iceServers.some(s => {
-          if (typeof s.urls === 'string') return s.urls.startsWith('turn:');
-          if (Array.isArray(s.urls)) return s.urls.some(u => u.startsWith('turn:'));
-          return false;
-        });
-        if (hasTurn) {
-          RTC_CONFIG = { iceServers: data.iceServers, iceCandidatePoolSize: 4 };
+  if (iceServersPromise) return iceServersPromise;
+  iceServersPromise = (async () => {
+    try {
+      const res = await fetch('/api/ice');
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.iceServers) && data.iceServers.length) {
+          const hasTurn = data.iceServers.some(s => {
+            if (typeof s.urls === 'string') return s.urls.startsWith('turn:') || s.urls.startsWith('turns:');
+            if (Array.isArray(s.urls)) return s.urls.some(u => u.startsWith('turn:') || u.startsWith('turns:'));
+            return false;
+          });
+          if (hasTurn || data.iceServers.length > 0) {
+            RTC_CONFIG = { iceServers: data.iceServers, iceCandidatePoolSize: 4 };
+          }
         }
+        iceServersLoaded = true;
       }
+    } catch (e) {
+      console.warn('ICE sunucuları alınamadı:', e);
+    } finally {
+      iceServersPromise = null;
     }
-  } catch (e) {
-    console.warn('ICE sunucuları alınamadı:', e);
+  })();
+  return iceServersPromise;
+}
+
+async function ensureIceServersLoaded() {
+  if (!iceServersLoaded) {
+    await loadIceServers();
   }
 }
 
@@ -6942,10 +6993,13 @@ let wsMediaProcessor = null;
 let wsMediaZeroGain = null;
 let wsVideoInterval = null;
 let wsVideoCanvas = null;
+let wsFallbackTimer = null;
 let wsBytesSent = 0;
 let wsBytesReceived = 0;
 let webrtcInAudioBytes = 0;
 let webrtcInVideoBytes = 0;
+let webrtcOutAudioBytes = 0;
+let webrtcOutVideoBytes = 0;
 let nextWsAudioTime = 0;
 
 function downsampleToInt16(float32Arr, inRate, outRate) {
@@ -7013,12 +7067,12 @@ function playWsAudioChunk(b64, sampleRate = 24000) {
 
     const len = int16.length;
     const float32 = new Float32Array(len);
-    const fadeLen = Math.min(32, Math.floor(len / 8));
+    const fadeLen = Math.min(8, Math.floor(len / 16));
     for (let i = 0; i < len; i++) {
       let sample = int16[i] / 32768.0;
-      if (i < fadeLen) {
+      if (fadeLen > 0 && i < fadeLen) {
         sample *= (i / fadeLen);
-      } else if (i >= len - fadeLen) {
+      } else if (fadeLen > 0 && i >= len - fadeLen) {
         sample *= ((len - 1 - i) / fadeLen);
       }
       float32[i] = sample;
@@ -7028,8 +7082,8 @@ function playWsAudioChunk(b64, sampleRate = 24000) {
     audioBuffer.getChannelData(0).set(float32);
 
     const now = globalAudioCtx.currentTime;
-    if (nextWsAudioTime < now - 0.02 || nextWsAudioTime > now + 0.7) {
-      nextWsAudioTime = now + 0.08;
+    if (nextWsAudioTime < now - 0.05 || nextWsAudioTime > now + 0.45) {
+      nextWsAudioTime = now + 0.03;
     }
 
     const source = globalAudioCtx.createBufferSource();
@@ -7056,7 +7110,7 @@ function renderWsVideoFrame(frameData) {
     grid.insertBefore(img, grid.firstChild);
   }
   const p2pConnected = peerConnection && (peerConnection.iceConnectionState === 'connected' || peerConnection.iceConnectionState === 'completed');
-  if (webrtcInVideoBytes > 4096 || (p2pConnected && webrtcInVideoBytes > 512)) {
+  if (p2pConnected || webrtcInVideoBytes > 512) {
     img.style.display = 'none';
     return;
   }
@@ -7071,8 +7125,6 @@ function startWsMediaRelay() {
   stopWsMediaRelay();
   wsBytesSent = 0;
   wsBytesReceived = 0;
-  webrtcInAudioBytes = 0;
-  webrtcInVideoBytes = 0;
   nextWsAudioTime = 0;
 
   if (localStream && localStream.getAudioTracks().length > 0) {
@@ -7093,7 +7145,7 @@ function startWsMediaRelay() {
       wsMediaProcessor.onaudioprocess = (e) => {
         if (!currentCall.peerUser || !socket || socket.readyState !== WebSocket.OPEN) return;
         const p2pConnected = peerConnection && (peerConnection.iceConnectionState === 'connected' || peerConnection.iceConnectionState === 'completed');
-        if (webrtcInAudioBytes > 2048 || p2pConnected) return;
+        if (p2pConnected || webrtcInAudioBytes > 2048 || webrtcOutAudioBytes > 2048) return;
         if (socket.bufferedAmount > 256 * 1024) return;
         const audioTrack = localStream ? localStream.getAudioTracks()[0] : null;
         if (!audioTrack || !audioTrack.enabled) return;
@@ -7132,8 +7184,8 @@ function startWsMediaRelay() {
     if (!currentCall.peerUser || !socket || socket.readyState !== WebSocket.OPEN) return;
     if (!currentCall.isVideo && !isScreenSharing) return;
     const p2pConnected = peerConnection && (peerConnection.iceConnectionState === 'connected' || peerConnection.iceConnectionState === 'completed');
-    if (webrtcInVideoBytes > 4096 || (p2pConnected && webrtcInVideoBytes > 512)) return;
-    if (socket.bufferedAmount > 160 * 1024) return;
+    if (p2pConnected || webrtcOutVideoBytes > 2048 || webrtcInVideoBytes > 2048) return;
+    if (socket.bufferedAmount > 180 * 1024) return;
 
     const activeStream = isScreenSharing ? screenStream : localStream;
     const vidTrack = activeStream ? activeStream.getVideoTracks()[0] : null;
@@ -7143,9 +7195,9 @@ function startWsMediaRelay() {
     if (!localVideo || localVideo.readyState < 2) return;
 
     try {
-      const vw = localVideo.videoWidth || 640;
-      const vh = localVideo.videoHeight || 480;
-      const maxDim = isScreenSharing ? 860 : 640;
+      const vw = localVideo.videoWidth || 1280;
+      const vh = localVideo.videoHeight || 720;
+      const maxDim = isScreenSharing ? 1280 : 640;
       const scale = Math.min(1, maxDim / Math.max(vw, vh));
       const targetW = Math.max(2, Math.round(vw * scale));
       const targetH = Math.max(2, Math.round(vh * scale));
@@ -7158,7 +7210,8 @@ function startWsMediaRelay() {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(localVideo, 0, 0, targetW, targetH);
-      const frameData = wsVideoCanvas.toDataURL('image/jpeg', 0.72);
+      const jpegQuality = isScreenSharing ? 0.85 : 0.76;
+      const frameData = wsVideoCanvas.toDataURL('image/jpeg', jpegQuality);
       wsBytesSent += Math.round(frameData.length * 0.75);
 
       socket.send(JSON.stringify({
@@ -7170,10 +7223,14 @@ function startWsMediaRelay() {
         }
       }));
     } catch (err) {}
-  }, 90);
+  }, 120);
 }
 
 function stopWsMediaRelay() {
+  if (wsFallbackTimer) {
+    clearTimeout(wsFallbackTimer);
+    wsFallbackTimer = null;
+  }
   if (wsVideoInterval) {
     clearInterval(wsVideoInterval);
     wsVideoInterval = null;
@@ -7221,8 +7278,12 @@ function startStatsMonitor() {
 
       webrtcInAudioBytes = inAudio;
       webrtcInVideoBytes = inVideo;
+      webrtcOutAudioBytes = outAudio;
+      webrtcOutVideoBytes = outVideo;
 
-      if (inVideo > 4096) {
+      const ice = peerConnection.iceConnectionState;
+      const conn = peerConnection.connectionState;
+      if (inVideo > 512 || ice === 'connected' || ice === 'completed') {
         const wsImg = document.getElementById('remote-ws-video');
         if (wsImg) wsImg.style.display = 'none';
       }
@@ -7230,17 +7291,15 @@ function startStatsMonitor() {
       const totalOutKB = Math.round((outAudio + outVideo + wsBytesSent) / 1024);
       const totalInKB = Math.round((inAudio + inVideo + wsBytesReceived) / 1024);
 
-      const ice = peerConnection.iceConnectionState;
-      const conn = peerConnection.connectionState;
       let statusText = ice;
       if (ice === 'connected' || conn === 'connected') {
         statusText = 'Bağlandı 🟢' + (relay ? ' [HD TURN]' : ' [HD P2P]');
       } else if (wsBytesReceived > 0 || wsBytesSent > 0) {
-        statusText = 'Bağlandı 🟢 [HD Sunucu Rölesi]';
+        statusText = 'Bağlandı 🟢 [Sunucu Rölesi]';
       } else if (ice === 'checking' || conn === 'connecting') {
         statusText = 'Bağlanıyor... 🟡';
       } else if (ice === 'failed' || conn === 'failed') {
-        statusText = 'HD Sunucu Rölesi Aktif 🟢';
+        statusText = 'Sunucu Rölesi Aktif 🟢';
       }
 
       setCallDebug(`Durum: ${statusText} | Sinyal: ${peerConnection.signalingState} | Giden: ${totalOutKB} KB | Gelen: ${totalInKB} KB`);
@@ -7248,36 +7307,234 @@ function startStatsMonitor() {
   }, 1000);
 }
 
-async function boostWebRTCBitrate(pc) {
+function getOptimalAudioConstraints() {
+  return {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+    sampleRate: { ideal: 48000 },
+    channelCount: { ideal: 1 }
+  };
+}
+
+function getOptimalScreenCaptureConstraints(withAudio = true) {
+  return {
+    video: {
+      width: { ideal: 1920, max: 2560 },
+      height: { ideal: 1080, max: 1440 },
+      frameRate: { ideal: 30, max: 60 },
+      cursor: 'always'
+    },
+    audio: withAudio ? {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      sampleRate: { ideal: 48000 }
+    } : false
+  };
+}
+
+function tuneSdpForQuality(sdp, opts = {}) {
+  if (!sdp || typeof sdp !== 'string') return sdp;
+  const { isScreen = false, isVideo = false, stereoAudio = false } = opts;
+  const eol = sdp.includes('\r\n') ? '\r\n' : '\n';
+  const lines = sdp.split(/\r?\n/);
+
+  const opusPayloadTypes = new Set();
+  const videoPayloadTypes = new Set();
+  lines.forEach(line => {
+    const opusMatch = line.match(/^a=rtpmap:(\d+)\s+opus\/48000\/2/i);
+    if (opusMatch) opusPayloadTypes.add(opusMatch[1]);
+    const vidMatch = line.match(/^a=rtpmap:(\d+)\s+(?:VP8|VP9|H264|AV1)\/\d+/i);
+    if (vidMatch) videoPayloadTypes.add(vidMatch[1]);
+  });
+
+  const audioBitrate = stereoAudio ? 192000 : 128000;
+  const videoMaxKbps = isScreen ? 6000 : 2800;
+  const videoMinKbps = isScreen ? 1800 : 500;
+  const videoStartKbps = isScreen ? 3500 : 1500;
+  const wantVideoBoost = Boolean(isScreen || isVideo);
+
+  const out = [];
+  let inVideoSection = false;
+  let videoBandwidthInserted = false;
+  const seenOpusFmtp = new Set();
+
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+
+    if (line.startsWith('m=')) {
+      inVideoSection = line.startsWith('m=video');
+      videoBandwidthInserted = false;
+      out.push(line);
+      continue;
+    }
+
+    if (wantVideoBoost && inVideoSection && (line.startsWith('b=AS:') || line.startsWith('b=TIAS:'))) {
+      continue;
+    }
+
+    const fmtpMatch = line.match(/^a=fmtp:(\d+)\s+(.*)$/);
+    if (fmtpMatch) {
+      const pt = fmtpMatch[1];
+      let paramsStr = fmtpMatch[2].trim();
+      if (opusPayloadTypes.has(pt)) {
+        seenOpusFmtp.add(pt);
+        const kv = new Map();
+        paramsStr.split(';').forEach(part => {
+          const idx = part.indexOf('=');
+          if (idx > 0) {
+            kv.set(part.slice(0, idx).trim(), part.slice(idx + 1).trim());
+          } else if (part.trim()) {
+            kv.set(part.trim(), null);
+          }
+        });
+        kv.set('useinbandfec', '1');
+        kv.set('usedtx', '0');
+        kv.set('maxplaybackrate', '48000');
+        kv.set('maxaveragebitrate', String(audioBitrate));
+        kv.set('ptime', '20');
+        if (stereoAudio) {
+          kv.set('stereo', '1');
+          kv.set('sprop-stereo', '1');
+        }
+        paramsStr = Array.from(kv.entries())
+          .map(([k, v]) => (v === null ? k : `${k}=${v}`))
+          .join(';');
+        line = `a=fmtp:${pt} ${paramsStr}`;
+      } else if (wantVideoBoost && videoPayloadTypes.has(pt) && !paramsStr.includes('apt=')) {
+        const kv = new Map();
+        paramsStr.split(';').forEach(part => {
+          const idx = part.indexOf('=');
+          if (idx > 0) {
+            kv.set(part.slice(0, idx).trim(), part.slice(idx + 1).trim());
+          } else if (part.trim()) {
+            kv.set(part.trim(), null);
+          }
+        });
+        kv.set('x-google-min-bitrate', String(videoMinKbps));
+        kv.set('x-google-start-bitrate', String(videoStartKbps));
+        kv.set('x-google-max-bitrate', String(videoMaxKbps));
+        paramsStr = Array.from(kv.entries())
+          .map(([k, v]) => (v === null ? k : `${k}=${v}`))
+          .join(';');
+        line = `a=fmtp:${pt} ${paramsStr}`;
+      }
+    }
+
+    out.push(line);
+
+    if (wantVideoBoost && inVideoSection && !videoBandwidthInserted && line.startsWith('c=')) {
+      out.push(`b=AS:${videoMaxKbps}`);
+      out.push(`b=TIAS:${videoMaxKbps * 1000}`);
+      videoBandwidthInserted = true;
+    }
+
+    const rtpmapOpus = line.match(/^a=rtpmap:(\d+)\s+opus\/48000\/2/i);
+    if (rtpmapOpus) {
+      const pt = rtpmapOpus[1];
+      const hasFollowingFmtp = lines.some(l => l.startsWith(`a=fmtp:${pt} `));
+      if (!hasFollowingFmtp && !seenOpusFmtp.has(pt)) {
+        seenOpusFmtp.add(pt);
+        const extraStereo = stereoAudio ? ';stereo=1;sprop-stereo=1' : '';
+        out.push(`a=fmtp:${pt} useinbandfec=1;usedtx=0;maxplaybackrate=48000;maxaveragebitrate=${audioBitrate};ptime=20${extraStereo}`);
+      }
+    }
+  }
+
+  return out.join(eol);
+}
+
+async function safeSetLocalDescription(pc, desc, qualityOpts = {}) {
+  if (!pc || !desc) return;
+  try {
+    const tunedSdp = tuneSdpForQuality(desc.sdp, qualityOpts);
+    await pc.setLocalDescription({ type: desc.type, sdp: tunedSdp });
+  } catch (e) {
+    await pc.setLocalDescription(desc);
+  }
+}
+
+async function boostWebRTCBitrate(pc, opts = {}) {
   if (!pc || !pc.getSenders) return;
+  const mode = (opts && opts.mode) ? opts.mode : 'auto';
+  const isScreen = (mode === 'screen') || (mode === 'auto' && isScreenSharing);
+  const videoMaxBitrate = isScreen ? 6000000 : 2800000;
+  const audioMaxBitrate = (mode === 'screen') ? 192000 : 128000;
+
   try {
     for (const sender of pc.getSenders()) {
-      if (!sender.track || !sender.getParameters) continue;
+      if (!sender.track || !sender.getParameters || !sender.setParameters) continue;
+      if (sender.track.kind === 'video') {
+        try {
+          if ('contentHint' in sender.track) {
+            sender.track.contentHint = isScreen ? 'detail' : 'motion';
+          }
+        } catch (e) {}
+      }
       const params = sender.getParameters();
       if (!params.encodings || !params.encodings.length) {
         params.encodings = [{}];
       }
       if (sender.track.kind === 'video') {
-        params.encodings[0].maxBitrate = 1500000; // 1.5 Mbps HD video
+        params.degradationPreference = isScreen ? 'maintain-resolution' : 'balanced';
+        params.encodings[0].scaleResolutionDownBy = 1.0;
+        params.encodings[0].maxBitrate = videoMaxBitrate;
+        params.encodings[0].maxFramerate = 30;
+        params.encodings[0].priority = 'high';
+        params.encodings[0].networkPriority = 'high';
       } else if (sender.track.kind === 'audio') {
-        params.encodings[0].maxBitrate = 128000; // 128 kbps HD Opus voice
+        params.encodings[0].maxBitrate = audioMaxBitrate;
+        params.encodings[0].priority = 'high';
+        params.encodings[0].networkPriority = 'high';
       }
-      await sender.setParameters(params).catch(() => {});
+      try {
+        await sender.setParameters(params);
+      } catch (err) {
+        // Fallback for browsers rejecting degradationPreference or networkPriority
+        try {
+          const fallbackParams = sender.getParameters();
+          if (!fallbackParams.encodings || !fallbackParams.encodings.length) {
+            fallbackParams.encodings = [{}];
+          }
+          if (sender.track.kind === 'video') {
+            fallbackParams.encodings[0].scaleResolutionDownBy = 1.0;
+            fallbackParams.encodings[0].maxBitrate = videoMaxBitrate;
+          } else if (sender.track.kind === 'audio') {
+            fallbackParams.encodings[0].maxBitrate = audioMaxBitrate;
+          }
+          await sender.setParameters(fallbackParams).catch(() => {});
+        } catch (e2) {}
+      }
     }
   } catch (e) {}
 }
 
 async function initPeerConnection(isAnswerer) {
+  await ensureIceServersLoaded();
   if (peerConnection) {
     try { peerConnection.close(); } catch (e) {}
     peerConnection = null;
   }
 
+  stopWsMediaRelay();
+  webrtcInAudioBytes = 0;
+  webrtcInVideoBytes = 0;
+  webrtcOutAudioBytes = 0;
+  webrtcOutVideoBytes = 0;
   remoteStream = new MediaStream();
   iceCandidatesReceivedCount = 0;
   peerConnection = new RTCPeerConnection(RTC_CONFIG);
   setCallDebug(isAnswerer ? 'Cevaplayıcı: Bağlantı kuruluyor...' : 'Arayan: Teklif hazırlanıyor...');
-  startWsMediaRelay();
+
+  wsFallbackTimer = setTimeout(() => {
+    if (!peerConnection) return;
+    const ice = peerConnection.iceConnectionState;
+    if (ice !== 'connected' && ice !== 'completed') {
+      startWsMediaRelay();
+    }
+  }, 4500);
+
   startStatsMonitor();
 
   const hasLocalAudio = !!(localStream && localStream.getAudioTracks().length > 0);
@@ -7293,6 +7550,7 @@ async function initPeerConnection(isAnswerer) {
   if (currentCall.isVideo && !hasLocalVideo) {
     try { peerConnection.addTransceiver('video', { direction: 'recvonly' }); } catch (e) {}
   }
+  boostWebRTCBitrate(peerConnection, { mode: isScreenSharing ? 'screen' : (currentCall.isVideo ? 'video' : 'audio') });
 
   peerConnection.ontrack = (event) => {
     console.log('WebRTC ontrack received:', event.track.kind, event.streams);
@@ -7323,7 +7581,30 @@ async function initPeerConnection(isAnswerer) {
       event.track.enabled = true;
       const aStream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
 
-      if (remoteAudio) {
+      const existingPrimaryTrack = remoteAudio && remoteAudio.srcObject && typeof remoteAudio.srcObject.getAudioTracks === 'function'
+        ? remoteAudio.srcObject.getAudioTracks()[0]
+        : null;
+      const needsSecondaryAudio = Boolean(
+        existingPrimaryTrack &&
+        existingPrimaryTrack.readyState === 'live' &&
+        existingPrimaryTrack.id !== event.track.id
+      );
+
+      if (needsSecondaryAudio) {
+        let extraAudio = document.getElementById('remote-screen-audio');
+        if (!extraAudio) {
+          extraAudio = document.createElement('audio');
+          extraAudio.id = 'remote-screen-audio';
+          extraAudio.autoplay = true;
+          extraAudio.playsInline = true;
+          extraAudio.style.display = 'none';
+          document.body.appendChild(extraAudio);
+        }
+        extraAudio.srcObject = aStream;
+        extraAudio.volume = 1.0;
+        extraAudio.muted = false;
+        extraAudio.play().catch(e => console.warn('remoteScreenAudio play:', e));
+      } else if (remoteAudio) {
         remoteAudio.srcObject = aStream;
         remoteAudio.volume = 1.0;
         remoteAudio.muted = false;
@@ -7348,16 +7629,28 @@ async function initPeerConnection(isAnswerer) {
   };
 
   peerConnection.oniceconnectionstatechange = () => {
-    console.log('ICE Connection State:', peerConnection.iceConnectionState);
-    if (peerConnection.iceConnectionState === 'connected' || peerConnection.iceConnectionState === 'completed') {
+    if (!peerConnection) return;
+    const iceState = peerConnection.iceConnectionState;
+    console.log('ICE Connection State:', iceState);
+    if (iceState === 'connected' || iceState === 'completed') {
+      stopWsMediaRelay();
       showToast('HD Ses ve görüntü bağlandı! 🟢');
-      boostWebRTCBitrate(peerConnection);
+      boostWebRTCBitrate(peerConnection, { mode: isScreenSharing ? 'screen' : (currentCall.isVideo ? 'video' : 'audio') });
       const wsImg = document.getElementById('remote-ws-video');
       if (wsImg) wsImg.style.display = 'none';
-    } else if (peerConnection.iceConnectionState === 'failed') {
+    } else if (iceState === 'disconnected') {
+      setTimeout(() => {
+        if (peerConnection && peerConnection.iceConnectionState === 'disconnected' && typeof peerConnection.restartIce === 'function') {
+          peerConnection.restartIce();
+        }
+      }, 3000);
+    } else if (iceState === 'failed') {
       console.warn('ICE failed, restarting...');
       if (typeof peerConnection.restartIce === 'function') {
         peerConnection.restartIce();
+      }
+      if (!wsVideoInterval && !wsMediaProcessor) {
+        startWsMediaRelay();
       }
     }
   };
@@ -7369,7 +7662,11 @@ async function initPeerConnection(isAnswerer) {
         offerToReceiveAudio: true,
         offerToReceiveVideo: true
       });
-      await peerConnection.setLocalDescription(offer);
+      await safeSetLocalDescription(peerConnection, offer, {
+        isScreen: isScreenSharing,
+        isVideo: currentCall.isVideo || isScreenSharing,
+        stereoAudio: !!screenAudioSender
+      });
 
       await waitForIceGathering(peerConnection);
 
@@ -7409,7 +7706,11 @@ async function handleWebRTCSignal(data) {
       }
 
       const answer = await peerConnection.createAnswer();
-      await peerConnection.setLocalDescription(answer);
+      await safeSetLocalDescription(peerConnection, answer, {
+        isScreen: isScreenSharing,
+        isVideo: currentCall.isVideo || isScreenSharing,
+        stereoAudio: true
+      });
 
       await waitForIceGathering(peerConnection);
 
@@ -7419,6 +7720,7 @@ async function handleWebRTCSignal(data) {
         target_user: data.sender,
         signal: { type: 'answer', sdp: finalAnswer.sdp }
       }));
+      boostWebRTCBitrate(peerConnection, { mode: isScreenSharing ? 'screen' : (currentCall.isVideo ? 'video' : 'audio') });
       setCallDebug('Cevap gönderildi, bağlantı kuruluyor...');
     } else if (signal.type === 'answer') {
       console.log('Answer alındı, bağlantı kilitleniyor...');
@@ -7429,6 +7731,7 @@ async function handleWebRTCSignal(data) {
           const cand = iceCandidateQueue.shift();
           await safelyAddIceCandidate(peerConnection, cand);
         }
+        boostWebRTCBitrate(peerConnection, { mode: isScreenSharing ? 'screen' : (currentCall.isVideo ? 'video' : 'audio') });
       }
     } else if (signal.type === 'candidate') {
       const cand = signal.candidate;
@@ -7603,9 +7906,15 @@ function endCall(sendSignal = true) {
   const localVideo = document.getElementById('local-video');
   const remoteVideo = document.getElementById('remote-video');
   const remoteAudio = document.getElementById('remote-audio');
+  const extraScreenAudio = document.getElementById('remote-screen-audio');
   if (localVideo) localVideo.srcObject = null;
   if (remoteVideo) remoteVideo.srcObject = null;
   if (remoteAudio) remoteAudio.srcObject = null;
+  if (extraScreenAudio) {
+    extraScreenAudio.srcObject = null;
+    extraScreenAudio.remove();
+  }
+  screenAudioSender = null;
 
   iceCandidateQueue = [];
 
@@ -7942,30 +8251,55 @@ async function toggleScreenShare() {
     }
 
     try {
-      screenStream = await navigator.mediaDevices.getDisplayMedia({
-        video: { cursor: 'always' },
-        audio: false
-      });
+      try {
+        screenStream = await navigator.mediaDevices.getDisplayMedia(getOptimalScreenCaptureConstraints(true));
+      } catch (audioCapErr) {
+        screenStream = await navigator.mediaDevices.getDisplayMedia(getOptimalScreenCaptureConstraints(false));
+      }
 
       const screenTrack = screenStream.getVideoTracks()[0];
+      if (screenTrack) {
+        try { if ('contentHint' in screenTrack) screenTrack.contentHint = 'detail'; } catch (e) {}
+        screenTrack.onended = () => {
+          stopScreenShare();
+        };
+      }
 
-      screenTrack.onended = () => {
-        stopScreenShare();
-      };
+      const screenAudioTrack = screenStream.getAudioTracks()[0] || null;
 
       const senders = peerConnection.getSenders();
       const videoSender = senders.find(s => s.track && s.track.kind === 'video');
+      let needsRenegotiation = false;
 
       if (videoSender) {
         await videoSender.replaceTrack(screenTrack);
       } else {
         peerConnection.addTrack(screenTrack, localStream || screenStream);
+        needsRenegotiation = true;
+      }
+
+      if (screenAudioTrack) {
+        try {
+          screenAudioSender = peerConnection.addTrack(screenAudioTrack, screenStream);
+          needsRenegotiation = true;
+        } catch (e) {}
+      }
+
+      await boostWebRTCBitrate(peerConnection, { mode: 'screen' });
+
+      if (needsRenegotiation) {
         const offer = await peerConnection.createOffer();
-        await peerConnection.setLocalDescription(offer);
+        await safeSetLocalDescription(peerConnection, offer, {
+          isScreen: true,
+          isVideo: true,
+          stereoAudio: !!screenAudioTrack
+        });
+        await waitForIceGathering(peerConnection);
+        const finalOffer = peerConnection.localDescription || offer;
         socket.send(JSON.stringify({
           action: 'webrtc_signal',
           target_user: currentCall.peerUser,
-          signal: { type: 'offer', sdp: offer.sdp }
+          signal: { type: 'offer', sdp: finalOffer.sdp }
         }));
       }
 
@@ -7981,7 +8315,7 @@ async function toggleScreenShare() {
       isScreenSharing = true;
       if (shareBtn) shareBtn.classList.add('active-screen');
       updateActiveCallLayoutMode(false);
-      showToast('Ekran paylaşımı başlatıldı 🖥️');
+      showToast('HD Ekran paylaşımı başlatıldı 🖥️');
     } catch (err) {
       console.warn('Ekran paylaşımı iptal:', err);
     }
@@ -7992,6 +8326,11 @@ async function toggleScreenShare() {
 
 async function stopScreenShare() {
   if (!isScreenSharing) return;
+
+  if (screenAudioSender && peerConnection) {
+    try { peerConnection.removeTrack(screenAudioSender); } catch (e) {}
+  }
+  screenAudioSender = null;
 
   if (screenStream) {
     screenStream.getTracks().forEach(t => t.stop());
@@ -8006,11 +8345,13 @@ async function stopScreenShare() {
   if (currentCall.isVideo && localStream) {
     const origVideoTrack = localStream.getVideoTracks()[0];
     if (origVideoTrack && peerConnection) {
+      try { if ('contentHint' in origVideoTrack) origVideoTrack.contentHint = 'motion'; } catch (e) {}
       const videoSender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
       if (videoSender) await videoSender.replaceTrack(origVideoTrack);
     }
     const localVideo = document.getElementById('local-video');
     if (localVideo) localVideo.srcObject = localStream;
+    if (peerConnection) await boostWebRTCBitrate(peerConnection, { mode: 'video' });
   } else {
     const localVideo = document.getElementById('local-video');
     if (localVideo) localVideo.style.display = 'none';
@@ -10615,19 +10956,23 @@ async function startGroupScreenShare(roomId) {
     showToast('Tarayıcınız ekran paylaşımını desteklemiyor.');
     return;
   }
+  await ensureIceServersLoaded();
   if (activeScreenHostRoomId) {
     stopGroupScreenShare(true);
   }
   try {
-    const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 30, max: 60 } },
-      audio: true
-    });
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia(getOptimalScreenCaptureConstraints(true));
+    } catch (audioErr) {
+      stream = await navigator.mediaDevices.getDisplayMedia(getOptimalScreenCaptureConstraints(false));
+    }
     groupScreenStream = stream;
     activeScreenHostRoomId = targetRid;
 
     const videoTrack = stream.getVideoTracks()[0];
     if (videoTrack) {
+      try { if ('contentHint' in videoTrack) videoTrack.contentHint = 'detail'; } catch (e) {}
       videoTrack.onended = () => stopGroupScreenShare(false);
     }
 
@@ -10727,6 +11072,16 @@ async function handleScreenViewerJoined(data) {
   screenIceQueues[`host_${key}`] = [];
 
   groupScreenStream.getTracks().forEach(track => pc.addTrack(track, groupScreenStream));
+  const hasScreenAudio = groupScreenStream.getAudioTracks().length > 0;
+  boostWebRTCBitrate(pc, { mode: 'screen' });
+  pc.oniceconnectionstatechange = () => {
+    const st = pc.iceConnectionState;
+    if (st === 'connected' || st === 'completed') {
+      boostWebRTCBitrate(pc, { mode: 'screen' });
+    } else if (st === 'failed' && typeof pc.restartIce === 'function') {
+      pc.restartIce();
+    }
+  };
   pc.onicecandidate = (ev) => {
     if (ev.candidate && socket && socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({
@@ -10739,13 +11094,18 @@ async function handleScreenViewerJoined(data) {
   };
   try {
     const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
+    await safeSetLocalDescription(pc, offer, {
+      isScreen: true,
+      isVideo: true,
+      stereoAudio: hasScreenAudio
+    });
+    const finalOffer = pc.localDescription || offer;
     if (socket && socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({
         action: 'screen_signal',
         room_id: data.room_id,
         target_user: viewerHandle,
-        signal: { type: 'offer', sdp: offer.sdp }
+        signal: { type: 'offer', sdp: finalOffer.sdp }
       }));
     }
   } catch (e) {}
@@ -10766,22 +11126,36 @@ async function handleScreenSignal(data) {
   try {
     if (sig.type === 'offer') {
       if (screenViewerRoomId !== data.room_id) return;
+      await ensureIceServersLoaded();
       if (screenViewerPc) {
         try { screenViewerPc.close(); } catch (e) {}
       }
       const pc = new RTCPeerConnection(RTC_CONFIG);
       screenViewerPc = pc;
       screenIceQueues[`viewer_${key}`] = [];
+      const viewerRemoteStream = new MediaStream();
 
       pc.ontrack = (ev) => {
-        const remoteStream = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+        if (ev.track) {
+          viewerRemoteStream.addTrack(ev.track);
+        } else if (ev.streams && ev.streams[0]) {
+          ev.streams[0].getTracks().forEach(t => viewerRemoteStream.addTrack(t));
+        }
         const targetVid = activeChat.channelType === 'voice'
           ? document.getElementById('sub-voice-screen-video')
           : document.getElementById('cinema-screen-video');
         if (targetVid) {
-          targetVid.srcObject = remoteStream;
+          if (targetVid.srcObject !== viewerRemoteStream) {
+            targetVid.srcObject = viewerRemoteStream;
+          }
+          targetVid.volume = 1.0;
           targetVid.muted = cinemaScreenMuted;
-          targetVid.play().catch(() => {});
+          targetVid.play().catch(() => {
+            targetVid.muted = true;
+            cinemaScreenMuted = true;
+            targetVid.play().catch(() => {});
+            showToast('🔊 Ekran sesini açmak için "Sesi Aç" butonuna tıklayın.');
+          });
         }
         if (activeChat.channelType === 'netflix') renderCinemaScreenStage();
         if (activeChat.channelType === 'voice') renderVoiceSubchannelStage();
@@ -10799,13 +11173,14 @@ async function handleScreenSignal(data) {
 
       await pc.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: sig.sdp }));
       const ans = await pc.createAnswer();
-      await pc.setLocalDescription(ans);
+      await safeSetLocalDescription(pc, ans, { isScreen: true, isVideo: true, stereoAudio: true });
+      const finalAns = pc.localDescription || ans;
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({
           action: 'screen_signal',
           room_id: data.room_id,
           target_user: sender,
-          signal: { type: 'answer', sdp: ans.sdp }
+          signal: { type: 'answer', sdp: finalAns.sdp }
         }));
       }
       const q = screenIceQueues[`viewer_${key}`] || [];
@@ -10814,6 +11189,7 @@ async function handleScreenSignal(data) {
       const pc = screenHostPeers[key];
       if (pc) {
         await pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: sig.sdp }));
+        boostWebRTCBitrate(pc, { mode: 'screen' });
         const q = screenIceQueues[`host_${key}`] || [];
         while (q.length) await safelyAddIceCandidate(pc, q.shift());
       }
