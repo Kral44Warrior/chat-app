@@ -9717,6 +9717,9 @@ function setupEventListeners() {
     if (inviteHandleInput) inviteHandleInput.value = '';
     pendingRoomInviteHandles.clear();
     clearPendingRoomPhoto();
+    document.querySelectorAll('#create-room-bots-grid input[data-create-bot]').forEach(cb => {
+      cb.checked = cb.dataset.createBot === 'welcome';
+    });
     createRoomKind = 'server';
     selectedCreateRoomIcon = 'fa-server';
     setCreateRoomStep('choice');

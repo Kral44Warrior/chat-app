@@ -800,60 +800,12 @@ BOT_CATALOG = [
         "commands": ["/temizle 10"]
     },
     {
-        "id": "fun",
-        "name": "Eğlence Botu",
-        "icon": "fa-dice",
-        "color": "#8b5cf6",
-        "description": "Sunucu içinde zar atma, yazı-tura, karar çarkı ve rastgele seçim komutları.",
-        "commands": ["/zar", "/yazitura", "/karar", "/sec", "/yardim"]
-    },
-    {
-        "id": "utility",
-        "name": "Duyuru & Anket Botu",
-        "icon": "fa-bullhorn",
-        "color": "#0ea5e9",
-        "description": "Resmi duyuru kartı yayınlar, hızlı anket açar ve sunucu kurallarını gösterir.",
-        "commands": ["/duyuru", "/anket", "/kurallar", "/bilgi"]
-    },
-    {
         "id": "leveling",
-        "name": "Seviye Botu",
+        "name": "Seviye & XP Botu",
         "icon": "fa-trophy",
         "color": "#f59e0b",
         "description": "Sohbette aktif üyelere XP kazandırır, seviye atlatır ve liderlik tablosu tutar.",
         "commands": ["/seviye", "/liderlik"]
-    },
-    {
-        "id": "music",
-        "name": "Müzik & Söz Botu",
-        "icon": "fa-music",
-        "color": "#ec4899",
-        "description": "Moduna göre şarkı önerisi yapar ve günün anlamlı sözünü paylaşır.",
-        "commands": ["/sarki", "/soz"]
-    },
-    {
-        "id": "trivia",
-        "name": "Bilgi & Quiz Botu",
-        "icon": "fa-brain",
-        "color": "#06b6d4",
-        "description": "Genel kültür soruları, bilmeceler ve ilginç gerçekler sorar.",
-        "commands": ["/quiz", "/bilmece", "/gercek"]
-    },
-    {
-        "id": "team",
-        "name": "Takım & Çekiliş Botu",
-        "icon": "fa-users-between-lines",
-        "color": "#14b8a6",
-        "description": "Oyuncuları rastgele takımlara böler, çekiliş yapar ve sıra belirler.",
-        "commands": ["/takim", "/cekilis", "/sira"]
-    },
-    {
-        "id": "tools",
-        "name": "Hesap & Sayaç Botu",
-        "icon": "fa-calculator",
-        "color": "#a855f7",
-        "description": "Hızlı matematik hesaplama, güncel saat ve sohbet içi geri sayım sayacı.",
-        "commands": ["/hesap", "/saat", "/gerisayim"]
     }
 ]
 BOT_MAP = {b["id"]: b for b in BOT_CATALOG}
@@ -1689,122 +1641,15 @@ async def handle_bot_command(room_id: str, handle: str, username: str, text: str
         if not any(bots.values()) and not custom_bots:
             return False
         lines = ["Odada aktif olan bot komutları:"]
-        if bots.get("fun"):
-            lines.append("Eğlence Botu: /zar [üst], /yazitura, /karar <soru>, /sec <a, b, c>")
-        if bots.get("utility"):
-            lines.append("Duyuru Botu: /duyuru <metin>, /anket <soru> | <s1> | <s2>, /kurallar, /bilgi")
         if bots.get("leveling"):
-            lines.append("Seviye Botu: /seviye, /liderlik")
+            lines.append("Seviye & XP Botu: /seviye, /liderlik")
         if bots.get("automod"):
             lines.append("Moderasyon Botu: /temizle <sayı> (Kurucu)")
-        if bots.get("music"):
-            lines.append("Müzik & Söz Botu: /sarki [mod], /soz")
-        if bots.get("trivia"):
-            lines.append("Bilgi & Quiz Botu: /quiz, /bilmece, /gercek")
-        if bots.get("team"):
-            lines.append("Takım & Çekiliş Botu: /takim a, b, c, d | /cekilis a, b, c | /sira a, b, c")
-        if bots.get("tools"):
-            lines.append("Hesap & Sayaç Botu: /hesap 12*8+5, /saat, /gerisayim <saniye> [not]")
         for cb in custom_bots:
             lines.append(f"{cb['name']}: {cb['trigger_cmd']} — {cb.get('description') or 'Özel Bot'}")
-        await save_and_broadcast_bot_message(room_id, "fun" if bots.get("fun") else next((k for k, v in bots.items() if v), "utility"), "\n".join(lines), {"bot_card": "help"})
+        sender_bot = next((k for k, v in bots.items() if v and k in BOT_MAP), "welcome")
+        await save_and_broadcast_bot_message(room_id, sender_bot, "\n".join(lines), {"bot_card": "help"})
         return True
-
-    # Fun Bot
-    if cmd in ("/zar", "/yazitura", "/karar", "/sec"):
-        if not bots.get("fun"):
-            await manager.send_to_user(handle, {"type": "toast_error", "message": "Eğlence Botu bu sunucuda aktif değil. Sunucu Botları menüsünden açabilirsiniz."})
-            return True
-        if cmd == "/zar":
-            max_n = 100
-            if arg.isdigit():
-                max_n = max(2, min(10000, int(arg)))
-            val = random.randint(1, max_n)
-            await save_and_broadcast_bot_message(room_id, "fun", f"{username} 1-{max_n} arası zar attı: {val}")
-            return True
-        if cmd == "/yazitura":
-            res = random.choice(["Yazı", "Tura"])
-            await save_and_broadcast_bot_message(room_id, "fun", f"{username} yazı-tura attı: {res}")
-            return True
-        if cmd == "/karar":
-            answers = ["Kesinlikle evet.", "Büyük ihtimalle evet.", "Görünüşe göre iyi.", "Şimdi emin değilim, tekrar sor.", "Bana pek öyle gelmiyor.", "Kesinlikle hayır."]
-            pick = random.choice(answers)
-            q_part = f'"{arg}" sorusuna yanıt: ' if arg else "Karar: "
-            await save_and_broadcast_bot_message(room_id, "fun", f"{username} sordu -> {q_part}{pick}")
-            return True
-        if cmd == "/sec":
-            opts = [o.strip() for o in re.split(r"[,|]", arg) if o.strip()] if arg else []
-            if len(opts) < 2:
-                await save_and_broadcast_bot_message(room_id, "fun", "Kullanım: /sec Pizza, Burger, Kebap")
-                return True
-            chosen = random.choice(opts)
-            await save_and_broadcast_bot_message(room_id, "fun", f"{username} için seçimim: {chosen}")
-            return True
-
-    # Utility Bot
-    if cmd in ("/duyuru", "/anket", "/kurallar", "/bilgi"):
-        if not bots.get("utility"):
-            await manager.send_to_user(handle, {"type": "toast_error", "message": "Duyuru & Anket Botu bu sunucuda aktif değil."})
-            return True
-        if cmd == "/duyuru":
-            if not arg:
-                await save_and_broadcast_bot_message(room_id, "utility", "Kullanım: /duyuru Duyuru metniniz")
-                return True
-            await save_and_broadcast_bot_message(room_id, "utility", arg, {"bot_card": "announcement", "author": username})
-            return True
-        if cmd == "/kurallar":
-            rules_txt = room_cfg.get("rules", "").strip() or "Bu sunucu için henüz özel kural tanımlanmadı. Saygılı ve keyifli sohbetler!"
-            await save_and_broadcast_bot_message(room_id, "utility", rules_txt, {"bot_card": "rules", "title": f"{room_cfg.get('name', 'Sunucu')} Kuralları"})
-            return True
-        if cmd == "/bilgi":
-            active_names = [BOT_MAP[bid]["name"] for bid, on in bots.items() if on and bid in BOT_MAP]
-            info_txt = f"Sunucu: {room_cfg.get('name')} | Kurucu: {room_cfg.get('created_by') or 'Sistem'} | Yavaş Mod: {room_cfg.get('slowmode_seconds', 0)} sn | Aktif Botlar: {', '.join(active_names) if active_names else 'Yok'}"
-            await save_and_broadcast_bot_message(room_id, "utility", info_txt)
-            return True
-        if cmd == "/anket":
-            segs = [s.strip() for s in arg.split("|") if s.strip()]
-            if len(segs) < 3:
-                await save_and_broadcast_bot_message(room_id, "utility", "Kullanım: /anket Akşam ne oynayalım? | Valorant | CS2 | Minecraft")
-                return True
-            q = segs[0][:200]
-            opts = segs[1:7]
-            poll_id = uuid.uuid4().hex[:10]
-            now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            extra_data = {
-                "question": q,
-                "multi": False,
-                "options": [{"id": f"opt_{idx}", "text": opt[:100], "votes": []} for idx, opt in enumerate(opts)]
-            }
-            conn = sqlite3.connect(DB_PATH)
-            cursor = conn.cursor()
-            cursor.execute("""
-                INSERT INTO messages
-                (id, room_id, sender, content, msg_type, file_url, file_name, file_size, reply_to_id, reply_to_text, reply_to_sender, timestamp, reactions, status, edited, deleted, extra_data)
-                VALUES (?, ?, ?, ?, 'poll', NULL, NULL, NULL, NULL, NULL, NULL, ?, '{}', 'delivered', 0, 0, ?)
-            """, (poll_id, room_id, handle, q, now_iso, json.dumps(extra_data)))
-            conn.commit()
-            conn.close()
-            await manager.broadcast_to_room(room_id, {
-                "type": "new_message",
-                "id": poll_id,
-                "room_id": room_id,
-                "sender": handle,
-                "content": q,
-                "msg_type": "poll",
-                "file_url": None,
-                "file_name": None,
-                "file_size": None,
-                "reply_to_id": None,
-                "reply_to_text": None,
-                "reply_to_sender": None,
-                "timestamp": now_iso,
-                "reactions": {},
-                "status": "delivered",
-                "edited": False,
-                "deleted": False,
-                "extra_data": extra_data
-            })
-            return True
 
     # Leveling Bot
     if cmd in ("/seviye", "/liderlik"):
@@ -1860,165 +1705,6 @@ async def handle_bot_command(room_id: str, handle: str, username: str, text: str
         conn.close()
         await manager.broadcast_to_room(room_id, {"type": "room_cleared", "room_id": room_id, "cleared_ids": ids})
         await save_and_broadcast_bot_message(room_id, "automod", f"{username} son {len(ids)} mesajı temizledi.")
-        return True
-
-    # Music & Quote Bot
-    if cmd in ("/sarki", "/soz"):
-        if not bots.get("music"):
-            await manager.send_to_user(handle, {"type": "toast_error", "message": "Müzik & Söz Botu bu odada aktif değil."})
-            return True
-        if cmd == "/sarki":
-            mood = arg.lower()
-            mood_tracks = {
-                "oyun": ["Imagine Dragons — Enemy", "K/DA — POP/STARS", "Linkin Park — In The End", "The Score — Unstoppable"],
-                "gece": ["The Weeknd — After Hours", "Duman — Senden Daha Güzel", "Arctic Monkeys — 505", "Madrigal — Seni Dert Etmeler"],
-                "enerji": ["Daft Punk — Harder, Better, Faster, Stronger", "Edis — Martılar", "Tarkan — Şımarık", "Dua Lipa — Levitating"],
-                "slow": ["Sezen Aksu — Tükeneceğiz", "Manga — Cevapsız Sorular", "Coldplay — Fix You", "Billie Eilish — Lovely"],
-            }
-            pool = next((v for k, v in mood_tracks.items() if k in mood), [t for lst in mood_tracks.values() for t in lst])
-            pick = random.choice(pool)
-            tag_txt = f" ({arg})" if arg else ""
-            await save_and_broadcast_bot_message(room_id, "music", f"🎵 {username} için şarkı önerisi{tag_txt}: {pick}")
-            return True
-        quotes = [
-            "Başlamak için mükemmel olmak zorunda değilsin, ama mükemmel olmak için başlamak zorundasın.",
-            "Küçük adımlar her gün atıldığında büyük yollar açar.",
-            "En karanlık gece bile sabahla biter.",
-            "Birlikte oynanan oyun, tek başına kazanılan zaferden güzeldir.",
-            "Bugün yapabileceğin en iyi şey, dünden bir adım daha ileri gitmektir.",
-        ]
-        await save_and_broadcast_bot_message(room_id, "music", f"✨ Günün sözü ({username}): \"{random.choice(quotes)}\"")
-        return True
-
-    # Trivia & Quiz Bot
-    if cmd in ("/quiz", "/bilmece", "/gercek"):
-        if not bots.get("trivia"):
-            await manager.send_to_user(handle, {"type": "toast_error", "message": "Bilgi & Quiz Botu bu odada aktif değil."})
-            return True
-        if cmd == "/quiz":
-            quizzes = [
-                ("Türkiye'nin en büyük gölü hangisidir?", "Van Gölü"),
-                ("Güneş sistemindeki en büyük gezegen hangisidir?", "Jüpiter"),
-                ("İstanbul'un fethi hangi yılda gerçekleşmiştir?", "1453"),
-                ("Bir satranç tahtasında toplam kaç kare vardır?", "64"),
-                ("Suyun kimyasal formülü nedir?", "H2O"),
-                ("Türk alfabesinde kaç harf vardır?", "29"),
-            ]
-            q, a = random.choice(quizzes)
-            await save_and_broadcast_bot_message(room_id, "trivia", f"🧠 Quiz ({username}): {q}\n(Cevap: {a})")
-            return True
-        if cmd == "/bilmece":
-            riddles = [
-                ("Çarşıdan aldım bir tane, eve geldim bin tane.", "Nar"),
-                ("Ben giderim o gider, üstümde gölge eder.", "Şemsiye"),
-                ("Kuyruğu var at değil, kanadı var kuş değil.", "Balık"),
-                ("Bilgi verir herkese, ağzı yoktur konuşur.", "Kitap"),
-                ("Gece olur yanar, gündüz olur söner.", "Sokak lambası / Yıldız"),
-            ]
-            q, a = random.choice(riddles)
-            await save_and_broadcast_bot_message(room_id, "trivia", f"❓ Bilmece: {q}\n(Yanıt: {a})")
-            return True
-        facts = [
-            "Ahtapotların üç kalbi vardır ve kanları mavi renktedir.",
-            "Bal, uygun şartlarda bozulmadan binlerce yıl saklanabilir.",
-            "Venüs gezegeninde bir gün, bir yıldan daha uzundur.",
-            "İnsan beyni saniyede yaklaşık 11 milyon bit bilgi işler.",
-            "Eyfel Kulesi yaz sıcağında genleşme nedeniyle yaklaşık 15 cm uzayabilir.",
-        ]
-        await save_and_broadcast_bot_message(room_id, "trivia", f"💡 Biliyor muydun? {random.choice(facts)}")
-        return True
-
-    # Team & Raffle Bot
-    if cmd in ("/takim", "/cekilis", "/sira"):
-        if not bots.get("team"):
-            await manager.send_to_user(handle, {"type": "toast_error", "message": "Takım & Çekiliş Botu bu odada aktif değil."})
-            return True
-        items = [x.strip() for x in re.split(r"[,|\s]+", arg) if x.strip()] if ("," in arg or "|" in arg) else [x.strip() for x in arg.split() if x.strip()]
-        if cmd == "/takim":
-            if len(items) < 2:
-                await save_and_broadcast_bot_message(room_id, "team", "Kullanım: /takim Ali, Veli, Ayşe, Mehmet")
-                return True
-            shuffled = list(items[:30])
-            random.shuffle(shuffled)
-            mid = (len(shuffled) + 1) // 2
-            team_a = ", ".join(shuffled[:mid])
-            team_b = ", ".join(shuffled[mid:])
-            await save_and_broadcast_bot_message(room_id, "team", f"⚔️ Takımlar Kuruldu:\n🔵 A Takımı: {team_a}\n🔴 B Takımı: {team_b}")
-            return True
-        if cmd == "/cekilis":
-            if len(items) < 2:
-                await save_and_broadcast_bot_message(room_id, "team", "Kullanım: /cekilis İsim1, İsim2, İsim3")
-                return True
-            winner = random.choice(items[:50])
-            await save_and_broadcast_bot_message(room_id, "team", f"🎉 Çekilişi Kazanan ({username} başlattı): 🏆 {winner}")
-            return True
-        if len(items) < 2:
-            await save_and_broadcast_bot_message(room_id, "team", "Kullanım: /sira İsim1, İsim2, İsim3")
-            return True
-        shuffled = list(items[:30])
-        random.shuffle(shuffled)
-        order_txt = " → ".join(f"{i+1}. {name}" for i, name in enumerate(shuffled))
-        await save_and_broadcast_bot_message(room_id, "team", f"🔢 Rastgele Sıra: {order_txt}")
-        return True
-
-    # Tools Bot (Safe Calculator, Time, Countdown)
-    if cmd in ("/hesap", "/saat", "/gerisayim"):
-        if not bots.get("tools"):
-            await manager.send_to_user(handle, {"type": "toast_error", "message": "Hesap & Sayaç Botu bu odada aktif değil."})
-            return True
-        if cmd == "/saat":
-            now_str = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
-            await save_and_broadcast_bot_message(room_id, "tools", f"🕒 Güncel Tarih & Saat: {now_str}")
-            return True
-        if cmd == "/hesap":
-            expr = arg.replace(",", ".").replace("x", "*").replace("×", "*").replace("÷", "/")
-            if not expr or len(expr) > 80:
-                await save_and_broadcast_bot_message(room_id, "tools", "Kullanım: /hesap (12 + 8) * 3")
-                return True
-            ops = {
-                ast.Add: operator.add,
-                ast.Sub: operator.sub,
-                ast.Mult: operator.mul,
-                ast.Div: operator.truediv,
-                ast.FloorDiv: operator.floordiv,
-                ast.Mod: operator.mod,
-                ast.Pow: operator.pow,
-            }
-            def _eval_node(node):
-                if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
-                    return node.value
-                if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-                    v = _eval_node(node.operand)
-                    return v if isinstance(node.op, ast.UAdd) else -v
-                if isinstance(node, ast.BinOp) and type(node.op) in ops:
-                    left = _eval_node(node.left)
-                    right = _eval_node(node.right)
-                    if isinstance(node.op, ast.Pow) and abs(right) > 20:
-                        raise ValueError("Üs çok büyük")
-                    return ops[type(node.op)](left, right)
-                raise ValueError("Geçersiz ifade")
-            try:
-                tree = ast.parse(expr, mode="eval")
-                res = _eval_node(tree.body)
-                if isinstance(res, float) and res.is_integer():
-                    res = int(res)
-                elif isinstance(res, float):
-                    res = round(res, 6)
-                await save_and_broadcast_bot_message(room_id, "tools", f"🧮 {arg} = {res}")
-            except Exception:
-                await save_and_broadcast_bot_message(room_id, "tools", "Hesaplanamadı. Örnek: /hesap 12*8+5")
-            return True
-        parts_timer = arg.split(None, 1)
-        if not parts_timer or not parts_timer[0].isdigit():
-            await save_and_broadcast_bot_message(room_id, "tools", "Kullanım: /gerisayim 10 Hazır mıyız?")
-            return True
-        sec = max(3, min(300, int(parts_timer[0])))
-        note = parts_timer[1].strip()[:80] if len(parts_timer) > 1 else "Süre doldu!"
-        await save_and_broadcast_bot_message(room_id, "tools", f"⏱️ {username} {sec} saniyelik geri sayım başlattı: {note}")
-        async def _finish_timer():
-            await asyncio.sleep(sec)
-            await save_and_broadcast_bot_message(room_id, "tools", f"⏰ Süre bitti! ({sec} sn) — {note}")
-        asyncio.create_task(_finish_timer())
         return True
 
     # Custom Personal Bots
