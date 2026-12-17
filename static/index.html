@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/static/icons/chat-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chat - Anlık Sohbet</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261214i">
+  <link rel="stylesheet" href="/static/style.css?v=20261214j">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -180,7 +180,10 @@
       <!-- Bottom Pinned User Profile Bar -->
       <div class="nav-profile-footer">
         <div class="my-profile" id="open-profile-btn" title="Profil Fotoğrafı ve Durumu Düzenle">
-          <div class="avatar my-avatar" id="my-avatar">U</div>
+          <div class="avatar-presence-wrap my-avatar-presence-wrap">
+            <div class="avatar my-avatar" id="my-avatar">U</div>
+            <span class="avatar-presence-dot is-available" id="my-avatar-presence-dot" title="Müsait"></span>
+          </div>
           <div class="my-info">
             <div class="my-name-row">
               <span class="my-name" id="my-name-display">Kullanıcı</span>
@@ -1046,13 +1049,16 @@
       </div>
       <div class="profile-modal-body wp-profile-body">
         <div class="wp-profile-hero">
-          <label for="profile-avatar-input" class="wp-avatar-picker" title="Profil fotoğrafını değiştir">
-            <div class="avatar profile-preview-avatar wp-preview-avatar" id="profile-preview-avatar">U</div>
-            <span class="wp-avatar-overlay">
-              <i class="fa-solid fa-camera"></i>
-              <span>Değiştir</span>
-            </span>
-          </label>
+          <div class="wp-avatar-stage">
+            <label for="profile-avatar-input" class="wp-avatar-picker" title="Profil fotoğrafını değiştir">
+              <div class="avatar profile-preview-avatar wp-preview-avatar" id="profile-preview-avatar">U</div>
+              <span class="wp-avatar-overlay">
+                <i class="fa-solid fa-camera"></i>
+                <span>Değiştir</span>
+              </span>
+            </label>
+            <span class="avatar-presence-dot lg is-available" id="profile-preview-presence-dot" title="Müsait"></span>
+          </div>
           <input type="file" id="profile-avatar-input" accept="image/*" style="display:none;">
           <div class="wp-profile-identity">
             <div class="wp-profile-name" id="wp-profile-name">Kullanıcı</div>
@@ -1065,17 +1071,18 @@
 
         <div class="wp-profile-section">
           <div class="wp-section-top">
-            <label class="wp-section-label" for="profile-status-input">Hakkımda</label>
+            <label class="wp-section-label" for="profile-status-input">Hakkımda &amp; Durum</label>
             <span class="wp-status-counter" id="wp-status-counter">0/50</span>
           </div>
           <div class="wp-status-input-wrap">
             <input type="text" id="profile-status-input" class="wp-status-input" placeholder="Hakkınızda bir durum yazın..." maxlength="50">
           </div>
           <div class="status-presets wp-status-presets" id="status-presets">
-            <button type="button" class="status-preset-chip" data-status="Müsait">Müsait</button>
-            <button type="button" class="status-preset-chip" data-status="Meşgul">Meşgul</button>
-            <button type="button" class="status-preset-chip" data-status="Oyunda">Oyunda</button>
-            <button type="button" class="status-preset-chip" data-status="Molada">Molada</button>
+            <button type="button" class="status-preset-chip" data-status="Müsait"><span class="preset-dot is-available"></span>Müsait</button>
+            <button type="button" class="status-preset-chip" data-status="Meşgul"><span class="preset-dot is-busy"></span>Meşgul</button>
+            <button type="button" class="status-preset-chip" data-status="Molada"><span class="preset-dot is-away"></span>Molada</button>
+            <button type="button" class="status-preset-chip" data-status="Oyunda"><span class="preset-dot is-gaming"></span>Oyunda</button>
+            <button type="button" class="status-preset-chip" data-status="Görünmez"><span class="preset-dot is-offline"></span>Görünmez</button>
           </div>
         </div>
 
@@ -1086,12 +1093,47 @@
           </label>
           <div class="desktop-activity-preview" id="desktop-activity-preview">Masaüstü uygulaması algılanıyor...</div>
         </div>
+
+        <div class="wp-account-section">
+          <label class="wp-section-label">Hesap</label>
+          <div class="wp-account-actions">
+            <button type="button" class="wp-outline-btn" id="profile-logout-btn">
+              <i class="fa-solid fa-arrow-right-from-bracket"></i> Çıkış Yap
+            </button>
+            <button type="button" class="wp-danger-btn" id="delete-account-btn">
+              <i class="fa-solid fa-trash"></i> Hesabı Sil
+            </button>
+          </div>
+        </div>
       </div>
       <div class="wp-profile-footer">
         <button type="button" class="dc-cancel-btn" id="cancel-profile-btn">İptal</button>
         <button type="button" class="btn-primary wp-save-btn" id="save-profile-btn">
           <span data-i18n="save_profile_btn">Kaydet</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Account Confirmation Modal -->
+  <div id="delete-account-modal" class="modal-overlay" style="display: none;">
+    <div class="call-card feature-modal-card wp-delete-modal-card">
+      <div class="call-picker-header wp-profile-header">
+        <h3>Hesabı Sil</h3>
+        <button class="icon-btn close-btn-sm" id="close-delete-account-modal-btn" type="button" title="Kapat"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="profile-modal-body wp-delete-body">
+        <div class="wp-delete-warning-box">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <div>
+            Bu işlem geri alınamaz. Profiliniz, arkadaş listeniz, bekleyen istekleriniz ve tek üyesi olduğunuz odalar kalıcı olarak silinecektir.
+          </div>
+        </div>
+        <div class="wp-delete-target-pill" id="delete-account-handle-preview">@Kullanıcı</div>
+      </div>
+      <div class="wp-profile-footer">
+        <button type="button" class="dc-cancel-btn" id="cancel-delete-account-btn">Vazgeç</button>
+        <button type="button" class="wp-confirm-delete-btn" id="confirm-delete-account-btn">Evet, Hesabımı Sil</button>
       </div>
     </div>
   </div>
@@ -1953,6 +1995,6 @@
       });
     }
   </script>
-  <script src="/static/app.js?v=20261214i"></script>
+  <script src="/static/app.js?v=20261214j"></script>
 </body>
 </html>

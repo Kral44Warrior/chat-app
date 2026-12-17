@@ -3029,6 +3029,93 @@ async def upload_profile_avatar(
     })
     return {"avatar_url": avatar_url, "profile": profile}
 
+
+async def _delete_user_account_impl(handle: str):
+    clean_handle = (handle or "").strip()
+    if not clean_handle:
+        return JSONResponse({"ok": False, "error": "Geçerli kullanıcı bilgisi bulunamadı."}, status_code=400)
+
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT avatar_url FROM user_profiles WHERE LOWER(handle) = LOWER(?)", (clean_handle,))
+    prof_row = cursor.fetchone()
+    if prof_row and prof_row["avatar_url"]:
+        av = str(prof_row["avatar_url"])
+        if av.startswith("/uploads/avatar_"):
+            av_path = os.path.join(UPLOADS_DIR, os.path.basename(av))
+            try:
+                if os.path.isfile(av_path):
+                    os.remove(av_path)
+            except Exception:
+                pass
+
+    # Delete user-owned profile & social rows
+    cursor.execute("DELETE FROM user_profiles WHERE LOWER(handle) = LOWER(?)", (clean_handle,))
+    cursor.execute("DELETE FROM friendships WHERE LOWER(user_a) = LOWER(?) OR LOWER(user_b) = LOWER(?)", (clean_handle, clean_handle))
+    cursor.execute("DELETE FROM friend_requests WHERE LOWER(from_handle) = LOWER(?) OR LOWER(to_handle) = LOWER(?)", (clean_handle, clean_handle))
+    cursor.execute("DELETE FROM room_members WHERE LOWER(handle) = LOWER(?)", (clean_handle,))
+    cursor.execute("DELETE FROM room_invites WHERE LOWER(from_handle) = LOWER(?) OR LOWER(to_handle) = LOWER(?)", (clean_handle, clean_handle))
+    cursor.execute("DELETE FROM room_xp WHERE LOWER(handle) = LOWER(?)", (clean_handle,))
+    cursor.execute("DELETE FROM user_stickers WHERE LOWER(owner_handle) = LOWER(?)", (clean_handle,))
+    cursor.execute("DELETE FROM user_media_favorites WHERE LOWER(owner_handle) = LOWER(?)", (clean_handle,))
+
+    # Handle rooms owned by this user: transfer to remaining member or remove empty room
+    cursor.execute("SELECT id FROM rooms WHERE LOWER(created_by) = LOWER(?)", (clean_handle,))
+    owned_rooms = [r["id"] for r in cursor.fetchall()]
+    for rid in owned_rooms:
+        cursor.execute(
+            "SELECT handle FROM room_members WHERE room_id = ? ORDER BY joined_at ASC LIMIT 1",
+            (rid,)
+        )
+        next_owner = cursor.fetchone()
+        if next_owner and next_owner["handle"]:
+            cursor.execute("UPDATE rooms SET created_by = ? WHERE id = ?", (next_owner["handle"], rid))
+        else:
+            cursor.execute("SELECT id FROM room_subchannels WHERE parent_room_id = ?", (rid,))
+            sub_ids = [sr["id"] for sr in cursor.fetchall()]
+            for sid in sub_ids:
+                cursor.execute("DELETE FROM messages WHERE room_id = ?", (sid,))
+                cursor.execute("DELETE FROM pinned_messages WHERE room_id = ?", (sid,))
+            cursor.execute("DELETE FROM room_subchannels WHERE parent_room_id = ?", (rid,))
+            cursor.execute("DELETE FROM room_custom_bots WHERE room_id = ?", (rid,))
+            cursor.execute("DELETE FROM room_invites WHERE room_id = ?", (rid,))
+            cursor.execute("DELETE FROM room_xp WHERE room_id = ?", (rid,))
+            cursor.execute("DELETE FROM pinned_messages WHERE room_id = ?", (rid,))
+            cursor.execute("DELETE FROM messages WHERE room_id = ?", (rid,))
+            cursor.execute("DELETE FROM rooms WHERE id = ?", (rid,))
+
+    conn.commit()
+    conn.close()
+
+    # Disconnect any active WebSocket connections for this user
+    sockets_to_close = [
+        ws for ws, info in list(manager.user_info.items())
+        if info.get("handle", "").lower() == clean_handle.lower()
+    ]
+    for ws in sockets_to_close:
+        manager.disconnect(ws)
+        try:
+            await ws.close(code=1000)
+        except Exception:
+            pass
+
+    await manager.broadcast_user_list()
+    await manager.broadcast_all({"type": "account_deleted", "handle": clean_handle})
+    return {"ok": True, "deleted_handle": clean_handle}
+
+
+@app.post("/api/profile/delete")
+async def delete_profile_post(payload: dict = Body(...)):
+    handle = (payload or {}).get("handle", "")
+    return await _delete_user_account_impl(handle)
+
+
+@app.delete("/api/profile/account")
+async def delete_profile_account(handle: str = ""):
+    return await _delete_user_account_impl(handle)
+
 @app.get("/api/spotify/resolve")
 def resolve_spotify_track(url: str = ""):
     clean_url = (url or "").strip()

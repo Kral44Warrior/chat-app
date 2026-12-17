@@ -2253,13 +2253,50 @@ function renderStatusWithIcon(raw) {
   if (low === 'oyunda' || low === 'gaming') {
     return '<i class="fa-solid fa-gamepad status-ico gaming"></i> Oyunda';
   }
-  if (low === 'molada' || low === 'break') {
+  if (low === 'molada' || low === 'break' || low === 'uzakta' || low === 'away' || low === 'idle') {
     return '<i class="fa-solid fa-mug-hot status-ico break"></i> Molada';
+  }
+  if (low === 'görünmez' || low === 'gorunmez' || low === 'çevrimdışı' || low === 'cevrimdisi' || low === 'offline' || low === 'invisible') {
+    return '<i class="fa-regular fa-circle status-ico"></i> Görünmez';
   }
   if (/^(💻|🎮|🎬|🎵|🌐|🖥️|🎨|🧩|📝|📊|📽️|📡|⌨️|💬)\s/.test(s)) {
     return escapeHtml(s);
   }
   return `<i class="fa-solid fa-circle status-ico custom"></i> ${escapeHtml(s)}`;
+}
+
+function getPresenceState(statusText, isOnline = true) {
+  if (!isOnline) return 'offline';
+  const low = normalizeStatusText(statusText).toLowerCase();
+  if (low === 'görünmez' || low === 'gorunmez' || low === 'çevrimdışı' || low === 'cevrimdisi' || low === 'offline' || low === 'invisible') {
+    return 'offline';
+  }
+  if (low === 'meşgul' || low === 'mesgul' || low === 'busy' || low === 'dnd' || low === 'rahatsız etmeyin') {
+    return 'busy';
+  }
+  if (low === 'molada' || low === 'uzakta' || low === 'away' || low === 'idle' || low === 'break') {
+    return 'away';
+  }
+  if (low === 'oyunda' || low === 'gaming') {
+    return 'gaming';
+  }
+  return 'available';
+}
+
+function getPresenceLabel(state) {
+  if (state === 'busy') return 'Meşgul';
+  if (state === 'away') return 'Molada';
+  if (state === 'gaming') return 'Oyunda';
+  if (state === 'offline') return 'Çevrimdışı';
+  return 'Çevrimiçi';
+}
+
+function applyPresenceDot(dotEl, statusText, isOnline = true) {
+  if (!dotEl) return;
+  const state = getPresenceState(statusText, isOnline);
+  dotEl.classList.remove('is-available', 'is-busy', 'is-away', 'is-gaming', 'is-offline');
+  dotEl.classList.add(`is-${state}`);
+  dotEl.title = getPresenceLabel(state);
 }
 
 function getFileIconInfo(fileName) {
@@ -2592,6 +2629,13 @@ function setAvatarElement(el, name, customColor, avatarUrl) {
 
 function refreshMyProfileUI() {
   setAvatarElement(myAvatar, currentUser.username, currentUser.color, currentUser.avatar_url);
+  const myDot = document.getElementById('my-avatar-presence-dot');
+  const onlineNow = (socket && socket.readyState === WebSocket.OPEN) || isSocketOnline;
+  applyPresenceDot(myDot, currentUser.status_text || 'Müsait', onlineNow);
+  const openProfBtn = document.getElementById('open-profile-btn');
+  if (openProfBtn) {
+    openProfBtn.title = `${currentUser.username || 'Kullanıcı'} • ${normalizeStatusText(currentUser.status_text || 'Müsait')}`;
+  }
   if (myNameDisplay) myNameDisplay.textContent = currentUser.username;
   if (myStatusText) myStatusText.innerHTML = renderStatusWithIcon(currentUser.status_text || 'Müsait');
   if (mySpotifyBadge) {
@@ -2900,8 +2944,11 @@ let wsReconnectTimer = null;
 let wsHeartbeatTimer = null;
 let wsReconnectAttempt = 0;
 let wsHasConnectedOnce = false;
+let isSocketOnline = false;
+let isAccountDeleting = false;
 
 function connectWebSocket() {
+  if (isAccountDeleting) return;
   if (wsReconnectTimer) {
     clearTimeout(wsReconnectTimer);
     wsReconnectTimer = null;
@@ -2921,7 +2968,7 @@ function connectWebSocket() {
   }
 
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const wsUrl = `${protocol}//${location.host}/ws?username=${encodeURIComponent(currentUser.username)}&tag=${encodeURIComponent(currentUser.tag)}&status=${encodeURIComponent(currentUser.status_text || '🟢 Müsait')}&color=${encodeURIComponent(currentUser.color || '#10b981')}`;
+  const wsUrl = `${protocol}//${location.host}/ws?username=${encodeURIComponent(currentUser.username)}&tag=${encodeURIComponent(currentUser.tag)}&status=${encodeURIComponent(currentUser.status_text || 'Müsait')}&color=${encodeURIComponent(currentUser.color || '#10b981')}`;
 
   socket = new WebSocket(wsUrl);
 
@@ -2930,6 +2977,8 @@ function connectWebSocket() {
     const isReconnect = wsHasConnectedOnce;
     wsHasConnectedOnce = true;
     wsReconnectAttempt = 0;
+    isSocketOnline = true;
+    refreshMyProfileUI();
 
     if (wsHeartbeatTimer) clearInterval(wsHeartbeatTimer);
     wsHeartbeatTimer = setInterval(() => {
@@ -2979,10 +3028,13 @@ function connectWebSocket() {
   };
 
   socket.onclose = () => {
+    isSocketOnline = false;
+    refreshMyProfileUI();
     if (wsHeartbeatTimer) {
       clearInterval(wsHeartbeatTimer);
       wsHeartbeatTimer = null;
     }
+    if (isAccountDeleting) return;
     if (wsReconnectTimer) return;
     const delay = Math.min(10000, Math.round(1500 * Math.pow(1.6, Math.min(wsReconnectAttempt, 5))));
     wsReconnectAttempt++;
@@ -3202,6 +3254,13 @@ function handleSocketMessage(data) {
         showToast('Bu özel oda kurucusu tarafından silindi.');
         selectFirstAvailableRoomOrEmpty();
       }
+    }
+  } else if (data.type === 'account_deleted') {
+    if (data.handle) {
+      delete profilesMap[data.handle.toLowerCase()];
+      if (typeof loadFriends === 'function') loadFriends();
+      if (typeof loadRooms === 'function') loadRooms();
+      renderUsersList();
     }
   } else if (data.type === 'voice_rooms_update') {
     voiceRoomsMap = data.voice_rooms || {};
@@ -3859,11 +3918,13 @@ function renderUsersList() {
     const twitchUrl = twitchObj.url || '';
 
     item.innerHTML = `
-      <div class="avatar user-list-avatar"></div>
+      <div class="avatar-presence-wrap">
+        <div class="avatar user-list-avatar"></div>
+        <span class="avatar-presence-dot user-list-presence-dot"></span>
+      </div>
       <div class="chat-item-info">
         <div class="top-row">
           <span class="name">${escapeHtml(u.username)} <span class="user-tag">#${u.tag}</span></span>
-          <span class="time"><span class="status-indicator ${u.online ? 'online' : ''}"></span></span>
         </div>
         <div class="bottom-row">
           <span class="preview">${renderStatusWithIcon(statusLine)}</span>
@@ -3880,7 +3941,9 @@ function renderUsersList() {
     `;
 
     const avatarEl = item.querySelector('.user-list-avatar');
+    const presenceDotEl = item.querySelector('.user-list-presence-dot');
     setAvatarElement(avatarEl, u.username, prof.color || u.color, prof.avatar_url || u.avatar_url);
+    applyPresenceDot(presenceDotEl, prof.status_text || u.status_text || 'Müsait', !!u.online);
     if (avatarEl) {
       avatarEl.title = 'Profil Kartını Aç';
       avatarEl.addEventListener('click', (e) => {
@@ -8673,6 +8736,7 @@ function setupEventListeners() {
   const wpProfileHandle = document.getElementById('wp-profile-handle');
   const wpStatusCounter = document.getElementById('wp-status-counter');
   const cancelProfileBtn = document.getElementById('cancel-profile-btn');
+  const profilePreviewPresenceDot = document.getElementById('profile-preview-presence-dot');
 
   const syncProfileStatusUI = (rawVal) => {
     const clean = (rawVal || '').trim();
@@ -8680,6 +8744,8 @@ function setupEventListeners() {
     document.querySelectorAll('#status-presets .status-preset-chip').forEach(chip => {
       chip.classList.toggle('active', (chip.dataset.status || '').toLowerCase() === clean.toLowerCase());
     });
+    const onlineNow = (socket && socket.readyState === WebSocket.OPEN) || isSocketOnline;
+    applyPresenceDot(profilePreviewPresenceDot, clean || 'Müsait', onlineNow);
   };
 
   const syncRemoveAvatarVisibility = () => {
@@ -8897,6 +8963,89 @@ function setupEventListeners() {
       }
       if (profileModal) profileModal.style.display = 'none';
       showToast('Profil güncellendi.');
+    });
+  }
+
+  const profileLogoutBtn = document.getElementById('profile-logout-btn');
+  const deleteAccountBtn = document.getElementById('delete-account-btn');
+  const deleteAccountModal = document.getElementById('delete-account-modal');
+  const closeDeleteAccountModalBtn = document.getElementById('close-delete-account-modal-btn');
+  const cancelDeleteAccountBtn = document.getElementById('cancel-delete-account-btn');
+  const confirmDeleteAccountBtn = document.getElementById('confirm-delete-account-btn');
+  const deleteAccountHandlePreview = document.getElementById('delete-account-handle-preview');
+
+  if (profileLogoutBtn) {
+    profileLogoutBtn.addEventListener('click', () => {
+      if (logoutBtn) {
+        logoutBtn.click();
+      } else if (confirm(t('confirm_logout', 'Çıkış yapmak istediğinize emin misiniz?'))) {
+        localStorage.removeItem('chat_username');
+        localStorage.removeItem('chat_color');
+        if (socket) socket.close();
+        location.reload();
+      }
+    });
+  }
+
+  if (deleteAccountBtn && deleteAccountModal) {
+    deleteAccountBtn.addEventListener('click', () => {
+      if (deleteAccountHandlePreview) {
+        deleteAccountHandlePreview.textContent = currentUser.handle || currentUser.username || '@Kullanıcı';
+      }
+      if (profileModal) profileModal.style.display = 'none';
+      deleteAccountModal.style.display = 'flex';
+    });
+  }
+  if (closeDeleteAccountModalBtn && deleteAccountModal) {
+    closeDeleteAccountModalBtn.addEventListener('click', () => { deleteAccountModal.style.display = 'none'; });
+    deleteAccountModal.addEventListener('click', (e) => {
+      if (e.target === deleteAccountModal) deleteAccountModal.style.display = 'none';
+    });
+  }
+  if (cancelDeleteAccountBtn && deleteAccountModal) {
+    cancelDeleteAccountBtn.addEventListener('click', () => { deleteAccountModal.style.display = 'none'; });
+  }
+  if (confirmDeleteAccountBtn) {
+    confirmDeleteAccountBtn.addEventListener('click', async () => {
+      if (!currentUser.handle) return;
+      confirmDeleteAccountBtn.disabled = true;
+      isAccountDeleting = true;
+      try {
+        const res = await fetch('/api/profile/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handle: currentUser.handle })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          if (wsReconnectTimer) {
+            clearTimeout(wsReconnectTimer);
+            wsReconnectTimer = null;
+          }
+          if (wsHeartbeatTimer) {
+            clearInterval(wsHeartbeatTimer);
+            wsHeartbeatTimer = null;
+          }
+          if (socket) {
+            try {
+              socket.onclose = null;
+              socket.close();
+            } catch (e) {}
+          }
+          Object.keys(localStorage).forEach(k => {
+            if (k.startsWith('chat_')) localStorage.removeItem(k);
+          });
+          location.reload();
+        } else {
+          isAccountDeleting = false;
+          showToast(data.error || 'Hesap silinemedi.');
+        }
+      } catch (e) {
+        isAccountDeleting = false;
+        showToast('Hesap silinirken bağlantı hatası oluştu.');
+      } finally {
+        confirmDeleteAccountBtn.disabled = false;
+      }
     });
   }
 
